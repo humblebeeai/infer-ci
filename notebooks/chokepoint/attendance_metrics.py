@@ -46,6 +46,8 @@ def records_from_predictions(predictions: pd.DataFrame, threshold: float = 0.5, 
     predictions needs: session, camera, frame, time_s, box_area, best_id, best_score.
     Read the CSV with dtype={"best_id": str} to keep IDs such as "0014".
     """
+    if k < 1:
+        raise ValueError(f"k must be at least 1, got {k}")
     largest = (predictions.sort_values("box_area", ascending=False, kind="stable")
                .drop_duplicates(["session", "camera", "frame"]))
     recognised = largest[largest["best_score"] >= threshold].sort_values(["session", "camera", "frame"])
@@ -113,7 +115,8 @@ def attendance_metrics(outcomes: pd.DataFrame, group: str = "all", confidence_le
     - Event precision, recall and F1, average="binary"
     - Timing for match and late/early rows (seconds): MAE, mean bias
       (average time_s - start_time_s) and the 95th percentile of |difference|,
-      bootstrap intervals
+      bootstrap intervals. MAE and mean bias use BCa; when BCa gives NaN bounds
+      (for example when every difference is the same), the percentile method is used.
     """
     res = outcomes["result"]
     ones = np.ones(len(outcomes), dtype=int)
@@ -134,8 +137,8 @@ def attendance_metrics(outcomes: pd.DataFrame, group: str = "all", confidence_le
         values["Recall"] = recall_score(y_true, y_pred, confidence_level, average="binary", method="wilson")
     if y_true.sum() > 0 and y_pred.sum() > 0:
         if (y_true == y_pred).all():
+            # TODO(#69): remove once f1_score handles a single-class confusion matrix.
             # No FP and no FN: F1 is 1 and the delta-method variance is 0.
-            # f1_score fails here because the confusion matrix has one class.
             values["F1"] = (1.0, (1.0, 1.0))
         else:
             values["F1"] = f1_score(y_true, y_pred, confidence_level, average="binary")
@@ -144,8 +147,12 @@ def attendance_metrics(outcomes: pd.DataFrame, group: str = "all", confidence_le
     if len(timed) >= 2:
         t_true, t_pred = timed["start_time_s"].to_numpy(), timed["time_s"].to_numpy()
         boot = dict(n_resamples=n_resamples, random_state=random_state, show_progress=False)
-        values["Timing MAE (s)"] = mae(t_true, t_pred, confidence_level, **boot)
-        values["Timing mean bias (s)"] = mean_bia_dev(t_true, t_pred, confidence_level, **boot)
+        for name, metric in [("Timing MAE (s)", mae), ("Timing mean bias (s)", mean_bia_dev)]:
+            value, (lower, upper) = metric(t_true, t_pred, confidence_level, **boot)
+            if np.isnan(lower) or np.isnan(upper):
+                value, (lower, upper) = metric(t_true, t_pred, confidence_level,
+                                               method="bootstrap_percentile", **boot)
+            values[name] = (value, (lower, upper))
         values["Timing p95 |diff| (s)"] = bootstrap_ci(t_true, t_pred, p95_abs_diff, confidence_level,
                                                         method="bootstrap_percentile", **boot)
 
