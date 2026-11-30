@@ -98,11 +98,42 @@ def test_records_from_predictions():
 
 
 def test_metrics_when_every_record_matches():
+    # No FP and no FN: F1 = 1.0 [1.0, 1.0] (workaround for #69).
     records = TRUTH.rename(columns={"start_time_s": "time_s"})
     records["time_s"] += [0.1, 0.2, -0.1, 0.3]
     outcomes = compare(records, TRUTH, tolerance=1.0)
     table = attendance_metrics(outcomes, n_resamples=500).set_index("metric")
-    assert table.loc["Accuracy", "value"] == pytest.approx(1.0)
+    for metric in ["Accuracy", "Precision", "Recall"]:
+        value, lower, upper = table.loc[metric, ["value", "lower", "upper"]]
+        assert value == pytest.approx(1.0)
+        assert 0.0 < lower < 1.0
+        assert upper == pytest.approx(1.0)
+    for metric in ["Late/early rate", "Missed rate", "Extra rate"]:
+        value, lower, upper = table.loc[metric, ["value", "lower", "upper"]]
+        assert value == pytest.approx(0.0)
+        assert lower == pytest.approx(0.0)
+        assert 0.0 < upper < 1.0
     assert table.loc["F1", ["value", "lower", "upper"]].tolist() == pytest.approx([1.0, 1.0, 1.0])
-    assert table.loc["Timing MAE (s)", "value"] == pytest.approx(0.175)
-  
+    value, lower, upper = table.loc["Timing MAE (s)", ["value", "lower", "upper"]]
+    assert value == pytest.approx(0.175)
+    assert lower <= value <= upper
+
+
+def test_records_from_predictions_rejects_k_below_1():
+    pred = pd.DataFrame({"session": ["S1"], "camera": ["C1"], "frame": [1], "time_s": [0.1],
+                         "box_area": [100], "best_id": ["A"], "best_score": [0.9]})
+    with pytest.raises(ValueError, match="k must be at least 1"):
+        records_from_predictions(pred, threshold=0.5, k=0)
+
+
+def test_timing_bounds_when_every_difference_is_the_same():
+    # BCa gives NaN bounds here; the percentile method is used instead.
+    records = TRUTH.rename(columns={"start_time_s": "time_s"})
+    records["time_s"] += 0.2
+    outcomes = compare(records, TRUTH, tolerance=1.0)
+    table = attendance_metrics(outcomes, n_resamples=500).set_index("metric")
+    for metric in ["Timing MAE (s)", "Timing mean bias (s)"]:
+        value, lower, upper = table.loc[metric, ["value", "lower", "upper"]]
+        assert value == pytest.approx(0.2)
+        assert lower == pytest.approx(0.2)
+        assert upper == pytest.approx(0.2)
