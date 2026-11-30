@@ -18,8 +18,9 @@ from sklearn.metrics import confusion_matrix
 def _default_average(y_true, y_pred, average: Optional[str]) -> str:
     """Return the averaging mode to use when ``average`` is not given.
 
-    Labels that contain only 0 and 1 are treated as binary data and use
-    ``'binary'`` (the score of class 1). All other labels use ``'micro'``.
+    Labels that contain only 0 and 1 (or False and True) are treated as binary
+    data and use ``'binary'`` (the score of class 1). All other labels use
+    ``'micro'``, including labels such as {1, 2} and the strings '0' and '1'.
     An explicit ``average`` is returned unchanged.
     """
     if average is not None:
@@ -192,6 +193,7 @@ def precision_score(y_true: List[int],
         The averaging method: 'binary', 'micro' or 'macro'. By default None:
         'binary' (the score of class 1) when y_true and y_pred contain only
         0 and 1, and 'micro' otherwise.
+        Labels such as {1, 2} or the strings '0' and '1' use 'micro'.
     method : str, optional
         The method for the confidence interval. If one of the bootstrap methods, bootstrap will be used.
         The values supported are 'takahashi', 'bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic'.
@@ -389,6 +391,7 @@ def recall_score(y_true: List[int],
         The averaging method: 'binary', 'micro' or 'macro'. By default None:
         'binary' (the score of class 1) when y_true and y_pred contain only
         0 and 1, and 'micro' otherwise.
+        Labels such as {1, 2} or the strings '0' and '1' use 'micro'.
     method : str, optional
         The method for the confidence interval. If one of the bootstrap methods, bootstrap will be used.
         The values supported are 'takahashi', 'bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic'.
@@ -456,7 +459,11 @@ def binary_f1_score_takahashi(y_true: List[int],
         The metric, and (optionally) the confidence interval low, high tuple.
     """
 
-    p = confusion_matrix(y_true, y_pred)
+    # labels=[0, 1] keeps a 2x2 matrix when only one class is present (#69).
+    p = confusion_matrix(y_true, y_pred, labels=[0, 1])
+    if p[0][1] + p[1][0] + p[1][1] == 0:
+        raise ValueError("TP + FP + FN is 0. Cannot compute the binary F1 score "
+                         "when there are no positive labels or positive predictions.")
     p = p / p.sum()
     denom = p[0][1] + p[1][0] + 2 * p[1][1]
     f1 = 2 * p[1][1] / denom
@@ -636,6 +643,9 @@ def f1_score(y_true: List[int],
         The averaging method: 'binary', 'micro' or 'macro'. By default None:
         'binary' (the F1 of class 1) when y_true and y_pred contain only 0 and 1,
         and 'micro' otherwise. For 0/1 labels, micro F1 equals accuracy.
+        Labels such as {1, 2} or the strings '0' and '1' use 'micro'.
+        With average='binary', a ValueError is raised when TP + FP + FN is 0
+        (no positive labels and no positive predictions).
     method : str, optional
         The method for the confidence interval, by default 'takahashi'.
         A bootstrap method ('bootstrap_bca', 'bootstrap_percentile',
