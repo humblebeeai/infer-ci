@@ -98,3 +98,37 @@ def test_no_warning_when_method_is_used(kwargs):
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         f1_score(Y_TRUE, Y_PRED, **kwargs)
+
+
+# Single-class labels (#69) and undefined scores
+
+def test_f1_all_ones_gives_one_with_a_valid_interval():
+    value, (lower, upper) = f1_score([1] * 25, [1] * 25)
+    assert value == pytest.approx(1.0)
+    assert np.isfinite([lower, upper]).all()
+    assert 0.0 <= lower <= value <= upper <= 1.0
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"method": "bootstrap_bca", "n_resamples": 200, "random_state": 0}])
+def test_f1_all_zeros_raises_clear_error(kwargs):
+    with pytest.raises(ValueError, match=r"TP \+ FP \+ FN is 0"):
+        f1_score([0, 0, 0, 0], [0, 0, 0, 0], **kwargs)
+
+
+def test_f1_explicit_micro_on_all_zeros_still_works():
+    value, _ = f1_score([0, 0, 0, 0], [0, 0, 0, 0], average='micro')
+    assert value == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"method": "bootstrap_bca", "n_resamples": 200, "random_state": 0}])
+def test_precision_without_positive_predictions_raises_clear_error(kwargs):
+    with pytest.raises(ValueError, match=r"TP \+ FP is 0"):
+        precision_score([1, 0, 1, 0], [0, 0, 0, 0], **kwargs)
+
+
+def test_evaluate_precision_without_positive_predictions_raises_clear_error():
+    # evaluate() re-raises errors from the metric as RuntimeError with the same message
+    with pytest.raises((ValueError, RuntimeError), match=r"TP \+ FP is 0"):
+        MetricEvaluator().evaluate(y_true=[1, 0, 1, 0], y_pred=[0, 0, 0, 0],
+                                   task='classification', metric='precision', method='wilson')
+
