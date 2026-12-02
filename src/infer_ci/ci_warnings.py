@@ -1,0 +1,72 @@
+"""Warning codes for results that need care when reading them.
+
+Each code has one plain-language sentence. New APIs return the codes in
+``CIResult.warnings`` and also emit an :class:`InferCIWarning`, so they show up
+both in saved results and in an interactive session.
+
+The full reference, with what to do for each code, is in
+``docs/getting-started/error-codes.md``.
+"""
+
+import warnings
+from typing import Dict, Iterable, List, Optional
+
+ZERO_DENOMINATOR = "ZERO_DENOMINATOR"
+LOW_VALID_RESAMPLES = "LOW_VALID_RESAMPLES"
+ZERO_ERRORS = "ZERO_ERRORS"
+SINGLE_PERSON = "SINGLE_PERSON"
+SINGLE_CLASS = "SINGLE_CLASS"
+
+#: Code -> one-sentence message.
+WARNING_MESSAGES: Dict[str, str] = {
+    ZERO_DENOMINATOR: (
+        "The metric is undefined on this data because its denominator is zero "
+        "(for example, precision with no positive predictions), so it is reported "
+        "as null, not 0."
+    ),
+    LOW_VALID_RESAMPLES: (
+        "Too few resamples gave a defined value, so the confidence interval is "
+        "not reported."
+    ),
+    ZERO_ERRORS: (
+        "Zero errors were observed; a [0, 0] interval does not mean errors are "
+        "impossible."
+    ),
+    SINGLE_PERSON: (
+        "Only one person is in the data, so a person-level confidence interval "
+        "cannot be computed."
+    ),
+    SINGLE_CLASS: (
+        "Only one class appears in the true labels, so metrics that need the other "
+        "class are undefined; check that pos_label matches your labels."
+    ),
+}
+
+#: All codes, in a stable order.
+WARNING_CODES = tuple(WARNING_MESSAGES)
+
+
+class InferCIWarning(UserWarning):
+    """Warning emitted by infer-ci; ``code`` holds the warning code."""
+
+    def __init__(self, code: str, message: Optional[str] = None):
+        self.code = code
+        super().__init__(f"{code}: {message or WARNING_MESSAGES[code]}")
+
+
+def check_code(code: str) -> str:
+    """Return ``code`` if it is a known warning code, else raise ``ValueError``."""
+    if code not in WARNING_MESSAGES:
+        raise ValueError(f"unknown warning code {code!r}; choose from {list(WARNING_CODES)}")
+    return code
+
+
+def warning_entries(codes: Iterable[str]) -> List[Dict[str, str]]:
+    """``[{"code": ..., "message": ...}, ...]`` for the given codes, in order."""
+    return [{"code": check_code(c), "message": WARNING_MESSAGES[c]} for c in codes]
+
+
+def emit(codes: Iterable[str], stacklevel: int = 3) -> None:
+    """Emit one :class:`InferCIWarning` per code."""
+    for code in codes:
+        warnings.warn(InferCIWarning(check_code(code)), stacklevel=stacklevel)

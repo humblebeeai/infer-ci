@@ -10,7 +10,7 @@ title: Sitemap
     - [Installation](../getting-started/installation.md)
     - [Configuration](../getting-started/configuration.md)
     - [Examples](../getting-started/examples.md)
-    - [Error Codes](../getting-started/error-codes.md)
+    - [Warning Codes](../getting-started/error-codes.md)
 - API Documentation
     - [MyClass](../api-docs/MyClass.md)
 - Development

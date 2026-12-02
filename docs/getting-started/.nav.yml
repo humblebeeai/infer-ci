@@ -6,5 +6,5 @@ nav:
   - 빠른 시작 (한국어): quickstart.ko.md
   - Configuration: configuration.md
   - Examples: examples.md
-  - Error Codes: error-codes.md
+  - Warning Codes: error-codes.md
   # - "*"
