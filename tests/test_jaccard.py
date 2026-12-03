@@ -85,5 +85,37 @@ def test_jaccard_invalid_inputs():
         jaccard_score([0, 1, 2], [0, 1, 1])
 
     # TP + FP + FN = 0
-    with pytest.raises(ValueError, match="TP \+ FP \+ FN is 0"):
+    with pytest.raises(ValueError, match=r"TP \+ FP \+ FN is 0"):
         jaccard_score([0, 0, 0], [0, 0, 0])
+
+
+BOOTSTRAP = {"method": "bootstrap_percentile", "n_resamples": 200, "random_state": 0}
+
+
+@pytest.mark.parametrize("kwargs", [BOOTSTRAP, {"method": "bootstrap_bca", "n_resamples": 200, "random_state": 0}])
+def test_jaccard_bootstrap_invalid_inputs(kwargs):
+    """7. The bootstrap path gives the same clear errors as the proportion path"""
+    with pytest.raises(ValueError, match="must not be empty"):
+        jaccard_score([], [], **kwargs)
+    with pytest.raises(ValueError, match="binary values"):
+        jaccard_score([1, 2, 2, 1, 2], [1, 2, 1, 1, 2], **kwargs)
+    with pytest.raises(ValueError, match=r"TP \+ FP \+ FN is 0"):
+        jaccard_score([0] * 5, [0] * 5, **kwargs)
+
+
+def test_jaccard_bootstrap_with_few_positives_does_not_raise():
+    """8. Resamples without positives do not stop the bootstrap"""
+    y_true = [1] * 5 + [0] * 495
+    y_pred = list(y_true)
+    y_pred[0] = 0
+    val, (lower, upper) = jaccard_score(y_true, y_pred, method="bootstrap_bca", n_resamples=2000, random_state=0)
+    assert np.isclose(val, sklearn_jaccard(y_true, y_pred))
+    assert np.isfinite([lower, upper]).all()
+    assert 0.0 <= lower <= val <= upper <= 1.0
+
+
+def test_jaccard_unknown_method_raises():
+    """9. An unknown method is rejected, also with compute_ci=False"""
+    for compute_ci in (True, False):
+        with pytest.raises(ValueError, match="Unknown method"):
+            jaccard_score([1, 0, 1], [1, 1, 0], method="nonsense", compute_ci=compute_ci)
