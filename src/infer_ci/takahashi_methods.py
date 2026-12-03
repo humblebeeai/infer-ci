@@ -428,6 +428,36 @@ def recall_score(y_true: List[int],
             y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, average=average, compute_ci=compute_ci)
 
 
+_BINARY_F1_UNDEFINED = ("TP + FP + FN is 0. Cannot compute the binary F1 score "
+                        "when there are no positive labels or positive predictions.")
+
+
+def _check_binary_f1_defined(cm) -> None:
+    """Raise a ValueError when TP + FP + FN is 0 in a 2x2 confusion matrix."""
+    if cm[0][1] + cm[1][0] + cm[1][1] == 0:
+        raise ValueError(_BINARY_F1_UNDEFINED)
+
+
+def _binary_f1_resample(y_true, y_pred) -> float:
+    """Binary F1 of one bootstrap resample.
+
+    With few positives, some resamples contain no positive labels and no
+    positive predictions. F1 is not defined there, but one such resample must
+    not stop the whole bootstrap, and scipy cannot skip NaN resamples. Score
+    them 0.0, the scikit-learn default (zero_division=0) and the value the
+    precision and recall resamples already give. The full data is checked
+    before bootstrapping, so this only affects resamples.
+    """
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+    tp = np.sum((y_true == 1) & (y_pred == 1))
+    fp = np.sum((y_true == 0) & (y_pred == 1))
+    fn = np.sum((y_true == 1) & (y_pred == 0))
+    if tp + fp + fn == 0:
+        return 0.0
+    return 2 * tp / (2 * tp + fp + fn)
+
+
 def binary_f1_score_takahashi(y_true: List[int],
                               y_pred: List[int],
                               confidence_level: float = 0.95,
@@ -461,9 +491,7 @@ def binary_f1_score_takahashi(y_true: List[int],
 
     # labels=[0, 1] keeps a 2x2 matrix when only one class is present (#69).
     p = confusion_matrix(y_true, y_pred, labels=[0, 1])
-    if p[0][1] + p[1][0] + p[1][1] == 0:
-        raise ValueError("TP + FP + FN is 0. Cannot compute the binary F1 score "
-                         "when there are no positive labels or positive predictions.")
+    _check_binary_f1_defined(p)
     p = p / p.sum()
     denom = p[0][1] + p[1][0] + 2 * p[1][1]
     f1 = 2 * p[1][1] / denom
@@ -570,10 +598,11 @@ def binary_f1_score_bootstrap(y_true: List[int],
         The binary F1 score, and (optionally) the confidence interval low, high tuple.
     """
 
-    f1_score_no_ci = partial(binary_f1_score_takahashi, compute_ci=False)
+    # Check the full data once; single resamples use _binary_f1_resample.
+    _check_binary_f1_defined(confusion_matrix(y_true, y_pred, labels=[0, 1]))
     return bootstrap_ci(y_true=y_true,
                         y_pred=y_pred,
-                        metric=f1_score_no_ci,
+                        metric=_binary_f1_resample,
                         confidence_level=confidence_level,
                         n_resamples=n_resamples,
                         method=method,

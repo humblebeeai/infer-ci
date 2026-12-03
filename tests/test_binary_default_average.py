@@ -132,3 +132,50 @@ def test_evaluate_precision_without_positive_predictions_raises_clear_error():
         MetricEvaluator().evaluate(y_true=[1, 0, 1, 0], y_pred=[0, 0, 0, 0],
                                    task='classification', metric='precision', method='wilson')
 
+
+@pytest.mark.parametrize("kwargs", [{}, {"method": "bootstrap_bca", "n_resamples": 200, "random_state": 0}])
+def test_recall_without_positive_labels_raises_clear_error(kwargs):
+    with pytest.raises(ValueError, match=r"TP \+ FN is 0"):
+        recall_score([0, 0, 0, 0], [1, 0, 1, 0], **kwargs)
+
+
+def test_evaluate_recall_without_positive_labels_raises_clear_error():
+    with pytest.raises((ValueError, RuntimeError), match=r"TP \+ FN is 0"):
+        MetricEvaluator().evaluate(y_true=[0, 0, 0, 0], y_pred=[1, 0, 1, 0],
+                                   task='classification', metric='recall', method='wilson')
+
+
+# Few positives: some bootstrap resamples have no positive labels and no
+# positive predictions. They must not stop the bootstrap.
+
+def _imbalanced(n=500, positives=5, missed=1):
+    y_true = [1] * positives + [0] * (n - positives)
+    y_pred = list(y_true)
+    for i in range(missed):
+        y_pred[i] = 0
+    return y_true, y_pred
+
+
+@pytest.mark.parametrize("method", ["bootstrap_bca", "bootstrap_percentile"])
+def test_bootstrap_f1_with_few_positives_does_not_raise(method):
+    y_true, y_pred = _imbalanced()
+    value, (lower, upper) = f1_score(y_true, y_pred, method=method,
+                                     n_resamples=2000, random_state=0)
+    assert value == pytest.approx(sklearn.metrics.f1_score(y_true, y_pred))
+    assert np.isfinite([lower, upper]).all()
+    assert 0.0 <= lower <= value <= upper <= 1.0
+
+
+def test_evaluate_f1_with_few_positives_does_not_raise():
+    y_true, y_pred = _imbalanced()
+    value, (lower, upper) = MetricEvaluator().evaluate(
+        y_true=y_true, y_pred=y_pred, task='classification', metric='f1',
+        n_resamples=2000, random_state=0)
+    assert value == pytest.approx(sklearn.metrics.f1_score(y_true, y_pred))
+    assert np.isfinite([lower, upper]).all()
+
+
+def test_bootstrap_f1_without_positives_in_full_data_still_raises():
+    with pytest.raises(ValueError, match=r"TP \+ FP \+ FN is 0"):
+        f1_score([0] * 50, [0] * 50, method="bootstrap_percentile",
+                 n_resamples=200, random_state=0)

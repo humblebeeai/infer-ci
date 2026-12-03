@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING**: `f1_score`, `precision_score` and `recall_score` now default to the binary score (class 1) when `y_true` and `y_pred` contain only 0 and 1 (`average=None`). Before, the default was `'micro'`, which equals accuracy for 0/1 labels. Other labels still use `'micro'`; pass `average='micro'` to keep the old result. ([#60](https://github.com/humblebeeai/infer-ci/pull/60))
 - Binary `f1_score` raises a `ValueError` when TP + FP + FN is 0 (no positive labels and no positive predictions). Before, `average='micro'` returned 1.0 for such labels.
 - Binary `precision_score` and `evaluate(metric='precision')` raise a `ValueError` when there are no positive predictions (TP + FP = 0), instead of returning 0.0 with a NaN interval.
+- Binary `recall_score` and `evaluate(metric='recall')` raise a `ValueError` when there are no positive labels (TP + FN = 0), instead of returning 0.0 with a NaN interval.
+- Bootstrap binary F1 scores a resample with no positive labels and no positive predictions as 0.0 (the scikit-learn default), so data with few positives no longer stops the bootstrap. The full data is still checked first.
 - **BREAKING**: Migrated all imports from `confidenceinterval` to `infer_ci`
 - **BREAKING**: Package now only supports `infer_ci` import path
 - Renamed test files to follow pytest conventions (`test_*.py`)
