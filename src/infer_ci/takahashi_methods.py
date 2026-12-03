@@ -4,6 +4,7 @@
 
 from typing import List, Callable, Tuple, Union, Optional
 
+import warnings
 from functools import partial
 import numpy as np
 from scipy.stats import norm
@@ -12,6 +13,20 @@ from .methods import bootstrap_ci, bootstrap_methods, BootstrapParams
 from .binary_metrics import tpr_score, ppv_score
 
 from sklearn.metrics import confusion_matrix
+
+
+def _default_average(y_true, y_pred, average: Optional[str]) -> str:
+    """Return the averaging mode to use when ``average`` is not given.
+
+    Labels that contain only 0 and 1 (or False and True) are treated as binary
+    data and use ``'binary'`` (the score of class 1). All other labels use
+    ``'micro'``, including labels such as {1, 2} and the strings '0' and '1'.
+    An explicit ``average`` is returned unchanged.
+    """
+    if average is not None:
+        return average
+    labels = np.union1d(np.unique(np.asarray(y_true)), np.unique(np.asarray(y_pred)))
+    return 'binary' if set(labels.tolist()) <= {0, 1} else 'micro'
 
 
 def precision_score_takahashi(y_true: List[int],
@@ -160,7 +175,7 @@ def precision_score_bootstrap(y_true: List[int],
 def precision_score(y_true: List[int],
                     y_pred: List[int],
                     confidence_level: float = 0.95,
-                    average: str = 'micro',
+                    average: Optional[str] = None,
                     method: str = 'takahashi',
                     compute_ci: bool = True,
                     **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
@@ -175,8 +190,10 @@ def precision_score(y_true: List[int],
     confidence_level : float, optional
         The confidence level , by default 0.95
     average : str, optional
-        The avarging method accross multiple categories., by default 'micro'.
-        Supports binary / micro
+        The averaging method: 'binary', 'micro' or 'macro'. By default None:
+        'binary' (the score of class 1) when y_true and y_pred contain only
+        0 and 1, and 'micro' otherwise.
+        Labels such as {1, 2} or the strings '0' and '1' use 'micro'.
     method : str, optional
         The method for the confidence interval. If one of the bootstrap methods, bootstrap will be used.
         The values supported are 'takahashi', 'bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic'.
@@ -192,6 +209,8 @@ def precision_score(y_true: List[int],
     Union[float, Tuple[float, Tuple[float, float]]]
         The metric, and (optionally) the confidence interval low, high tuple.
     """
+
+    average = _default_average(y_true, y_pred, average)
 
     if average == 'binary':
         # Binary precision/recall is a single proportion. The delta method
@@ -354,7 +373,7 @@ def recall_score_bootstrap(y_true: List[int],
 def recall_score(y_true: List[int],
                  y_pred: List[int],
                  confidence_level: float = 0.95,
-                 average: str = 'micro',
+                 average: Optional[str] = None,
                  method: str = 'takahashi',
                  compute_ci: bool = True,
                  **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
@@ -369,8 +388,10 @@ def recall_score(y_true: List[int],
     confidence_level : float, optional
         The confidence level , by default 0.95
     average : str, optional
-        The avarging method accross multiple categories., by default 'micro'.
-        Supports binary / micro
+        The averaging method: 'binary', 'micro' or 'macro'. By default None:
+        'binary' (the score of class 1) when y_true and y_pred contain only
+        0 and 1, and 'micro' otherwise.
+        Labels such as {1, 2} or the strings '0' and '1' use 'micro'.
     method : str, optional
         The method for the confidence interval. If one of the bootstrap methods, bootstrap will be used.
         The values supported are 'takahashi', 'bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic'.
@@ -386,6 +407,9 @@ def recall_score(y_true: List[int],
     Union[float, Tuple[float, Tuple[float, float]]]
         The metric, and (optionally) the confidence interval low, high tuple.
     """
+
+    average = _default_average(y_true, y_pred, average)
+
     if average == 'binary':
         # Binary precision/recall is a single proportion. The delta method
         # would give the normal (Wald) interval, which covers badly for small
@@ -402,6 +426,36 @@ def recall_score(y_true: List[int],
     else:
         return recall_score_takahashi(
             y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, average=average, compute_ci=compute_ci)
+
+
+_BINARY_F1_UNDEFINED = ("TP + FP + FN is 0. Cannot compute the binary F1 score "
+                        "when there are no positive labels or positive predictions.")
+
+
+def _check_binary_f1_defined(cm) -> None:
+    """Raise a ValueError when TP + FP + FN is 0 in a 2x2 confusion matrix."""
+    if cm[0][1] + cm[1][0] + cm[1][1] == 0:
+        raise ValueError(_BINARY_F1_UNDEFINED)
+
+
+def _binary_f1_resample(y_true, y_pred) -> float:
+    """Binary F1 of one bootstrap resample.
+
+    With few positives, some resamples contain no positive labels and no
+    positive predictions. F1 is not defined there, but one such resample must
+    not stop the whole bootstrap, and scipy cannot skip NaN resamples. Score
+    them 0.0, the scikit-learn default (zero_division=0) and the value the
+    precision and recall resamples already give. The full data is checked
+    before bootstrapping, so this only affects resamples.
+    """
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+    tp = np.sum((y_true == 1) & (y_pred == 1))
+    fp = np.sum((y_true == 0) & (y_pred == 1))
+    fn = np.sum((y_true == 1) & (y_pred == 0))
+    if tp + fp + fn == 0:
+        return 0.0
+    return 2 * tp / (2 * tp + fp + fn)
 
 
 def binary_f1_score_takahashi(y_true: List[int],
@@ -435,7 +489,9 @@ def binary_f1_score_takahashi(y_true: List[int],
         The metric, and (optionally) the confidence interval low, high tuple.
     """
 
-    p = confusion_matrix(y_true, y_pred)
+    # labels=[0, 1] keeps a 2x2 matrix when only one class is present (#69).
+    p = confusion_matrix(y_true, y_pred, labels=[0, 1])
+    _check_binary_f1_defined(p)
     p = p / p.sum()
     denom = p[0][1] + p[1][0] + 2 * p[1][1]
     f1 = 2 * p[1][1] / denom
@@ -542,10 +598,11 @@ def binary_f1_score_bootstrap(y_true: List[int],
         The binary F1 score, and (optionally) the confidence interval low, high tuple.
     """
 
-    f1_score_no_ci = partial(binary_f1_score_takahashi, compute_ci=False)
+    # Check the full data once; single resamples use _binary_f1_resample.
+    _check_binary_f1_defined(confusion_matrix(y_true, y_pred, labels=[0, 1]))
     return bootstrap_ci(y_true=y_true,
                         y_pred=y_pred,
-                        metric=f1_score_no_ci,
+                        metric=_binary_f1_resample,
                         confidence_level=confidence_level,
                         n_resamples=n_resamples,
                         method=method,
@@ -593,7 +650,7 @@ def macro_f1_score_bootstrap(y_true: List[int],
 def f1_score(y_true: List[int],
              y_pred: List[int],
              confidence_level: float = 0.95,
-             average: str = 'micro',
+             average: Optional[str] = None,
              method: str = 'takahashi',
              compute_ci: bool = True,
              **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
@@ -612,9 +669,18 @@ def f1_score(y_true: List[int],
     confidence_level : float, optional
         _description_, by default 0.95
     average : str, optional
-        _description_, by default 'micro'
+        The averaging method: 'binary', 'micro' or 'macro'. By default None:
+        'binary' (the F1 of class 1) when y_true and y_pred contain only 0 and 1,
+        and 'micro' otherwise. For 0/1 labels, micro F1 equals accuracy.
+        Labels such as {1, 2} or the strings '0' and '1' use 'micro'.
+        With average='binary', a ValueError is raised when TP + FP + FN is 0
+        (no positive labels and no positive predictions).
     method : str, optional
-        _description_, by default 'takahashi'
+        The method for the confidence interval, by default 'takahashi'.
+        A bootstrap method ('bootstrap_bca', 'bootstrap_percentile',
+        'bootstrap_basic') uses bootstrap. With average='binary', any other
+        method uses the delta method, and a method other than 'takahashi'
+        is ignored with a warning.
     compute_ci : bool, optional
         _description_, by default True
 
@@ -624,8 +690,9 @@ def f1_score(y_true: List[int],
         The F1 score, and (optionally) the confidence interval low, high tuple.
     """
 
+    average = _default_average(y_true, y_pred, average)
     assert average in ['micro', 'macro',
-                       'binary'], 'average method {average} not supported'
+                       'binary'], f'average method {average} not supported'
 
     if method in bootstrap_methods:
         # Filter out parameters that bootstrap functions don't accept
@@ -654,6 +721,12 @@ def f1_score(y_true: List[int],
                 f'average method {average} not supported')
     else:
         if average == 'binary':
+            if method != 'takahashi':
+                warnings.warn(
+                    f"method='{method}' is ignored for binary F1: the confidence "
+                    "interval uses the delta method. Choose a bootstrap method "
+                    "(for example 'bootstrap_bca') to use bootstrap instead.",
+                    UserWarning, stacklevel=2)
             return binary_f1_score_takahashi(y_true=y_true,
                                              y_pred=y_pred,
                                              confidence_level=confidence_level,

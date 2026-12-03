@@ -207,6 +207,13 @@ def ppv_score(y_true: List[int],
               method: str = 'wilson',
               compute_ci: bool = True,
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
+    """Precision (PPV) of class 1 for binary labels.
+
+    Raises a ValueError when there are no positive predictions (TP + FP = 0),
+    because precision and its confidence interval are not defined.
+    """
+    if np.sum(np.asarray(y_pred) == 1) == 0:
+        raise ValueError("TP + FP is 0. Cannot compute precision when there are no positive predictions.")
     if method in bootstrap_methods:
         return ppv_score_bootstrap(
             y_true, y_pred, confidence_level, method, **kwargs)
@@ -329,6 +336,13 @@ def tpr_score(y_true: List[int],
               method: str = 'wilson',
               compute_ci: bool = True,
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
+    """Recall (TPR) of class 1 for binary labels.
+
+    Raises a ValueError when there are no positive labels (TP + FN = 0),
+    because recall and its confidence interval are not defined.
+    """
+    if np.sum(np.asarray(y_true) == 1) == 0:
+        raise ValueError("TP + FN is 0. Cannot compute recall when there are no positive labels.")
     if method in bootstrap_methods:
         return tpr_score_bootstrap(
             y_true, y_pred, confidence_level, method, **kwargs)

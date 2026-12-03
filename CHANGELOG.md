@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `infer_ci.bootstrap_engine`: a vectorized percentile bootstrap that draws resample counts per unit (row or group) in chunks and computes binary metrics from weighted confusion counts. It records the seed actually used and the number of valid resamples, returns NaN instead of 0 for undefined metrics, and has no progress bar by default. Memory stays bounded (about 200 MB at 1,000,000 rows) because the chunk size adapts to the input and binary metrics are aggregated per resampling unit. A fresh seed is below 2^32 so it survives JSON/JavaScript, and a `pos_label` that is not among the labels raises. About 0.4 s for 4 metrics on 10,000 rows x 9,999 resamples on Apple Silicon, versus about 11 s for f1 alone with `bootstrap_ci` (INF-61). Timing script: `benchmarks/bench_bootstrap_engine.py`.
 
 ### Changed
+- **BREAKING**: `f1_score`, `precision_score` and `recall_score` now default to the binary score (class 1) when `y_true` and `y_pred` contain only 0 and 1 (`average=None`). Before, the default was `'micro'`, which equals accuracy for 0/1 labels. Other labels still use `'micro'`; pass `average='micro'` to keep the old result. ([#60](https://github.com/humblebeeai/infer-ci/pull/60))
+- Binary `f1_score` raises a `ValueError` when TP + FP + FN is 0 (no positive labels and no positive predictions). Before, `average='micro'` returned 1.0 for such labels.
+- Binary `precision_score` and `evaluate(metric='precision')` raise a `ValueError` when there are no positive predictions (TP + FP = 0), instead of returning 0.0 with a NaN interval.
+- Binary `recall_score` and `evaluate(metric='recall')` raise a `ValueError` when there are no positive labels (TP + FN = 0), instead of returning 0.0 with a NaN interval.
+- Bootstrap binary F1 scores a resample with no positive labels and no positive predictions as 0.0 (the scikit-learn default), so data with few positives no longer stops the bootstrap. The full data is still checked first.
 - **BREAKING**: Migrated all imports from `confidenceinterval` to `infer_ci`
 - **BREAKING**: Package now only supports `infer_ci` import path
 - Renamed test files to follow pytest conventions (`test_*.py`)
@@ -24,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed template documentation (`MyClass.md`)
 
 ### Fixed
+- Binary `f1_score` no longer raises `IndexError` when only one class is present, for example when every label and prediction is 1 ([#69](https://github.com/humblebeeai/infer-ci/issues/69))
 - Fixed import errors in README.md examples
 - Fixed variable name consistency in documentation
 - Fixed broken imports in 8 test files
