@@ -471,3 +471,129 @@ def tnr_score(y_true: List[int],
     else:
         return tnr_score_binomial_ci(
             y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, method=method, compute_ci=compute_ci)
+
+
+def _check_jaccard_inputs(y_true: List[int], y_pred: List[int]) -> None:
+    """Raise a ValueError when the Jaccard score of the full data is not defined.
+
+    Checks for empty input, labels other than 0 and 1, and TP + FP + FN = 0.
+    Called once on the full data before any method runs, not on each
+    bootstrap resample.
+    """
+    if len(y_true) == 0 or len(y_pred) == 0:
+        raise ValueError("Input arrays y_true and y_pred must not be empty.")
+
+    y_true_arr = np.asarray(y_true)
+    y_pred_arr = np.asarray(y_pred)
+
+    if not set(np.unique(y_true_arr)).issubset({0, 1}) or not set(np.unique(y_pred_arr)).issubset({0, 1}):
+        raise ValueError("Inputs y_true and y_pred must contain only binary values (0 or 1).")
+
+    if np.sum((y_true_arr == 1) | (y_pred_arr == 1)) == 0:
+        raise ValueError("TP + FP + FN is 0. Cannot compute Jaccard score when there are no positives or positive predictions.")
+
+
+def jaccard_score_binomial_ci(y_true: List[int],
+                             y_pred: List[int],
+                             confidence_level: float = 0.95,
+                             method: str = 'wilson',
+                             compute_ci: bool = True) -> Union[float, Tuple[float, Tuple[float, float]]]:
+    """Compute the Jaccard score (TP / (TP + FP + FN)) and optionally the confidence interval using binomial proportion methods.
+
+    Given n = TP + FP + FN, TP follows Binomial(n, J), so a binomial
+    proportion interval on TP / n is a valid interval for the Jaccard score J.
+    """
+    _check_jaccard_inputs(y_true, y_pred)
+
+    assert method in proportion_conf_methods, f'Proportion CI method {method} not in {proportion_conf_methods}'
+    assert 0 <= confidence_level <= 1, f'confidence_level has to be between 0 and 1 but is {confidence_level}'
+
+    FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred)
+    TP, FP, FN = TP[1], FP[1], FN[1]
+
+    trials = TP + FP + FN
+
+    result = float(TP / trials)
+    if compute_ci:
+        interval = proportion_confint(
+            TP, trials, alpha=1 - confidence_level, method=method)
+        return result, (float(interval[0]), float(interval[1]))
+    else:
+        return result
+
+
+def jaccard_score_bootstrap(y_true: List[int],
+                            y_pred: List[int],
+                            confidence_level: float = 0.95,
+                            method: str = 'bootstrap_bca',
+                            n_resamples: int = 9999,
+                            random_state: Optional[np.random.RandomState] = None,
+                            plot: bool = False) -> Tuple[float, Tuple[float, float]]:
+    """Compute the Jaccard score confidence interval using the bootstrap method."""
+    _check_jaccard_inputs(y_true, y_pred)
+
+    def jaccard_no_ci(yt, yp):
+        # With few positives, some resamples have TP + FP + FN = 0. They score
+        # 0.0 instead of raising, so one resample cannot stop the bootstrap.
+        yt_arr = np.asarray(yt)
+        yp_arr = np.asarray(yp)
+        tp = np.sum((yt_arr == 1) & (yp_arr == 1))
+        fp = np.sum((yt_arr == 0) & (yp_arr == 1))
+        fn = np.sum((yt_arr == 1) & (yp_arr == 0))
+        denom = tp + fp + fn
+        return float(tp / denom) if denom > 0 else 0.0
+
+    return bootstrap_with_plot(
+        y_true=y_true,
+        y_pred=y_pred,
+        metric_func=jaccard_no_ci,
+        metric_name="jaccard",
+        confidence_level=confidence_level,
+        method=method,
+        n_resamples=n_resamples,
+        random_state=random_state,
+        plot=plot
+    )
+
+
+def jaccard_score(y_true: List[int],
+                  y_pred: List[int],
+                  confidence_level: float = 0.95,
+                  method: str = 'wilson',
+                  compute_ci: bool = True,
+                  **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
+    """Compute the Jaccard score TP / (TP + FP + FN) of class 1 and optionally the confidence interval.
+
+    Parameters
+    ----------
+    y_true, y_pred : List[int]
+        Binary labels (0 or 1).
+    confidence_level : float, optional
+        The confidence level, by default 0.95.
+    method : str, optional
+        A proportion method ('wilson', 'normal', 'agresti_coull', 'beta',
+        'jeffreys', 'binom_test') or a bootstrap method ('bootstrap_bca',
+        'bootstrap_percentile', 'bootstrap_basic'), by default 'wilson'.
+    compute_ci : bool, optional
+        If False, only the score is returned, by default True.
+
+    Raises
+    ------
+    ValueError
+        For empty input, labels other than 0 and 1, an unknown method, or
+        TP + FP + FN = 0 (no positive labels and no positive predictions).
+    """
+    if method not in proportion_conf_methods and method not in bootstrap_methods:
+        raise ValueError(f"Unknown method {method!r}. Use one of {list(proportion_conf_methods) + list(bootstrap_methods)}.")
+    _check_jaccard_inputs(y_true, y_pred)
+
+    if not compute_ci:
+        return jaccard_score_binomial_ci(
+            y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, method='wilson', compute_ci=False)
+
+    if method in bootstrap_methods:
+        return jaccard_score_bootstrap(
+            y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, method=method, **kwargs)
+    else:
+        return jaccard_score_binomial_ci(
+            y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, method=method, compute_ci=True)

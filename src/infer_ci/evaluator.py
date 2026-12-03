@@ -14,7 +14,7 @@ from datetime import datetime
 
 # Import classification metrics
 from .binary_metrics import (
-    accuracy_score, ppv_score, npv_score, tnr_score, tpr_score, fpr_score, proportion_conf_methods
+    accuracy_score, ppv_score, npv_score, tnr_score, tpr_score, fpr_score, proportion_conf_methods, jaccard_score
 )
 from .takahashi_methods import precision_score, recall_score, f1_score
 from .auc import roc_auc_score
@@ -125,7 +125,8 @@ class MetricEvaluator:
             'f1': f1_score,          # F1 Score (Takahashi method)
             'precision_takahashi': precision_score,  # Takahashi precision
             'recall_takahashi': recall_score,        # Takahashi recall
-            'auc': roc_auc_score     # ROC AUC Score
+            'auc': roc_auc_score,    # ROC AUC Score
+            'jaccard': jaccard_score  # Jaccard Score
         }
         
         # Regression metrics mapping
@@ -171,6 +172,7 @@ class MetricEvaluator:
         self.precision_score = precision_score
         self.recall_score = recall_score
         self.roc_auc_score = roc_auc_score
+        self.jaccard_score = jaccard_score
         
         # Regression metrics
         self.mae = mae
