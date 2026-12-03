@@ -8,7 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `infer_ci.bootstrap_engine`: a vectorized percentile bootstrap that draws resample counts per unit (row or group) in chunks and computes binary metrics from weighted confusion counts. It records the seed actually used and the number of valid resamples, returns NaN instead of 0 for undefined metrics, and has no progress bar by default. Memory stays bounded (about 200 MB at 1,000,000 rows) because the chunk size adapts to the input and binary metrics are aggregated per resampling unit. A fresh seed is below 2^32 so it survives JSON/JavaScript, and a `pos_label` that is not among the labels raises. About 0.4 s for 4 metrics on 10,000 rows x 9,999 resamples on Apple Silicon, versus about 11 s for f1 alone with `bootstrap_ci` (INF-61). Timing script: `benchmarks/bench_bootstrap_engine.py`.
+- `CIResult` (`infer_ci.result`): a result object with the estimate, interval, method, confidence level, sample size, resample counts (`n_resamples`, `n_valid`), seed, warning codes and package versions. `to_dict()` / `to_json()` give a JSON-ready dictionary in which undefined values are `null`, never 0; `from_dict()` rebuilds it (INF-62).
+- Warning codes (`infer_ci.ci_warnings`): `ZERO_DENOMINATOR`, `LOW_VALID_RESAMPLES`, `ZERO_ERRORS`, `SINGLE_PERSON` and `SINGLE_CLASS`, each with a one-sentence message, returned in `CIResult.warnings` and emitted as `InferCIWarning`. `ci_result_from_bootstrap()` turns an engine result into a `CIResult`: an undefined estimate becomes `null` with `ZERO_DENOMINATOR`, and fewer valid resamples than `min_valid_ratio` give `null` bounds with `LOW_VALID_RESAMPLES` (INF-81).
+- `infer_ci.bootstrap_engine`: a vectorized percentile bootstrap that draws resample counts per unit (row or group) in chunks and computes binary metrics from weighted confusion counts. It records the seed actually used and the number of valid resamples, returns NaN instead of 0 for undefined metrics, and has no progress bar by default. Memory stays bounded (about 130 MB at 10,000 rows and 200 MB at 1,000,000 rows) because the chunk size adapts to the input and binary metrics are aggregated per resampling unit. A fresh seed is below 2^32 so it survives JSON/JavaScript, and a `pos_label` that is not among the labels raises. About 0.4 s for 4 metrics on 10,000 rows x 9,999 resamples on Apple Silicon, versus about 11 s for f1 alone with `bootstrap_ci` (INF-61). Timing script: `benchmarks/bench_bootstrap_engine.py`.
 
 ### Changed
 - **BREAKING**: `f1_score`, `precision_score` and `recall_score` now default to the binary score (class 1) when `y_true` and `y_pred` contain only 0 and 1 (`average=None`). Before, the default was `'micro'`, which equals accuracy for 0/1 labels. Other labels still use `'micro'`; pass `average='micro'` to keep the old result. ([#60](https://github.com/humblebeeai/infer-ci/pull/60))
@@ -34,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed variable name consistency in documentation
 - Fixed broken imports in 8 test files
 - Added missing Python version and PyPI badges to README
+- Bootstrap engine: `n_resamples=True` is rejected, and `groups` with missing values (None, NaN), mixed label types or no rows raise a clear `ValueError` (INF-61 review).
 
 ### Added
 - Created comprehensive simple classification example (`examples/simple/main.py`)

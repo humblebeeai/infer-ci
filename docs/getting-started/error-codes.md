@@ -1,47 +1,39 @@
 ---
-title: Error Codes
+title: Warning Codes
 ---
 
-# 🚨 Error Codes
+# Warning codes
 
-## Error Handling
+Some results need care when you read them: a metric that cannot be computed on your data, or an interval built from too few usable resamples. infer-ci reports these cases with a warning code instead of returning a misleading number.
 
-Pydantic will raise a `ValidationError` whenever it finds an error in the data it's validating.
+## Where the codes appear
+
+Results returned as a `CIResult` carry the codes in `warnings`. The same codes are also emitted as an `InferCIWarning`, so you see them in a notebook or a log.
 
 ```python
-from pydantic import ValidationError
-
-from infer-ci import MyClass
-
-
-try:
-    _my_object = MyClass(
-        config={
-            "min_length": 0,
-            "max_length": "three",
-            "min_value": True,
-            "max_value": [1, 2, 3],
-            "threshold": 2.0,
-        }
-    )
-except ValidationError as err:
-    print(err)
+result.warnings          # ['ZERO_DENOMINATOR']
+result.to_dict()["warnings"]
+# [{'code': 'ZERO_DENOMINATOR',
+#   'message': 'The metric is undefined on this data because its denominator is zero ...'}]
 ```
 
-The error message will look like this:
+An undefined value is always `None` in Python and `null` in JSON. It is never replaced by 0.
 
-```txt
-4 validation errors for MyClassConfigPM
-min_length
-  Input should be greater than or equal to 1 [type=greater_than_equal, input_value=0, input_type=int]
-    For further information visit https://errors.pydantic.dev/2.10/v/greater_than_equal
-max_length
-  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='three', input_type=str]
-    For further information visit https://errors.pydantic.dev/2.10/v/int_parsing
-max_value
-  Input should be a valid number [type=float_type, input_value=[1, 2, 3], input_type=list]
-    For further information visit https://errors.pydantic.dev/2.10/v/float_type
-threshold
-  Input should be less than or equal to 1 [type=less_than_equal, input_value=2.0, input_type=float]
-    For further information visit https://errors.pydantic.dev/2.10/v/less_than_equal
+To turn the warnings into errors, for example in a test:
+
+```python
+import warnings
+from infer_ci import InferCIWarning
+
+warnings.simplefilter("error", InferCIWarning)
 ```
+
+## The codes
+
+| Code | What it means | What to do |
+|---|---|---|
+| `ZERO_DENOMINATOR` | The metric is undefined on your data because its denominator is zero, for example precision when the model predicts no positives. The estimate is `null`. | Check that both classes appear in the data and the predictions. Report the metric as "not computable", not as 0. |
+| `LOW_VALID_RESAMPLES` | Fewer resamples than `min_valid_ratio` (default 90%) gave a defined value, so both interval bounds are `null`. A defined estimate is kept. | Use more data, especially more cases of the rare class. `n_valid` shows how many resamples were usable. |
+| `ZERO_ERRORS` | No errors were observed, so the interval is [0, 0]. That does not mean errors are impossible, only that none happened in this sample. | Report the number of trials next to the result. With n trials and no errors, the true rate may still be up to about 3/n (rule of three). |
+| `SINGLE_PERSON` | Only one person is in the data, so a person-level interval cannot be computed. Only the estimate is reported. | Add data from more people. A person-level interval needs several people to resample. |
+| `SINGLE_CLASS` | The true labels contain only one class, so metrics that need the other class (such as recall when there are no positives) are undefined. | Check that `pos_label` matches your labels, for example `pos_label="defect"` when the labels are strings. |
