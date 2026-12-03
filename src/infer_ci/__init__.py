@@ -43,6 +43,7 @@ from .classification_report import classification_report_with_ci
 
 # Result object and warning codes
 from .result import CIResult
+from .comparison import compare_models, ComparisonResult
 from .ci_warnings import InferCIWarning, WARNING_CODES, WARNING_MESSAGES
 
 # Export the main interface
@@ -66,7 +67,7 @@ __all__ = [
     'map', 'map50', 'precision', 'recall',
 
     # Result object and warning codes
-    'CIResult', 'InferCIWarning', 'WARNING_CODES', 'WARNING_MESSAGES',
+    'CIResult', 'compare_models', 'ComparisonResult', 'InferCIWarning', 'WARNING_CODES', 'WARNING_MESSAGES',
 
     # Utility modules
     'methods', 'utils'
