@@ -136,12 +136,7 @@ def attendance_metrics(outcomes: pd.DataFrame, group: str = "all", confidence_le
     if y_true.sum() > 0:
         values["Recall"] = recall_score(y_true, y_pred, confidence_level, average="binary", method="wilson")
     if y_true.sum() > 0 and y_pred.sum() > 0:
-        if (y_true == y_pred).all():
-            # TODO(#69): remove once f1_score handles a single-class confusion matrix.
-            # No FP and no FN: F1 is 1 and the delta-method variance is 0.
-            values["F1"] = (1.0, (1.0, 1.0))
-        else:
-            values["F1"] = f1_score(y_true, y_pred, confidence_level, average="binary")
+        values["F1"] = f1_score(y_true, y_pred, confidence_level, average="binary")
 
     timed = outcomes[res.isin(["match", "late", "early"])]
     if len(timed) >= 2:

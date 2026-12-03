@@ -98,7 +98,7 @@ def test_records_from_predictions():
 
 
 def test_metrics_when_every_record_matches():
-    # No FP and no FN: F1 = 1.0 [1.0, 1.0] (workaround for #69).
+    # No FP and no FN: f1_score gives 1.0 [1.0, 1.0] (#69 is fixed in f1_score).
     records = TRUTH.rename(columns={"start_time_s": "time_s"})
     records["time_s"] += [0.1, 0.2, -0.1, 0.3]
     outcomes = compare(records, TRUTH, tolerance=1.0)
