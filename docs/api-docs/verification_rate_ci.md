@@ -1,0 +1,72 @@
+---
+title: verification_rate_ci
+---
+
+# verification_rate_ci
+
+False match rate (FMR) or false non-match rate (FNMR) at a fixed threshold, with a confidence interval that resamples **persons**, not pairs.
+
+Pairs that share a person are not independent. If you resample pairs one by one, the interval comes out too narrow.
+
+```python
+import pandas as pd
+from infer_ci import verification_rate_ci
+
+pairs = pd.DataFrame({
+    "person_a":    ["A", "A", "B", "A", "B"],
+    "person_b":    ["A", "B", "B", "C", "C"],
+    "score":       [0.91, 0.58, 0.77, 0.21, 0.44],
+    "same_person": [True, False, True, False, False],
+})
+
+r = verification_rate_ci(pairs, threshold=0.52, rate="FMR", n_resamples=9999, seed=42)
+r.estimate                 # 0.333... (1 of 3 impostor pairs scores >= 0.52)
+r.ci_lower, r.ci_upper     # None, None: LOW_VALID_RESAMPLES
+r.to_dict()                # adds threshold, n_pairs, n_errors, n_persons
+```
+
+With only three persons, about one resample in ten has no impostor pair, so the interval is not reported. Real data needs many more persons.
+
+## Definitions
+
+Scores are similarities: higher means "same person". A pair is a match when `score >= threshold`.
+
+| Rate | Pairs it uses | Error |
+|---|---|---|
+| `FMR` | impostor pairs (two different persons) | `score >= threshold` |
+| `FNMR` | genuine pairs (the same person twice) | `score < threshold` |
+
+Rates are on a 0–1 scale and are not rounded.
+
+## How the interval is computed
+
+1. Count the distinct persons in `person_a` and `person_b` together.
+2. Draw that many persons with replacement. Person `i` is drawn `m_i` times.
+3. Weight a genuine pair of `i` by `m_i`, and an impostor pair of `i` and `j` by `m_i × m_j`. The weights apply to both the error count and the pair count.
+4. Repeat `n_resamples` times and take the percentile interval. Resamples with no eligible pair are skipped; `n_valid` shows how many were kept.
+
+## Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `pairs_df` | | One row per compared pair |
+| `threshold` | | Decision threshold |
+| `rate` | `"FMR"` | `"FMR"` or `"FNMR"` |
+| `n_resamples` | `9999` | Number of bootstrap resamples |
+| `seed` | `None` | Random seed; the seed actually used is in the result |
+| `confidence` | `0.95` | Confidence level |
+| `min_valid_ratio` | `0.9` | Minimum share of usable resamples for an interval |
+| `key_a`, `key_b`, `score_col`, `same_col` | `person_a`, `person_b`, `score`, `same_person` | Column names |
+
+A row where `same_person` does not match the two keys (for example `A`–`B` marked as the same person) raises a `ValueError`.
+
+## Special cases
+
+| Situation | Result | Warning code |
+|---|---|---|
+| No eligible pairs | estimate and interval `null` | `ZERO_DENOMINATOR` |
+| No errors | estimate 0, interval [0, 0] | `ZERO_ERRORS` |
+| Only one person | estimate only, interval `null` | `SINGLE_PERSON` |
+| Too few usable resamples | estimate kept, interval `null` | `LOW_VALID_RESAMPLES` |
+
+See [Warning codes](../getting-started/error-codes.md).
