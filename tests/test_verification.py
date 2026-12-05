@@ -211,6 +211,36 @@ def test_invalid_columns_raise():
         verification_rate_ci(PAIRS.iloc[:0], threshold=0.5, n_resamples=10, seed=0)
 
 
+@pytest.mark.parametrize("threshold", ["0.5", True, None, float("inf")])
+def test_threshold_must_be_a_real_number(threshold):
+    with pytest.raises(ValueError, match="threshold must be a finite number"):
+        verification_rate_ci(PAIRS, threshold=threshold, n_resamples=10, seed=0)
+
+
+@pytest.mark.parametrize("scores", [
+    [str(s) for s in PAIRS["score"]],          # text that looks like numbers
+    list(PAIRS["same_person"]),                # True/False: probably the wrong column
+])
+def test_scores_must_be_numbers(scores):
+    df = PAIRS.assign(score=scores)
+    with pytest.raises(ValueError, match="must hold numbers"):
+        verification_rate_ci(df, threshold=0.5, n_resamples=10, seed=0)
+
+
+def test_columns_of_different_length_are_rejected():
+    data = {c: list(PAIRS[c]) for c in PAIRS.columns}
+    data["score"] = data["score"][:-1]
+    with pytest.raises(ValueError, match="equal length"):
+        verification_rate_ci(data, threshold=0.5, n_resamples=10, seed=0)
+
+
+def test_plain_dict_input_works():
+    data = {c: list(PAIRS[c]) for c in PAIRS.columns}
+    r = quiet(data, threshold=0.5, rate="FMR", n_resamples=100, seed=3)
+    assert r.to_dict() == quiet(PAIRS, threshold=0.5, rate="FMR", n_resamples=100,
+                                seed=3).to_dict()
+
+
 def test_custom_column_names_and_0_1_labels():
     df = PAIRS.rename(columns={"person_a": "id1", "person_b": "id2", "score": "sim",
                                "same_person": "genuine"})

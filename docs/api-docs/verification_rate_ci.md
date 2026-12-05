@@ -58,7 +58,13 @@ Rates are on a 0–1 scale and are not rounded.
 | `min_valid_ratio` | `0.9` | Minimum share of usable resamples for an interval |
 | `key_a`, `key_b`, `score_col`, `same_col` | `person_a`, `person_b`, `score`, `same_person` | Column names |
 
-A row where `same_person` does not match the two keys (for example `A`–`B` marked as the same person) raises a `ValueError`.
+A row where `same_person` does not match the two keys (for example `A`–`B` marked as the same person) raises a `ValueError`. The rows are not dropped, because dropping them would quietly change which pairs are counted. Fix the labels and run again.
+
+## Preparing the pair table
+
+- **Each row is one comparison.** Remove duplicates before calling, including the same two images listed as both A–B and B–A. Otherwise they count twice.
+- **Person IDs are used exactly as given.** `"A"`, `"a"` and `"A "` are three different persons. Clean the IDs first if they should match.
+- **Scores and the threshold must be numbers.** Text such as `"0.83"` is rejected.
 
 ## Special cases
 

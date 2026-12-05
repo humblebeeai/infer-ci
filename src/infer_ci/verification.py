@@ -60,17 +60,23 @@ def _prepare(pairs_df, threshold, key_a, key_b, score_col, same_col):
     """Validate the pair table; return person index per side, genuine flag, scores."""
     a, b = _column(pairs_df, key_a), _column(pairs_df, key_b)
     scores, same = _column(pairs_df, score_col), _column(pairs_df, same_col)
+    lengths = {len(a), len(b), len(scores), len(same)}
+    if len(lengths) != 1 or any(c.ndim != 1 for c in (a, b, scores, same)):
+        raise ValueError(f"columns {key_a!r}, {key_b!r}, {score_col!r} and {same_col!r} "
+                         "must be one-dimensional and of equal length")
     n = len(a)
     if n == 0:
         raise ValueError("pairs_df must have at least one row")
-    try:
-        scores = scores.astype(np.float64)
-    except (TypeError, ValueError):
-        raise ValueError(f"column {score_col!r} must be numeric") from None
+    # Only real numbers: text or True/False scores usually mean the wrong column.
+    if scores.dtype.kind not in "iuf":
+        raise ValueError(f"column {score_col!r} must hold numbers, got dtype {scores.dtype}")
+    scores = scores.astype(np.float64)
     if not np.isfinite(scores).all():
         raise ValueError(f"column {score_col!r} must not contain missing or infinite values")
-    if threshold is None or not np.isfinite(float(threshold)):
-        raise ValueError("threshold must be a finite number")
+    if (isinstance(threshold, (bool, np.bool_))
+            or not isinstance(threshold, (int, float, np.integer, np.floating))
+            or not np.isfinite(threshold)):
+        raise ValueError(f"threshold must be a finite number, got {threshold!r}")
     same = _same_person_flags(same, same_col)
 
     person, n_persons = _unit_index(2 * n, np.concatenate([a, b]))
