@@ -38,6 +38,10 @@ Scores are similarities: higher means "same person". A pair is a match when `sco
 
 Rates are on a 0–1 scale and are not rounded.
 
+- **Scores must be similarities.** If your model gives distances (lower means "same person"), pass `-distance` as the score and `-threshold` as the threshold. Otherwise FMR and FNMR are swapped around without any error.
+- **The comparison is exact.** A score equal to the threshold is a match, and no rounding or tolerance is applied. Keep scores in float64: a float32 score shown as `0.52` is stored as 0.51999998, which is below a threshold of `0.52`.
+- **Report `n_persons` next to `n`.** `n` is the number of pairs used for the rate. The interval comes from resampling persons, so with many pairs from few persons it can be wide even when `n` is large.
+
 ## How the interval is computed
 
 1. Count the distinct persons in `person_a` and `person_b` together.
