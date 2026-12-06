@@ -1,0 +1,76 @@
+{
+  "dataset": {
+    "name": "SECOM",
+    "source": "https://archive.ics.uci.edu/static/public/179/secom.zip",
+    "citation": "McCann, M. & Johnston, A. (2008). SECOM [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C54305",
+    "license": "CC BY 4.0",
+    "sha256": {
+      "secom.data": "20f0e7ee434f7dcbae0eea9ffff009a2b57f42d6b0dc9a5bd4f00782c0a3374c",
+      "secom_labels.data": "126884cf453705c9e61a903fe906f0665a3b45ce3639e621edc5c93c89627e03"
+    },
+    "units": 1567,
+    "defects": 104,
+    "sensors": 590,
+    "labels": "-1 (pass) -> 0, 1 (fail) -> 1"
+  },
+  "split": {
+    "method": "time: earlier units train, later units test",
+    "test_share": 0.25,
+    "train_units": 1175,
+    "train_defects": 80,
+    "test_units": 392,
+    "test_defects": 24,
+    "train_last_timestamp": "2008-09-29 11:13:00",
+    "test_first_timestamp": "2008-09-29 11:53:00",
+    "rows_in_both_parts": 0
+  },
+  "preparation": {
+    "fitted_on": "training part only",
+    "drop_columns": "constant, or more than 50% empty",
+    "columns_kept": 444,
+    "fill_missing": "median of the training part",
+    "scale": "standardise (model A only)"
+  },
+  "models": {
+    "a": {
+      "name": "logistic regression",
+      "settings": {
+        "class_weight": "balanced",
+        "C": 1.0,
+        "max_iter": 5000
+      },
+      "cutoff": 0.15188466845123544,
+      "train_oof_f1": 0.2271062271062271
+    },
+    "b": {
+      "name": "XGBoost",
+      "settings": {
+        "n_estimators": 300,
+        "max_depth": 3,
+        "learning_rate": 0.05,
+        "subsample": 0.8,
+        "colsample_bytree": 0.5,
+        "tree_method": "hist",
+        "n_jobs": 1,
+        "random_state": 20261206,
+        "scale_pos_weight": 13.6875
+      },
+      "cutoff": 0.03667760267853737,
+      "train_oof_f1": 0.2682926829268293
+    },
+    "cutoff_rule": "best F1 on 5-fold out-of-fold probabilities of the training part; predict defect when probability >= cutoff"
+  },
+  "synthetic_10k": {
+    "file": "industrial_eval_synthetic_10k.csv",
+    "use": "performance test only; never report its results",
+    "how": "10000 rows drawn with replacement from industrial_eval.csv"
+  },
+  "seed": 20261206,
+  "versions": {
+    "numpy": "2.5.4",
+    "pandas": "2.3.3",
+    "scikit-learn": "1.7.2",
+    "xgboost": "3.0.5",
+    "python": "3.13.13"
+  }
+}
