@@ -19,8 +19,8 @@ from infer_ci.ci_warnings import (
 #   genuine:  A-A 0.9 (ok), A-A 0.4 (error), B-B 0.8 (ok), C-C 0.3 (error) -> FNMR 2/4
 #   impostor: A-B 0.6 (error), A-C 0.2 (ok), B-C 0.55 (error), B-A 0.1 (ok) -> FMR 2/4
 PAIRS = pd.DataFrame({
-    "person_a": ["A", "A", "B", "C", "A", "A", "B", "B"],
-    "person_b": ["A", "A", "B", "C", "B", "C", "C", "A"],
+    "person_a_key": ["A", "A", "B", "C", "A", "A", "B", "B"],
+    "person_b_key": ["A", "A", "B", "C", "B", "C", "C", "A"],
     "score": [0.9, 0.4, 0.8, 0.3, 0.6, 0.2, 0.55, 0.1],
     "same_person": [True, True, True, True, False, False, False, False],
 })
@@ -35,7 +35,7 @@ def quiet(*args, **kwargs):
 def naive_rate(df, threshold, rate, m):
     """Weighted error rate for draw counts ``m`` (dict person -> times drawn), one pair at a time."""
     err = tot = 0.0
-    for a, b, s, same in df[["person_a", "person_b", "score", "same_person"]].itertuples(index=False):
+    for a, b, s, same in df[["person_a_key", "person_b_key", "score", "same_person"]].itertuples(index=False):
         if same != (rate == "FNMR"):
             continue
         w = m.get(a, 0) if same else m.get(a, 0) * m.get(b, 0)
@@ -45,7 +45,7 @@ def naive_rate(df, threshold, rate, m):
 
 
 def naive_ci(df, threshold, rate, n_resamples, seed, confidence=0.95):
-    persons = np.unique(np.concatenate([df["person_a"], df["person_b"]]))
+    persons = np.unique(np.concatenate([df["person_a_key"], df["person_b_key"]]))
     values = []
     for chunk in iter_resample_indices(len(persons), n_resamples, seed):
         for idx in chunk:
@@ -60,7 +60,7 @@ def random_pairs(n_persons=30, n_pairs=400, seed=0):
     b = np.where(rng.random(n_pairs) < 0.4, a, rng.integers(0, n_persons, n_pairs))
     same = a == b
     score = np.where(same, rng.normal(0.7, 0.15, n_pairs), rng.normal(0.3, 0.15, n_pairs))
-    return pd.DataFrame({"person_a": [f"p{i}" for i in a], "person_b": [f"p{i}" for i in b],
+    return pd.DataFrame({"person_a_key": [f"p{i}" for i in a], "person_b_key": [f"p{i}" for i in b],
                          "score": score, "same_person": same})
 
 
@@ -142,7 +142,7 @@ def test_zero_errors_gives_zero_and_a_zero_interval():
 @pytest.mark.parametrize("table", ["bootstrap", "single_person"])
 def test_warnings_point_at_the_callers_line(table):
     if table == "single_person":  # SINGLE_PERSON
-        df, rate = pd.DataFrame({"person_a": ["A"] * 2, "person_b": ["A"] * 2,
+        df, rate = pd.DataFrame({"person_a_key": ["A"] * 2, "person_b_key": ["A"] * 2,
                                  "score": [0.9, 0.8], "same_person": [True] * 2}), "FNMR"
     else:  # ZERO_ERRORS: no impostor pair reaches 5.0
         df, rate = random_pairs(seed=6), "FMR"
@@ -167,7 +167,7 @@ def test_no_eligible_pairs_gives_null():
 
 
 def test_single_person_gives_estimate_only():
-    one = pd.DataFrame({"person_a": ["A"] * 3, "person_b": ["A"] * 3,
+    one = pd.DataFrame({"person_a_key": ["A"] * 3, "person_b_key": ["A"] * 3,
                         "score": [0.9, 0.4, 0.7], "same_person": [True] * 3})
     with pytest.warns(InferCIWarning):
         r = verification_rate_ci(one, threshold=0.5, rate="FNMR", n_resamples=100, seed=0)
@@ -178,7 +178,7 @@ def test_single_person_gives_estimate_only():
 
 
 def test_single_person_fmr_has_no_impostor_pairs():
-    one = pd.DataFrame({"person_a": ["A"] * 3, "person_b": ["A"] * 3,
+    one = pd.DataFrame({"person_a_key": ["A"] * 3, "person_b_key": ["A"] * 3,
                         "score": [0.9, 0.4, 0.7], "same_person": [True] * 3})
     r = quiet(one, threshold=0.5, rate="FMR", n_resamples=100, seed=0)
     assert r.estimate is None and r.ci_lower is None and r.ci_upper is None
@@ -189,7 +189,7 @@ def test_single_person_fmr_has_no_impostor_pairs():
 
 def test_every_pair_an_error_gives_one_without_warning():
     persons = [f"p{i}" for i in range(40)]
-    df = pd.DataFrame({"person_a": persons, "person_b": persons,
+    df = pd.DataFrame({"person_a_key": persons, "person_b_key": persons,
                        "score": [0.1] * 40, "same_person": [True] * 40})
     with warnings.catch_warnings():
         warnings.simplefilter("error", InferCIWarning)
@@ -201,8 +201,8 @@ def test_every_pair_an_error_gives_one_without_warning():
 def test_rare_eligible_person_gives_low_valid_resamples():
     # Only p0 has genuine pairs; most resamples of 10 persons miss p0 sometimes.
     df = pd.DataFrame({
-        "person_a": ["p0", "p0"] + [f"p{i}" for i in range(1, 10)],
-        "person_b": ["p0", "p0"] + [f"p{i - 1}" for i in range(1, 10)],
+        "person_a_key": ["p0", "p0"] + [f"p{i}" for i in range(1, 10)],
+        "person_b_key": ["p0", "p0"] + [f"p{i - 1}" for i in range(1, 10)],
         "score": [0.9, 0.3] + [0.1] * 9,
         "same_person": [True, True] + [False] * 9,
     })
@@ -239,8 +239,8 @@ def test_invalid_columns_raise():
     with pytest.raises(ValueError, match="missing or infinite"):
         verification_rate_ci(df, threshold=0.5, n_resamples=10, seed=0)
     df = PAIRS.copy()
-    df["person_b"] = df["person_b"].astype(object)
-    df.loc[0, "person_b"] = None
+    df["person_b_key"] = df["person_b_key"].astype(object)
+    df.loc[0, "person_b_key"] = None
     with pytest.raises(ValueError, match="missing values"):
         verification_rate_ci(df, threshold=0.5, n_resamples=10, seed=0)
     df = PAIRS.copy()
@@ -282,7 +282,7 @@ def test_plain_dict_input_works():
 
 
 def test_custom_column_names_and_0_1_labels():
-    df = PAIRS.rename(columns={"person_a": "id1", "person_b": "id2", "score": "sim",
+    df = PAIRS.rename(columns={"person_a_key": "id1", "person_b_key": "id2", "score": "sim",
                                "same_person": "genuine"})
     df["genuine"] = df["genuine"].astype(int)
     r = quiet(df, threshold=0.5, rate="fnmr", n_resamples=100, seed=1,

@@ -13,10 +13,10 @@ import pandas as pd
 from infer_ci import verification_rate_ci
 
 pairs = pd.DataFrame({
-    "person_a":    ["A", "A", "B", "A", "B"],
-    "person_b":    ["A", "B", "B", "C", "C"],
-    "score":       [0.91, 0.58, 0.77, 0.21, 0.44],
-    "same_person": [True, False, True, False, False],
+    "person_a_key": ["A", "A", "B", "A", "B"],
+    "person_b_key": ["A", "B", "B", "C", "C"],
+    "score":        [0.91, 0.58, 0.77, 0.21, 0.44],
+    "same_person":  [True, False, True, False, False],
 })
 
 r = verification_rate_ci(pairs, threshold=0.52, rate="FMR", n_resamples=9999, seed=42)
@@ -44,7 +44,7 @@ Rates are on a 0–1 scale and are not rounded.
 
 ## How the interval is computed
 
-1. Count the distinct persons in `person_a` and `person_b` together.
+1. Count the distinct persons in `person_a_key` and `person_b_key` together.
 2. Draw that many persons with replacement. Person `i` is drawn `m_i` times.
 3. Weight a genuine pair of `i` by `m_i`, and an impostor pair of `i` and `j` by `m_i × m_j`. The weights apply to both the error count and the pair count.
 4. Repeat `n_resamples` times and take the percentile interval. Resamples with no eligible pair are skipped; `n_valid` shows how many were kept.
@@ -64,7 +64,7 @@ This is the "subsets bootstrap" of Bolle, Ratha and Pankanti (2004). Pairs that 
 | `seed` | `None` | Random seed; the seed actually used is in the result |
 | `confidence` | `0.95` | Confidence level |
 | `min_valid_ratio` | `0.9` | Minimum share of usable resamples for an interval |
-| `key_a`, `key_b`, `score_col`, `same_col` | `person_a`, `person_b`, `score`, `same_person` | Column names |
+| `key_a`, `key_b`, `score_col`, `same_col` | `person_a_key`, `person_b_key`, `score`, `same_person` | Column names |
 
 A row where `same_person` does not match the two keys (for example `A`–`B` marked as the same person) raises a `ValueError`. The rows are not dropped, because dropping them would quietly change which pairs are counted. Fix the labels and run again.
 
