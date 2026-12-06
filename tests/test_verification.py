@@ -158,6 +158,27 @@ def test_single_person_gives_estimate_only():
     assert r.to_dict()["n_persons"] == 1
 
 
+def test_single_person_fmr_has_no_impostor_pairs():
+    one = pd.DataFrame({"person_a": ["A"] * 3, "person_b": ["A"] * 3,
+                        "score": [0.9, 0.4, 0.7], "same_person": [True] * 3})
+    r = quiet(one, threshold=0.5, rate="FMR", n_resamples=100, seed=0)
+    assert r.estimate is None and r.ci_lower is None and r.ci_upper is None
+    assert r.warnings == [SINGLE_PERSON, ZERO_DENOMINATOR]
+    assert (r.n_resamples, r.n_valid) == (None, None)
+    assert r.to_dict()["n_pairs"] == 0
+
+
+def test_every_pair_an_error_gives_one_without_warning():
+    persons = [f"p{i}" for i in range(40)]
+    df = pd.DataFrame({"person_a": persons, "person_b": persons,
+                       "score": [0.1] * 40, "same_person": [True] * 40})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InferCIWarning)
+        r = verification_rate_ci(df, threshold=0.5, rate="FNMR", n_resamples=200, seed=0)
+    assert r.estimate == 1.0 and (r.ci_lower, r.ci_upper) == (1.0, 1.0)
+    assert r.warnings == []
+
+
 def test_rare_eligible_person_gives_low_valid_resamples():
     # Only p0 has genuine pairs; most resamples of 10 persons miss p0 sometimes.
     df = pd.DataFrame({
