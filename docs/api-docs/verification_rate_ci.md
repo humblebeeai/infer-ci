@@ -83,4 +83,7 @@ A row where `same_person` does not match the two keys (for example `A`–`B` mar
 | Only one person | estimate only, interval `null` | `SINGLE_PERSON` |
 | Too few usable resamples | estimate kept, interval `null` | `LOW_VALID_RESAMPLES` |
 
+- **Zero errors:** the bootstrap can only return [0, 0], but the true rate may still be above 0. As a rough, conservative 95% upper bound, use 3 / `n_persons` (the "rule of three"; pairs of the same person are not independent, so 3 / `n_pairs` would be too optimistic).
+- **Every pair is an error:** the estimate is 1 and the interval [1, 1], with no warning. Check the threshold and the `same_person` labels: a rate of 100% usually means one of them is wrong.
+
 See [Warning codes](../getting-started/error-codes.md).
