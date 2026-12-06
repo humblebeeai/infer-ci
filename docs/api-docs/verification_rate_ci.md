@@ -49,6 +49,10 @@ Rates are on a 0–1 scale and are not rounded.
 3. Weight a genuine pair of `i` by `m_i`, and an impostor pair of `i` and `j` by `m_i × m_j`. The weights apply to both the error count and the pair count.
 4. Repeat `n_resamples` times and take the percentile interval. Resamples with no eligible pair are skipped; `n_valid` shows how many were kept.
 
+This is the "subsets bootstrap" of Bolle, Ratha and Pankanti (2004). Pairs that share a person are not independent, so resampling persons gives a wider and more honest interval than resampling pairs.
+
+**Use at least about 30 persons.** With fewer, the percentile interval tends to be too narrow: a 95% interval may cover the true rate less often than 95% of the time.
+
 ## Parameters
 
 | Parameter | Default | Meaning |
