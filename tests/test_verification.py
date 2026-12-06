@@ -139,6 +139,25 @@ def test_zero_errors_gives_zero_and_a_zero_interval():
     assert ZERO_ERRORS in [w.message.code for w in record]
 
 
+@pytest.mark.parametrize("table", ["bootstrap", "single_person"])
+def test_warnings_point_at_the_callers_line(table):
+    if table == "single_person":  # SINGLE_PERSON
+        df, rate = pd.DataFrame({"person_a": ["A"] * 2, "person_b": ["A"] * 2,
+                                 "score": [0.9, 0.8], "same_person": [True] * 2}), "FNMR"
+    else:  # ZERO_ERRORS: no impostor pair reaches 5.0
+        df, rate = random_pairs(seed=6), "FMR"
+    with pytest.warns(InferCIWarning) as record:
+        verification_rate_ci(df, threshold=5.0, rate=rate, n_resamples=50, seed=0)
+    assert {w.filename for w in record} == {__file__}
+
+
+def test_pandas_nullable_dtypes_work():
+    df = PAIRS.astype({"score": "Float64", "same_person": "boolean"})
+    r = quiet(df, threshold=0.5, rate="FNMR", n_resamples=100, seed=2)
+    assert r.to_dict() == quiet(PAIRS, threshold=0.5, rate="FNMR", n_resamples=100,
+                                seed=2).to_dict()
+
+
 def test_no_eligible_pairs_gives_null():
     genuine_only = PAIRS[PAIRS["same_person"]]
     r = quiet(genuine_only, threshold=0.5, rate="FMR", n_resamples=100, seed=0)

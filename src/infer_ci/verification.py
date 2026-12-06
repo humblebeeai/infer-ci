@@ -183,7 +183,7 @@ def verification_rate_ci(pairs_df,
         codes.append(ci_warnings.SINGLE_PERSON)
         if not n_pairs:
             codes.append(ci_warnings.ZERO_DENOMINATOR)
-        ci_warnings.emit(codes)
+        ci_warnings.emit(codes, stacklevel=3)
         return CIResult(estimate=estimate, ci_lower=None, ci_upper=None,
                         method="bootstrap_percentile", confidence=confidence,
                         n=n_pairs, n_resamples=None, n_valid=None, seed=used_seed,
@@ -200,5 +200,9 @@ def verification_rate_ci(pairs_df,
                            distribution=dist, n_valid=n_valid,
                            n_resamples=int(n_resamples), confidence=confidence,
                            seed=used_seed)
-    return ci_result_from_bootstrap(boot, n=n_pairs, min_valid_ratio=min_valid_ratio,
-                                    metric=rate_name, warnings=codes, extra=extra)
+    result = ci_result_from_bootstrap(boot, n=n_pairs, min_valid_ratio=min_valid_ratio,
+                                      metric=rate_name, warnings=codes, extra=extra,
+                                      emit=False)
+    # Emitted here (not in the helper) so the warning points at the caller's line.
+    ci_warnings.emit(result.warnings, stacklevel=3)
+    return result
