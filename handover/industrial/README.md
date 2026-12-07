@@ -10,6 +10,7 @@ Predictions of two defect-detection models on the SECOM semiconductor production
 | `industrial_eval_synthetic_10k.csv` | ⚠️ **Synthetic. For the performance (speed) test only. Never report its results.** 10,000 rows drawn with replacement from `industrial_eval.csv`; `sample_id` starts with `SYN-`. |
 | `industrial_models.json` | Data hashes, split, counts, model settings, cut-offs and package versions (for `config.yaml`) |
 | `make_industrial_eval.py` | The script that builds all three files |
+| `requirements.txt` | The exact package versions the files were built with |
 
 ### Columns
 
@@ -41,9 +42,20 @@ r.to_dict()   # model_a, model_b and diff (B - A), each with estimate, interval 
 4. **Models:** A is a logistic regression, B is XGBoost. Both weight the rare defect class up, use fixed settings and a fixed seed, and are not tuned.
 5. **Cut-off:** a unit is predicted as defect when the model's probability is at or above a cut-off. Each model's cut-off is the one with the best F1 on 5-fold cross-validation **within the training part**. The test set is never used to choose anything.
 
+Two choices a methods reviewer may ask about:
+
+- **The cut-off folds are shuffled, not ordered by time.** The training part has only 80 defects; time-ordered folds would choose the cut-off from early folds with about 13 defects, which makes it unstable. The evaluation itself is strictly by time: the test set is the latest 25%.
+- **The defect weight for XGBoost (`scale_pos_weight`) is the normal-to-defect ratio of the whole training part**, also inside the cross-validation folds. It uses only the label counts, not sensor values, so its effect on the cut-off is negligible.
+
 ### What the results look like
 
-With only 24 defects in the test set, the intervals are wide. Model A finds very few defects. Model B finds more, at the cost of more false alarms. This is the honest result for this dataset and its size, and it is what the confidence intervals are meant to show.
+With only 24 defects in the test set, the intervals are wide. Model A finds very few defects (1 of 24). Model B finds more (7 of 24), at the cost of more false alarms. This is the honest result for this dataset and its size, and it is what the confidence intervals are meant to show:
+
+- **Accuracy favours model A**, only because A almost always predicts "normal" and 94% of units are normal.
+- **Recall clearly favours model B**: its B − A interval lies above 0.
+- **F1 is 3.7 times higher for B, but its B − A interval includes 0**, so the data does not prove B is better on F1.
+
+Model A is a weak baseline, and it is kept as it is: choosing a different model after seeing the test results would be a form of tuning on the test set. Both models also do worse on the test set than in cross-validation on the training part (F1 0.04 vs 0.23 for A, 0.14 vs 0.27 for B), because the later production differs from the earlier one. That drift is real, and it is another reason to judge on later data.
 
 ## Rebuild
 
@@ -52,7 +64,14 @@ python handover/industrial/make_industrial_eval.py                 # downloads S
 python handover/industrial/make_industrial_eval.py --data-dir DIR  # offline: DIR holds secom.data, secom_labels.data
 ```
 
-Takes about 10 seconds. The output is identical byte for byte with the package versions in `industrial_models.json`. The script does not import infer-ci, so the data does not depend on the library it tests.
+Takes about 10 seconds. With the package versions in `requirements.txt` (also recorded in `industrial_models.json`), both CSV files are identical byte for byte. `industrial_models.json` matches to about 10 significant digits: the logistic-regression cut-off can differ around 1e-10 between machines, because math libraries round differently. Its `versions` block records the versions used. The slow test rebuilds all three files and compares them this way.
+
+```bash
+pip install -r handover/industrial/requirements.txt
+pytest tests/test_industrial_eval.py -m slow
+```
+
+The script does not import infer-ci, so the data does not depend on the library it tests.
 
 ## Credit (CC BY 4.0)
 
