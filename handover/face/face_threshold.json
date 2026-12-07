@@ -1,0 +1,35 @@
+{
+  "threshold": 0.5112017260659496,
+  "rule": "match when score >= threshold; higher score = more similar",
+  "chosen_on": {
+    "persons": 100,
+    "keys": "C001-C100 (not in face_pairs.csv)",
+    "impostor_pairs": 8000,
+    "genuine_pairs": 1000,
+    "target_fmr": 0.001,
+    "fmr": 0.001,
+    "fnmr": 0.167
+  },
+  "face_pairs_csv": {
+    "persons": 200,
+    "pairs": 10000,
+    "genuine_pairs": 2000,
+    "impostor_pairs": 8000
+  },
+  "simulation": {
+    "seed": 20261206,
+    "genuine_score": "0.65 - 0.08 * h_i + noise",
+    "impostor_score": "0.15 + 0.04 * (h_i + h_j) + noise",
+    "person_effect": "h_i ~ Normal(0, 1), one per person",
+    "noise": "Normal(0, 0.1) per pair",
+    "clip": [
+      -1.0,
+      1.0
+    ],
+    "fitted_to_real_data": false
+  },
+  "versions": {
+    "numpy": "2.5.4",
+    "python": "3.13.13"
+  }
+}
