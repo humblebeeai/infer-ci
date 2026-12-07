@@ -25,7 +25,7 @@ from infer_ci.ci_warnings import (
 )
 from infer_ci.result import ci_result_from_bootstrap, single_class_codes
 
-EXPECTED_CODES = {"ZERO_DENOMINATOR", "LOW_VALID_RESAMPLES", "ZERO_ERRORS",
+EXPECTED_CODES = {"ZERO_DENOMINATOR", "LOW_VALID_RESAMPLES", "ZERO_ERRORS", "ALL_ERRORS",
                   "SINGLE_PERSON", "SINGLE_CLASS"}
 
 
@@ -46,7 +46,7 @@ def convert(boot, **kwargs):
 
 # --- warning codes -----------------------------------------------------------
 
-def test_all_five_codes_have_a_one_sentence_message():
+def test_all_codes_have_a_one_sentence_message():
     assert set(WARNING_CODES) == EXPECTED_CODES
     for code in WARNING_CODES:
         message = WARNING_MESSAGES[code]

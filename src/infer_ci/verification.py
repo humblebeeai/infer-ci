@@ -168,6 +168,7 @@ def verification_rate_ci(pairs_df,
 
         - No eligible pairs: estimate ``None`` with ``ZERO_DENOMINATOR``.
         - No errors: estimate 0 and interval [0, 0] with ``ZERO_ERRORS``.
+        - Every pair an error: estimate 1 and interval [1, 1] with ``ALL_ERRORS``.
         - One person in the eligible pairs (or in the whole table): estimate
           only; bounds ``None`` with ``SINGLE_PERSON``.
     """
@@ -195,6 +196,8 @@ def verification_rate_ci(pairs_df,
     codes = []
     if n_pairs and n_errors == 0:
         codes.append(ci_warnings.ZERO_ERRORS)
+    elif n_pairs and n_errors == n_pairs:
+        codes.append(ci_warnings.ALL_ERRORS)
     extra = {"threshold": float(threshold), "n_pairs": n_pairs,
              "n_errors": n_errors, "n_persons": int(n_persons)}
 

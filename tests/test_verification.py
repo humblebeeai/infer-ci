@@ -9,6 +9,7 @@ import pytest
 from infer_ci import InferCIWarning, verification_rate_ci
 from infer_ci.bootstrap_engine import iter_resample_indices, percentile_interval
 from infer_ci.ci_warnings import (
+    ALL_ERRORS,
     LOW_VALID_RESAMPLES,
     SINGLE_PERSON,
     ZERO_DENOMINATOR,
@@ -189,15 +190,15 @@ def test_single_person_fmr_has_no_impostor_pairs():
     assert r.to_dict()["n_pairs"] == 0
 
 
-def test_every_pair_an_error_gives_one_without_warning():
+def test_every_pair_an_error_gives_one_with_all_errors():
     persons = [f"p{i}" for i in range(40)]
     df = pd.DataFrame({"person_a_key": persons, "person_b_key": persons,
                        "score": [0.1] * 40, "same_person": [True] * 40})
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", InferCIWarning)
+    with pytest.warns(InferCIWarning) as record:
         r = verification_rate_ci(df, threshold=0.5, rate="FNMR", n_resamples=200, seed=0)
     assert r.estimate == 1.0 and (r.ci_lower, r.ci_upper) == (1.0, 1.0)
-    assert r.warnings == []
+    assert r.warnings == [ALL_ERRORS]
+    assert [w.message.code for w in record] == [ALL_ERRORS]
 
 
 def test_only_persons_in_eligible_pairs_are_counted():

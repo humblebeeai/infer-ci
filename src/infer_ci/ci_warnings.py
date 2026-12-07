@@ -14,6 +14,7 @@ from typing import Dict, Iterable, List, Optional
 ZERO_DENOMINATOR = "ZERO_DENOMINATOR"
 LOW_VALID_RESAMPLES = "LOW_VALID_RESAMPLES"
 ZERO_ERRORS = "ZERO_ERRORS"
+ALL_ERRORS = "ALL_ERRORS"
 SINGLE_PERSON = "SINGLE_PERSON"
 SINGLE_CLASS = "SINGLE_CLASS"
 
@@ -32,9 +33,14 @@ WARNING_MESSAGES: Dict[str, str] = {
         "Zero errors were observed; a [0, 0] interval does not mean errors are "
         "impossible."
     ),
+    ALL_ERRORS: (
+        "Every trial was an error; a [1, 1] interval does not mean errors are "
+        "certain, and a 100% error rate usually means the threshold or the labels "
+        "are wrong."
+    ),
     SINGLE_PERSON: (
-        "Only one person is in the data, so a person-level confidence interval "
-        "cannot be computed."
+        "Only one person is in the pairs used, so a person-level confidence "
+        "interval cannot be computed."
     ),
     SINGLE_CLASS: (
         "Only one class appears in the true labels, so metrics that need the other "
