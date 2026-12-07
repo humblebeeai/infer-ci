@@ -30,7 +30,7 @@ def sha256(path):
 
 @pytest.fixture(scope="module")
 def pairs():
-    return pd.read_csv(FACE_DIR / "face_pairs.csv", float_precision="round_trip")  # exact scores
+    return pd.read_csv(FACE_DIR / "face_pairs.csv", converters={"score": float})  # exact scores
 
 
 @pytest.fixture(scope="module")

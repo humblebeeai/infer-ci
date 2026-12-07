@@ -196,13 +196,14 @@ def bootstrap_kwargs(cfg):
             "min_valid_ratio": float(b["min_valid_ratio"])}
 
 
-def read_csv(path):
-    """Read a data file with every number exactly as written.
+def read_csv(path, float_columns=()):
+    """Read a data file; ``float_columns`` are parsed exactly with Python's ``float()``.
 
-    pandas' default float parser can be off in the last digit (about 1e-16);
-    the face threshold test ``score >= threshold`` is exact, so read exactly.
+    pandas 2's default float parser is off in the last digit (about 1e-16) for
+    most face scores, and pandas 3 deprecates ``float_precision``. The face
+    threshold test ``score >= threshold`` is exact, so read the scores exactly.
     """
-    return pd.read_csv(path, float_precision="round_trip")
+    return pd.read_csv(path, converters={c: float for c in float_columns})
 
 
 def run_industrial(cfg):
@@ -217,7 +218,7 @@ def run_industrial(cfg):
 def run_face(cfg):
     """verification_rate_ci for every configured rate: {rate: CIResult.to_dict()}."""
     sec = cfg["face"]
-    df = read_csv(cfg["base_dir"] / sec["data_file"])
+    df = read_csv(cfg["base_dir"] / sec["data_file"], float_columns=["score"])
     return {r: verification_rate_ci(df, threshold=float(sec["threshold"]), rate=r,
                                     **bootstrap_kwargs(cfg)).to_dict()
             for r in sec["rates"]}

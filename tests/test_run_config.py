@@ -135,12 +135,31 @@ def test_runs_one_face_calculation(fast_cfg):
     assert (fmr["n_pairs"], fmr["n_persons"]) == (8000, 200) and fmr["seed"] == 42
 
 
-def test_scores_are_read_exactly():
+def exact_scores():
     import csv
+    with open(HANDOVER / "face" / "face_pairs.csv", newline="") as f:
+        return [float(row["score"]) for row in csv.DictReader(f)]
+
+
+def test_scores_are_read_exactly():
     path = HANDOVER / "face" / "face_pairs.csv"
-    with open(path, newline="") as f:
-        exact = [float(row["score"]) for row in csv.DictReader(f)]
-    assert rc.read_csv(path)["score"].tolist() == exact
+    assert rc.read_csv(path, float_columns=["score"])["score"].tolist() == exact_scores()
+
+
+def test_run_face_passes_exact_scores(fast_cfg, monkeypatch):
+    seen = []
+
+    class Result:
+        def to_dict(self):
+            return {}
+
+    def spy(df, **kwargs):
+        seen.append(df["score"].tolist())
+        return Result()
+
+    monkeypatch.setattr(rc, "verification_rate_ci", spy)
+    rc.run_face(fast_cfg)
+    assert seen and all(scores == exact_scores() for scores in seen)
 
 
 # --- display rounding ----------------------------------------------------------
