@@ -30,7 +30,7 @@ import json
 import pandas as pd
 from infer_ci import verification_rate_ci
 
-pairs = pd.read_csv("face_pairs.csv")
+pairs = pd.read_csv("face_pairs.csv", float_precision="round_trip")  # exact scores
 threshold = json.load(open("face_threshold.json"))["threshold"]
 
 fmr = verification_rate_ci(pairs, threshold=threshold, rate="FMR", seed=42)
@@ -39,6 +39,8 @@ fmr.to_dict()   # estimate, ci_lower, ci_upper, n_valid, n_pairs, n_errors, n_pe
 ```
 
 Show `n_persons`, `n_pairs` and `n_valid` next to every interval.
+
+Read the scores exactly. A pair matches when `score >= threshold`, with no tolerance, so a score read 1e-16 too low can flip a pair. pandas' default parser is off in the last digit for most scores here; `float_precision="round_trip"` fixes that. Python `float()` and JavaScript `Number()` are exact.
 
 ## How the scores are simulated
 

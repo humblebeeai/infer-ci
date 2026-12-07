@@ -196,10 +196,19 @@ def bootstrap_kwargs(cfg):
             "min_valid_ratio": float(b["min_valid_ratio"])}
 
 
+def read_csv(path):
+    """Read a data file with every number exactly as written.
+
+    pandas' default float parser can be off in the last digit (about 1e-16);
+    the face threshold test ``score >= threshold`` is exact, so read exactly.
+    """
+    return pd.read_csv(path, float_precision="round_trip")
+
+
 def run_industrial(cfg):
     """compare_models for every configured metric: {metric: ComparisonResult.to_dict()}."""
     sec = cfg["industrial"]
-    df = pd.read_csv(cfg["base_dir"] / sec["data_file"])
+    df = read_csv(cfg["base_dir"] / sec["data_file"])
     return {m: compare_models(df["y_true"], df["pred_a"], df["pred_b"], metric=m,
                               pos_label=sec["pos_label"], **bootstrap_kwargs(cfg)).to_dict()
             for m in sec["metrics"]}
@@ -208,7 +217,7 @@ def run_industrial(cfg):
 def run_face(cfg):
     """verification_rate_ci for every configured rate: {rate: CIResult.to_dict()}."""
     sec = cfg["face"]
-    df = pd.read_csv(cfg["base_dir"] / sec["data_file"])
+    df = read_csv(cfg["base_dir"] / sec["data_file"])
     return {r: verification_rate_ci(df, threshold=float(sec["threshold"]), rate=r,
                                     **bootstrap_kwargs(cfg)).to_dict()
             for r in sec["rates"]}

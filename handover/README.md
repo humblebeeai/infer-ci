@@ -42,9 +42,18 @@ Show values **only** through this rule, on the screen and in the HTML report, so
 
 - Start from the full-precision value in the JSON. Never round twice.
 - Round **half up** (half away from zero): 0.1235 → 0.124, −0.0925 → −0.093.
+- Round the decimal text, not the binary float. Take the shortest text of the number (Python `repr`, JavaScript `String`), multiply by 100 for a rate in decimal arithmetic, then round. Python's `round()` and f-strings and JavaScript's `toFixed()` and `Math.round` round the binary float and get these wrong:
+
+  | Value | Rule | `round()` / `toFixed()` |
+  |---|---|---|
+  | 0.1235 | 0.124 | 0.123 |
+  | −0.0925 | −0.093 | −0.092 |
+  | FMR 0.01005 | 1.01% | 1.00% |
+
 - Accuracy, precision, recall, F1 and B − A: 3 decimals (`0.139`).
 - FMR and FNMR: percent with 2 decimals (`0.06%`, `13.55%`).
 - `null` (undefined) shows as `n/a`, never as 0.
 - Show `n_valid` next to every interval, and for face results also `n_persons` and `n_pairs`.
+- Show every warning next to its result. Each result (`model_a`, `model_b`, `diff`, `FMR`, `FNMR`) has a `warnings` list of `{"code", "message"}`; show each `message` as it is. Base any screen logic on `code`, never on the message text, which may be reworded. An empty list shows nothing. The six codes are in `infer_ci.WARNING_CODES`, explained in [error codes](../docs/getting-started/error-codes.md). The current data gives no warnings.
 
 `format_value` implements the rule; the tests list examples.

@@ -130,19 +130,29 @@ def test_runs_one_face_calculation(fast_cfg):
     assert (fmr["n_pairs"], fmr["n_persons"]) == (8000, 200) and fmr["seed"] == 42
 
 
+def test_scores_are_read_exactly():
+    import csv
+    path = HANDOVER / "face" / "face_pairs.csv"
+    with open(path, newline="") as f:
+        exact = [float(row["score"]) for row in csv.DictReader(f)]
+    assert rc.read_csv(path)["score"].tolist() == exact
+
+
 # --- display rounding ----------------------------------------------------------
 
 @pytest.mark.parametrize("value, kind, text", [
-    (0.1385, "metric", "0.139"),      # half up (Python's round() would give 0.138)
-    (0.1235, "metric", "0.124"),
+    (0.1385, "metric", "0.139"),
+    (0.1235, "metric", "0.124"),      # round() and toFixed() give 0.123
     (0.125, "metric", "0.125"),
-    (-0.0925, "metric", "-0.093"),    # half away from zero
+    (-0.0925, "metric", "-0.093"),    # half away from zero; round() and toFixed() give -0.092
     (-0.0001, "metric", "0.000"),     # no "-0.000"
     (1.0, "metric", "1.000"),
     (0.000625, "rate", "0.06%"),
     (0.000625 / 2, "rate", "0.03%"),  # 0.03125% -> 0.03%
     (0.00005, "rate", "0.01%"),       # 0.005% -> 0.01% (half up)
     (0.1355, "rate", "13.55%"),
+    (0.01005, "rate", "1.01%"),       # round() and toFixed() give 1.00%
+    (0.00125, "rate", "0.13%"),       # round() gives 0.12%
     (0.0, "rate", "0.00%"),
     (None, "metric", "n/a"),
     (None, "rate", "n/a"),
