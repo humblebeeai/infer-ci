@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import json
+import math
 import warnings
 from pathlib import Path
 
@@ -64,24 +65,51 @@ def test_compare_models_runs_without_warnings(real):
             assert r.diff.ci_lower is not None
 
 
+def same_json(a, b, rel=1e-8):
+    """Equal, with floats compared to ``rel`` (math libraries differ in the last digits)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same_json(a[k], b[k], rel) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(same_json(x, z, rel) for x, z in zip(a, b))
+    if isinstance(a, float) or isinstance(b, float):
+        return math.isclose(a, b, rel_tol=rel, abs_tol=1e-12)
+    return a == b
+
+
+def test_same_json_tolerates_last_digit_differences_only():
+    assert same_json({"c": 0.15188466845123544}, {"c": 0.1518846684893053})
+    assert not same_json({"c": 0.1518}, {"c": 0.1519})
+    assert not same_json({"c": 1}, {"c": 2}) and not same_json({"c": 1}, {"d": 1})
+
+
 @pytest.mark.slow
-def test_script_rebuilds_the_files_byte_for_byte(tmp_path, info):
-    """Downloads SECOM from UCI (about 2 MB). Needs the package versions in the JSON."""
+def test_script_rebuilds_the_files(tmp_path, info):
+    """Downloads SECOM from UCI (about 2 MB) and rebuilds all three files.
+
+    The CSVs must match byte for byte. The JSON must match with floats equal to
+    about 8 significant digits (the logistic-regression cut-off differs around
+    1e-10 between machines), ignoring its ``versions`` block. Skips only when the
+    output differs *and* the package versions differ from the recorded ones.
+    """
     import numpy, sklearn, xgboost
-    used = info["versions"]
-    if (numpy.__version__, sklearn.__version__, xgboost.__version__) != \
-            (used["numpy"], used["scikit-learn"], used["xgboost"]):
-        pytest.skip("package versions differ from the ones the files were made with")
     spec = importlib.util.spec_from_file_location("make_industrial_eval",
                                                   DIR / "make_industrial_eval.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     module.main(tmp_path)
-    for name in FILES:
-        if name.endswith(".json"):
-            built = json.loads((tmp_path / name).read_text())
-            built["versions"]["python"] = used["python"]
-            assert built == info
-        else:
-            assert hashlib.sha256((tmp_path / name).read_bytes()).hexdigest() == \
-                hashlib.sha256((DIR / name).read_bytes()).hexdigest()
+
+    same = {name: hashlib.sha256((tmp_path / name).read_bytes()).hexdigest()
+            == hashlib.sha256((DIR / name).read_bytes()).hexdigest()
+            for name in FILES if name.endswith(".csv")}
+    built = json.loads((tmp_path / "industrial_models.json").read_text())
+    same["industrial_models.json"] = same_json(
+        {k: v for k, v in built.items() if k != "versions"},
+        {k: v for k, v in info.items() if k != "versions"})
+
+    used = info["versions"]
+    running = (numpy.__version__, sklearn.__version__, xgboost.__version__)
+    if not all(same.values()) and running != (used["numpy"], used["scikit-learn"],
+                                              used["xgboost"]):
+        pytest.skip(f"output differs and package versions differ from the recorded ones; "
+                    f"install handover/industrial/requirements.txt")
+    assert all(same.values()), f"differs from the generator's output: {same}"
