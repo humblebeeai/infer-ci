@@ -95,8 +95,13 @@ def test_threshold_must_equal_the_threshold_file(handover_copy):
 
 def test_version_mismatch_warns_but_loads(handover_copy):
     path = edit_config(handover_copy, lambda c: c["versions"].update(numpy="0.0.1"))
-    with pytest.warns(rc.ConfigVersionWarning, match=r"versions\.numpy: config says 0\.0\.1"):
+    # Catch every warning: other versions may differ too, and a ConfigVersionWarning
+    # that escapes the test crashes pytest-xdist (it cannot import run_config).
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         cfg = rc.load_config(path)
+    assert any(issubclass(w.category, rc.ConfigVersionWarning)
+               and "versions.numpy: config says 0.0.1" in str(w.message) for w in caught)
     assert cfg["face"]["rates"] == ["FMR", "FNMR"]
 
 
