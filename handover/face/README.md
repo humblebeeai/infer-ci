@@ -57,4 +57,4 @@ python handover/face/make_face_pairs.py            # writes next to the script
 python handover/face/make_face_pairs.py --out DIR  # or to another folder
 ```
 
-The output is identical byte for byte with the same numpy version (in `face_threshold.json`; numpy keeps random streams the same only within a version). The script does not import infer-ci, so the data does not depend on the library it tests.
+`face_pairs.csv` is identical byte for byte with the same numpy version (recorded in `face_threshold.json`; numpy keeps random streams the same only within a version). `face_threshold.json` also records the numpy and Python versions, so its `versions` block changes with them; everything else in it stays the same. The test rebuilds both files and compares them on every run. The script does not import infer-ci, so the data does not depend on the library it tests.

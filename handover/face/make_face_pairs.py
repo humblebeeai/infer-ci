@@ -24,9 +24,10 @@ Higher score = more similar. A pair is a match when ``score >= threshold``.
 
 Rebuild
 -------
-``python handover/face/make_face_pairs.py`` re-creates both files byte for
-byte with the same numpy version (numpy guarantees identical random streams
-only within a version, NEP 19). The numpy version used is in the JSON file.
+``python handover/face/make_face_pairs.py`` re-creates ``face_pairs.csv`` byte
+for byte with the same numpy version (numpy guarantees identical random streams
+only within a version, NEP 19). ``face_threshold.json`` is the same too, except
+its ``versions`` block, which records the numpy and Python versions used.
 This script does not import infer_ci, so the data does not depend on the
 library it is used to test.
 """
