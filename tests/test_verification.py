@@ -8,6 +8,7 @@ import pytest
 
 from infer_ci import InferCIWarning, verification_rate_ci
 from infer_ci.ci_warnings import (
+    ALL_ERRORS,
     LOW_VALID_RESAMPLES,
     SINGLE_PERSON,
     ZERO_DENOMINATOR,
@@ -40,7 +41,8 @@ def as_pairs(df):
 
 def naive_ci(df, threshold, rate, n_resamples, seed):
     """Interval from the simple reference in tests/reference (does not use infer_ci)."""
-    ref = verification_reference(as_pairs(df), threshold, rate, n_resamples, seed)
+    ref = verification_reference(as_pairs(df), threshold, rate, n_resamples, seed,
+                                 min_valid_ratio=0.0)
     return ref["ci_lower"], ref["ci_upper"], ref["n_valid"]
 
 
@@ -153,7 +155,8 @@ def test_no_eligible_pairs_gives_null():
     r = quiet(genuine_only, threshold=0.5, rate="FMR", n_resamples=100, seed=0)
     assert r.estimate is None and r.ci_lower is None and r.ci_upper is None
     assert ZERO_DENOMINATOR in r.warnings and ZERO_ERRORS not in r.warnings
-    assert r.to_dict()["n_pairs"] == 0
+    assert LOW_VALID_RESAMPLES in r.warnings
+    assert (r.to_dict()["n_pairs"], r.to_dict()["n_persons"]) == (0, 0)
 
 
 def test_single_person_gives_estimate_only():
@@ -177,29 +180,49 @@ def test_single_person_fmr_has_no_impostor_pairs():
     assert r.to_dict()["n_pairs"] == 0
 
 
-def test_every_pair_an_error_gives_one_without_warning():
+def test_every_pair_an_error_gives_one_with_all_errors():
     persons = [f"p{i}" for i in range(40)]
     df = pd.DataFrame({"person_a_key": persons, "person_b_key": persons,
                        "score": [0.1] * 40, "same_person": [True] * 40})
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", InferCIWarning)
+    with pytest.warns(InferCIWarning) as record:
         r = verification_rate_ci(df, threshold=0.5, rate="FNMR", n_resamples=200, seed=0)
     assert r.estimate == 1.0 and (r.ci_lower, r.ci_upper) == (1.0, 1.0)
-    assert r.warnings == []
+    assert r.warnings == [ALL_ERRORS]
+    assert [w.message.code for w in record] == [ALL_ERRORS]
 
 
-def test_rare_eligible_person_gives_low_valid_resamples():
-    # Only p0 has genuine pairs; most resamples of 10 persons miss p0 sometimes.
+def test_only_persons_in_eligible_pairs_are_counted():
+    # Review example: every genuine pair is p0's; 50 other persons appear only in
+    # impostor pairs. FNMR rests on one person, so it must say SINGLE_PERSON
+    # (not a zero-width interval from resampling 51 persons).
+    others = [f"p{i}" for i in range(1, 51)]
     df = pd.DataFrame({
-        "person_a_key": ["p0", "p0"] + [f"p{i}" for i in range(1, 10)],
-        "person_b_key": ["p0", "p0"] + [f"p{i - 1}" for i in range(1, 10)],
-        "score": [0.9, 0.3] + [0.1] * 9,
-        "same_person": [True, True] + [False] * 9,
+        "person_a_key": ["p0"] * 40 + others,
+        "person_b_key": ["p0"] * 40 + ["p0"] + others[:-1],
+        "score": [0.9] * 24 + [0.3] * 16 + [0.1] * 50,
+        "same_person": [True] * 40 + [False] * 50,
     })
-    r = quiet(df, threshold=0.5, rate="FNMR", n_resamples=500, seed=0)
-    assert r.estimate == 0.5
-    assert r.ci_lower is None and LOW_VALID_RESAMPLES in r.warnings
-    assert r.n_valid < 0.9 * 500
+    for ratio in (0.9, 0.0):
+        r = quiet(df, threshold=0.5, rate="FNMR", n_resamples=500, seed=0,
+                  min_valid_ratio=ratio)
+        assert r.estimate == 0.4 and r.ci_lower is None and r.ci_upper is None
+        assert r.warnings == [SINGLE_PERSON] and r.to_dict()["n_persons"] == 1
+    fmr = quiet(df, threshold=0.5, rate="FMR", n_resamples=500, seed=0)
+    assert fmr.to_dict()["n_persons"] == 51
+
+
+@pytest.mark.parametrize("rate", ["FMR", "FNMR"])
+def test_rows_the_rate_does_not_use_do_not_change_it(rate):
+    # FMR depends only on impostor rows and FNMR only on genuine rows, so adding
+    # persons who appear only in the other kind of pair changes nothing.
+    df = random_pairs(n_persons=20, n_pairs=300, seed=11)
+    extra = pd.DataFrame({"person_a_key": ["x1", "x2", "x1"], "person_b_key": ["x1", "x2", "x2"],
+                          "score": [0.2, 0.9, 0.95], "same_person": [True, True, False]})
+    keep = extra["same_person"] != (rate == "FNMR")  # only rows the rate does not use
+    r1 = quiet(df, threshold=0.5, rate=rate, n_resamples=300, seed=4)
+    r2 = quiet(pd.concat([df, extra[keep]], ignore_index=True), threshold=0.5, rate=rate,
+               n_resamples=300, seed=4)
+    assert r1.to_dict() == r2.to_dict()
 
 
 def test_conflicting_same_person_is_rejected():

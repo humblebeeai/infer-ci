@@ -14,6 +14,8 @@ import pytest
 from infer_ci import InferCIWarning, compare_models, verification_rate_ci
 from infer_ci.bootstrap_engine import iter_resample_indices
 from infer_ci.ci_warnings import (
+    ALL_ERRORS,
+    LOW_VALID_RESAMPLES,
     SINGLE_CLASS,
     SINGLE_PERSON,
     ZERO_DENOMINATOR,
@@ -177,36 +179,132 @@ def random_pairs(n_persons, n_pairs, seed):
 
 
 def assert_same(lib, ref):
-    assert lib.n_valid == ref["n_valid"]
+    """Library CIResult equals the reference result: numbers to 1e-12, the rest exactly."""
+    assert (lib.n_resamples, lib.n_valid) == (ref["n_resamples"], ref["n_valid"])
+    assert lib.warnings == ref["warnings"]
     for key in ("estimate", "ci_lower", "ci_upper"):
         got, want = getattr(lib, key), ref[key]
-        if want is None or (isinstance(want, float) and math.isnan(want)):
+        if want is None:
             assert got is None, key
         else:
             assert got == pytest.approx(want, abs=1e-12), key
 
 
-# --- library == reference, same seed ------------------------------------------
+def assert_same_counts(lib, ref):
+    d = lib.to_dict()
+    assert (d["n_pairs"], d["n_errors"], d["n_persons"]) == \
+        (ref["n_pairs"], ref["n_errors"], ref["n_persons"])
 
+
+# --- library == reference, same seed: values, nulls and warning codes ----------
+
+@pytest.mark.parametrize("ratio", [0.9, 0.0])
 @pytest.mark.parametrize("metric", METRICS)
 @pytest.mark.parametrize("data", ["hand", "random"])
-def test_compare_models_equals_reference(metric, data):
+def test_compare_models_equals_reference(metric, data, ratio):
     y, a, b = (Y, A, B) if data == "hand" else random_binary(80, seed=4)
     lib = quiet(compare_models, y, a, b, metric=metric, n_resamples=300, seed=17,
-                min_valid_ratio=0.0)
-    ref = compare_models_reference(y, a, b, metric, n_resamples=300, seed=17)
+                min_valid_ratio=ratio)
+    ref = compare_models_reference(y, a, b, metric, n_resamples=300, seed=17,
+                                   min_valid_ratio=ratio)
     for key in ("model_a", "model_b", "diff"):
         assert_same(getattr(lib, key), ref[key])
 
 
+# Persons who appear in only one kind of pair (review of #90): u0-u9 only in
+# genuine pairs, v0-v14 only in impostor pairs, plus shared persons p00-p14.
+def one_kind_pairs(seed=7):
+    rng = np.random.default_rng(seed)
+    pairs = random_pairs(15, 200, seed=6)
+    pairs += [(f"u{i}", f"u{i}", float(rng.normal(0.6, 0.2)), True) for i in range(10)]
+    pairs += [(f"v{i}", f"v{(i + 1) % 15}", float(rng.normal(0.4, 0.2)), False)
+              for i in range(15)]
+    return pairs
+
+
+@pytest.mark.parametrize("ratio", [0.9, 0.0])
 @pytest.mark.parametrize("rate", ["FMR", "FNMR"])
-@pytest.mark.parametrize("data", ["H4", "random"])
-def test_verification_equals_reference(rate, data):
-    pairs = H4 if data == "H4" else random_pairs(15, 200, seed=6)
+@pytest.mark.parametrize("data", ["H4", "random", "one_kind"])
+def test_verification_equals_reference(rate, data, ratio):
+    pairs = {"H4": H4, "random": random_pairs(15, 200, seed=6),
+             "one_kind": one_kind_pairs()}[data]
     lib = quiet(verification_rate_ci, frame(pairs), threshold=0.5, rate=rate,
-                n_resamples=300, seed=23, min_valid_ratio=0.0)
-    ref = verification_reference(pairs, 0.5, rate, n_resamples=300, seed=23)
+                n_resamples=300, seed=23, min_valid_ratio=ratio)
+    ref = verification_reference(pairs, 0.5, rate, n_resamples=300, seed=23,
+                                 min_valid_ratio=ratio)
     assert_same(lib, ref)
-    d = lib.to_dict()
-    assert (d["n_pairs"], d["n_errors"], d["n_persons"]) == \
-        (ref["n_pairs"], ref["n_errors"], ref["n_persons"])
+    assert_same_counts(lib, ref)
+
+
+def test_one_kind_persons_are_not_units():
+    pairs = one_kind_pairs()
+    assert verification_reference(pairs, 0.5, "FNMR", 10, 0)["n_persons"] == 15 + 10
+    assert verification_reference(pairs, 0.5, "FMR", 10, 0)["n_persons"] == 15 + 15
+
+
+# Edge cases: the reference applies the output rules itself, and the library agrees.
+EDGE = {
+    "zero_denominator": ("cm", ([1, 0, 1, 0], [1, 0, 0, 0], [0, 0, 0, 0], "precision")),
+    "single_class": ("cm", ([0, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 0], "accuracy")),
+    "single_person_fnmr": ("v", (ONE, "FNMR")),
+    "single_person_fmr": ("v", (ONE, "FMR")),
+    "zero_errors": ("v", (H5, "FNMR")),
+    "all_errors": ("v", ([(f"p{i}", f"p{i}", 0.1, True) for i in range(40)], "FNMR")),
+    "no_eligible_pairs": ("v", ([p for p in H4 if p[3]], "FMR")),
+    "low_valid": ("v", ([("A", "B", 0.6, False), ("A", "A", 0.9, True),
+                         ("B", "B", 0.2, True), ("C", "C", 0.8, True)], "FMR")),
+}
+EXPECTED_CODES = {
+    "zero_denominator": None, "single_class": None,
+    "single_person_fnmr": [SINGLE_PERSON], "single_person_fmr": [SINGLE_PERSON, ZERO_DENOMINATOR],
+    "zero_errors": [ZERO_ERRORS], "all_errors": [ALL_ERRORS],
+    "no_eligible_pairs": [ZERO_DENOMINATOR, LOW_VALID_RESAMPLES],
+    "low_valid": [ALL_ERRORS, LOW_VALID_RESAMPLES],
+}
+
+
+@pytest.mark.parametrize("case", sorted(EDGE))
+def test_edge_cases_equal_reference(case):
+    kind, args = EDGE[case]
+    if kind == "cm":
+        y, a, b, metric = args
+        lib = quiet(compare_models, y, a, b, metric=metric, n_resamples=100, seed=0)
+        ref = compare_models_reference(y, a, b, metric, n_resamples=100, seed=0)
+        for key in ("model_a", "model_b", "diff"):
+            assert_same(getattr(lib, key), ref[key])
+        return
+    pairs, rate = args
+    lib = quiet(verification_rate_ci, frame(pairs), threshold=0.5, rate=rate,
+                n_resamples=100, seed=0)
+    ref = verification_reference(pairs, 0.5, rate, n_resamples=100, seed=0)
+    assert ref["warnings"] == EXPECTED_CODES[case]  # the rule, written down
+    assert_same(lib, ref)
+    assert_same_counts(lib, ref)
+
+
+H7 = H4 + [("D", "D", 0.2, True), ("E", "F", 0.7, False)]
+
+
+@pytest.mark.parametrize("rate, value, units", [("FMR", F(3, 4), 5), ("FNMR", F(2, 4), 4)])
+def test_h7_persons_in_only_one_kind_of_pair(rate, value, units):
+    ref = verification_reference(H7, 0.5, rate, n_resamples=50, seed=0, min_valid_ratio=0.0)
+    assert exact(ref["estimate"], value) and ref["n_persons"] == units
+    lib = quiet(verification_rate_ci, frame(H7), threshold=0.5, rate=rate,
+                n_resamples=50, seed=0, min_valid_ratio=0.0)
+    assert_same(lib, ref)
+    assert_same_counts(lib, ref)
+
+
+def test_valid_share_exactly_at_min_valid_ratio_keeps_the_interval():
+    # Rule 2 uses "fewer than": n_valid == min_valid_ratio * n_resamples is enough.
+    # 64 resamples, so k / 64 is exact in binary floating point.
+    pairs = EDGE["low_valid"][1][0]
+    k = verification_reference(pairs, 0.5, "FMR", 64, seed=3, min_valid_ratio=0.0)["n_valid"]
+    assert 0 < k < 64
+    for ratio, low_valid in ((k / 64, False), ((k + 1) / 64, True)):
+        ref = verification_reference(pairs, 0.5, "FMR", 64, seed=3, min_valid_ratio=ratio)
+        lib = quiet(verification_rate_ci, frame(pairs), threshold=0.5, rate="FMR",
+                    n_resamples=64, seed=3, min_valid_ratio=ratio)
+        assert (LOW_VALID_RESAMPLES in ref["warnings"]) is low_valid
+        assert (ref["ci_lower"] is None) is low_valid
+        assert_same(lib, ref)

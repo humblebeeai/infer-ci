@@ -114,3 +114,14 @@ Threshold 0.5. Persons A, B.
 | c. Single person | A–A 0.9 (True), A–A 0.3 (True); threshold 0.5; FNMR | 1 error of 2: estimate 1/2. Interval **undefined**, `SINGLE_PERSON`. No resampling (`n_resamples`, `n_valid` undefined). |
 | d. Single person, FMR | Same as c, FMR | No impostor pairs: estimate **undefined**. `SINGLE_PERSON`, `ZERO_DENOMINATOR`. |
 | e. Zero errors | H5, FNMR | Estimate 0, interval [0, 0], `ZERO_ERRORS`. |
+| f. Every pair an error | 40 persons, each one genuine pair scoring 0.1; threshold 0.5; FNMR | 40 errors of 40: estimate 1, interval [1, 1], `ALL_ERRORS`. |
+| g. No eligible pairs, several persons | H4's genuine pairs only (A, B, C); FMR | No impostor pairs: estimate **undefined**, every resample undefined. `ZERO_DENOMINATOR`, `LOW_VALID_RESAMPLES`; `n_persons` 0. |
+| h. Too few valid resamples | A–B 0.6 (False); A–A 0.9, B–B 0.2, C–C 0.8 (True); FMR | FMR uses only A–B, so the units are A and B (C is in no impostor pair). Estimate 1/1 = 1, `ALL_ERRORS`. A resample is defined only if it draws both A and B: probability 2/4 = 1/2, below 90%, so the bounds are **undefined**, `LOW_VALID_RESAMPLES`. |
+
+## H7. Persons in only one kind of pair
+
+H4 plus a genuine pair D–D 0.2 (True) and an impostor pair E–F 0.7 (False).
+
+- FMR uses impostor pairs only: persons A, B, C, E, F (**5 units**; D is not one). Full sample: errors A–B, A–C, E–F of 4 pairs: **FMR = 3/4**.
+- FNMR uses genuine pairs only: persons A, B, C, D (**4 units**; E and F are not). Full sample: errors B–B and D–D of 4 pairs: **FNMR = 2/4**.
+- A person outside the rate's pairs can never change its value, so drawing them would only make the number of persons behind each resample random.
