@@ -47,18 +47,19 @@ def test_generator_is_deterministic(tmp_path):
 
 
 def test_committed_files_are_rebuilt_byte_for_byte(tmp_path, info):
-    if np.__version__ != info["versions"]["numpy"]:
-        pytest.skip(f"files were made with numpy {info['versions']['numpy']}; "
-                    f"random streams can differ in numpy {np.__version__}")
+    # Always rebuild and compare. Skip only when the files differ *and* numpy
+    # differs from the version that made them (random streams may then change).
     load_generator().main(tmp_path)
-    for name in FILES:
-        if name == "face_threshold.json":
-            # The Python version is recorded but does not change the data.
-            built = json.loads((tmp_path / name).read_text())
-            built["versions"]["python"] = info["versions"]["python"]
-            assert built == info
-        else:
-            assert sha256(tmp_path / name) == sha256(FACE_DIR / name)
+    built_info = json.loads((tmp_path / "face_threshold.json").read_text())
+    same_csv = sha256(tmp_path / "face_pairs.csv") == sha256(FACE_DIR / "face_pairs.csv")
+    # The JSON records the numpy and Python versions; everything else must match.
+    same_json = ({k: v for k, v in built_info.items() if k != "versions"}
+                 == {k: v for k, v in info.items() if k != "versions"})
+    if not (same_csv and same_json) and np.__version__ != info["versions"]["numpy"]:
+        pytest.skip(f"output differs; files were made with numpy {info['versions']['numpy']}, "
+                    f"running {np.__version__}")
+    assert same_csv, "face_pairs.csv differs from the generator's output"
+    assert same_json, "face_threshold.json differs from the generator's output"
 
 
 def test_columns_and_counts(pairs):
