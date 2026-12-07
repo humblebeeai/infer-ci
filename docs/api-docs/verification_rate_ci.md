@@ -40,11 +40,11 @@ Rates are on a 0–1 scale and are not rounded.
 
 - **Scores must be similarities.** If your model gives distances (lower means "same person"), pass `-distance` as the score and `-threshold` as the threshold. Otherwise FMR and FNMR are swapped around without any error.
 - **The comparison is exact.** A score equal to the threshold is a match, and no rounding or tolerance is applied. Keep scores in float64: a float32 score shown as `0.52` is stored as 0.51999998, which is below a threshold of `0.52`.
-- **Report `n_persons` next to `n`.** `n` is the number of pairs used for the rate. The interval comes from resampling persons, so with many pairs from few persons it can be wide even when `n` is large.
+- **Report `n_persons` next to `n`.** `n` is the number of pairs used for the rate, and `n_persons` the number of distinct persons in those pairs. The interval comes from resampling persons, so with many pairs from few persons it can be wide even when `n` is large.
 
 ## How the interval is computed
 
-1. Count the distinct persons in `person_a_key` and `person_b_key` together.
+1. Count the distinct persons in the pairs the rate uses: impostor pairs for FMR, genuine pairs for FNMR (`person_a_key` and `person_b_key` together). Persons who appear only in the other kind of pair do not affect the rate, so they are not counted or drawn.
 2. Draw that many persons with replacement. Person `i` is drawn `m_i` times.
 3. Weight a genuine pair of `i` by `m_i`, and an impostor pair of `i` and `j` by `m_i × m_j`. The weights apply to both the error count and the pair count.
 4. Repeat `n_resamples` times and take the percentile interval. Resamples with no eligible pair are skipped; `n_valid` shows how many were kept.
@@ -80,7 +80,7 @@ A row where `same_person` does not match the two keys (for example `A`–`B` mar
 |---|---|---|
 | No eligible pairs | estimate and interval `null` | `ZERO_DENOMINATOR` |
 | No errors | estimate 0, interval [0, 0] | `ZERO_ERRORS` |
-| Only one person | estimate only, interval `null` | `SINGLE_PERSON` |
+| Only one person in the pairs the rate uses | estimate only, interval `null` | `SINGLE_PERSON` |
 | Too few usable resamples | estimate kept, interval `null` | `LOW_VALID_RESAMPLES` |
 
 - **Zero errors:** the bootstrap can only return [0, 0], but the true rate may still be above 0. As a rough, conservative 95% upper bound, use 3 / `n_persons` (the "rule of three"; pairs of the same person are not independent, so 3 / `n_pairs` would be too optimistic).
