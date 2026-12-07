@@ -12,8 +12,9 @@ Definitions (scores are similarities: higher means "same person"):
 - **FNMR** (false non-match rate): share of genuine pairs (the same person
   twice) with ``score < threshold``.
 
-Resampling: draw as many identities as there are distinct identities in both
-key columns, with replacement. If person ``i`` is drawn ``m_i`` times, a
+Resampling: draw, with replacement, as many identities as there are distinct
+identities in the pairs the rate uses (impostor pairs for FMR, genuine pairs
+for FNMR). If person ``i`` is drawn ``m_i`` times, a
 genuine pair of ``i`` counts ``m_i`` times and an impostor pair of ``i`` and
 ``j`` counts ``m_i * m_j`` times, in both the error count and the pair count.
 """
@@ -91,6 +92,14 @@ def _prepare(pairs_df, threshold, key_a, key_b, score_col, same_col):
     return a_idx, b_idx, same, scores, n_persons
 
 
+def _eligible_persons(a_idx, b_idx):
+    """Renumber the persons of the eligible pairs 0..k-1; return (a, b, k)."""
+    n = len(a_idx)
+    units, unit_of = np.unique(np.concatenate([a_idx, b_idx]), return_inverse=True)
+    unit_of = unit_of.ravel()
+    return unit_of[:n], unit_of[n:], len(units)
+
+
 def _bootstrap_rate(a_idx, b_idx, error, rate_name, n_persons, n_resamples, seed,
                     chunk_size) -> np.ndarray:
     """Error rate per resample, NaN where the resample has no eligible pair."""
@@ -102,13 +111,17 @@ def _bootstrap_rate(a_idx, b_idx, error, rate_name, n_persons, n_resamples, seed
     np.add.at(per_cell, cell_of_pair.ravel(),
               np.column_stack([error, np.ones(len(error))]))
 
-    chunk = resolve_chunk_size(chunk_size, max(n_persons, len(cells)))
+    # Per resample: the draws and their counts (n_persons columns each) and the
+    # weights (one column per cell, two while the FMR weights are multiplied).
+    cell_arrays = 1 if rate_name == "FNMR" else 2
+    chunk = resolve_chunk_size(chunk_size, 2 * n_persons + cell_arrays * len(cells))
     dist = []
     for indices in iter_resample_indices(n_persons, n_resamples, seed, chunk):
         m = unit_counts(indices, n_persons).astype(np.float64)
         # Genuine cells have a == b, so the weight is m_i; impostor cells get m_i * m_j.
-        weights = m[:, cells[:, 0]] if rate_name == "FNMR" \
-            else m[:, cells[:, 0]] * m[:, cells[:, 1]]
+        weights = m[:, cells[:, 0]]
+        if rate_name == "FMR":
+            weights *= m[:, cells[:, 1]]
         err, tot = (weights @ per_cell).T
         with np.errstate(invalid="ignore", divide="ignore"):
             dist.append(np.where(tot > 0, err / tot, np.nan))
@@ -150,11 +163,14 @@ def verification_rate_ci(pairs_df,
     CIResult
         Rate on a 0-1 scale, unrounded. ``n`` is the number of eligible pairs;
         ``to_dict()`` also has ``threshold``, ``n_pairs``, ``n_errors`` and
-        ``n_persons``.
+        ``n_persons``, the number of distinct persons in the eligible pairs
+        (the persons that are resampled).
 
         - No eligible pairs: estimate ``None`` with ``ZERO_DENOMINATOR``.
         - No errors: estimate 0 and interval [0, 0] with ``ZERO_ERRORS``.
-        - One identity only: estimate only; bounds ``None`` with ``SINGLE_PERSON``.
+        - Every pair an error: estimate 1 and interval [1, 1] with ``ALL_ERRORS``.
+        - One person in the eligible pairs (or in the whole table): estimate
+          only; bounds ``None`` with ``SINGLE_PERSON``.
     """
     rate_name = str(rate).upper()
     if rate_name not in RATES:
@@ -163,7 +179,7 @@ def verification_rate_ci(pairs_df,
     _check_counts(n_resamples, chunk_size)
     if not 0 <= min_valid_ratio <= 1:
         raise ValueError("min_valid_ratio must be between 0 and 1")
-    a_idx, b_idx, same, scores, n_persons = _prepare(
+    a_idx, b_idx, same, scores, n_table_persons = _prepare(
         pairs_df, threshold, key_a, key_b, score_col, same_col)
     used_seed = resolve_seed(seed)
 
@@ -172,14 +188,20 @@ def verification_rate_ci(pairs_df,
     error &= eligible
     n_pairs, n_errors = int(eligible.sum()), int(error.sum())
     estimate = n_errors / n_pairs if n_pairs else float("nan")
+    # Only persons with an eligible pair carry the rate, so only they are
+    # counted and resampled. Drawing the others too would make the number of
+    # persons behind each resample random and hide a single-person rate.
+    a_e, b_e, n_persons = _eligible_persons(a_idx[eligible], b_idx[eligible])
 
     codes = []
     if n_pairs and n_errors == 0:
         codes.append(ci_warnings.ZERO_ERRORS)
+    elif n_pairs and n_errors == n_pairs:
+        codes.append(ci_warnings.ALL_ERRORS)
     extra = {"threshold": float(threshold), "n_pairs": n_pairs,
              "n_errors": n_errors, "n_persons": int(n_persons)}
 
-    if n_persons < 2:
+    if n_persons < 2 and (n_pairs or n_table_persons < 2):
         codes.append(ci_warnings.SINGLE_PERSON)
         if not n_pairs:
             codes.append(ci_warnings.ZERO_DENOMINATOR)
@@ -190,8 +212,8 @@ def verification_rate_ci(pairs_df,
                         warnings=codes, metric=rate_name, extra=extra)
 
     if n_pairs:
-        dist = _bootstrap_rate(a_idx[eligible], b_idx[eligible], error[eligible],
-                               rate_name, n_persons, n_resamples, used_seed, chunk_size)
+        dist = _bootstrap_rate(a_e, b_e, error[eligible], rate_name, n_persons,
+                               n_resamples, used_seed, chunk_size)
     else:
         dist = np.full(n_resamples, np.nan)
 
