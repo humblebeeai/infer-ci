@@ -37,23 +37,25 @@ All data goes to `datasets/chokepoint/` at the repository root. This folder is i
 | File | Size | Needed for | Time |
 |---|---|---|---|
 | `groundtruth.tar.xz` | 0.5 MB | the notebook (downloaded by the notebook) | a few seconds |
-| `predictions/P2E_S1_C3.csv` | 0.4 MB | the notebook | from INF-49, or make it below |
+| `predictions/P2E_S1_C3.csv` | 0.4 MB | the notebook | reuse the INF-49 CSV, or make it below |
+| `predictions/P2E_S2_C2.csv`, `P2E_S3_C1.csv`, `P2E_S4_C2.csv` | varies | the notebook | generate below |
 | `P1E_S1.tar.xz` | 385 MB | making predictions only | depends on your connection |
 | `P2E_S1.tar.xz` | 572 MB | making predictions only | depends on your connection |
+| `P2E_S2.tar.xz`, `P2E_S3.tar.xz`, `P2E_S4.tar.xz` | 576 MB, 980 MB, 933 MB | making predictions only | depends on your connection |
 
 Making the predictions took 3 min 49 s for the gallery and 7 min 12 s for
 `P2E_S1_C3` (both days, 2,926 frames) on an Apple M1 Pro CPU.
 
 ## How to run
 
-1. Put the prediction CSV at `datasets/chokepoint/predictions/P2E_S1_C3.csv`,
-   or make it from the repository root:
+1. Put the four prediction CSVs in `datasets/chokepoint/predictions/`, or
+   make them from the repository root. The downloader retrieves one file at a time:
 
    ```bash
    python -c "import sys; sys.path.insert(0, 'notebooks/chokepoint'); \
    from chokepoint_data import download_chokepoint; \
-   download_chokepoint(['groundtruth.tar.xz', 'P1E_S1.tar.xz', 'P2E_S1.tar.xz'])"
-   python notebooks/chokepoint/predict_insightface.py
+   download_chokepoint(['groundtruth.tar.xz', 'P1E_S1.tar.xz', 'P2E_S1.tar.xz', 'P2E_S2.tar.xz', 'P2E_S3.tar.xz', 'P2E_S4.tar.xz'])"
+   python notebooks/chokepoint/predict_insightface.py --sequences P2E_S1 P2E_S2 P2E_S3 P2E_S4
    ```
 
 2. Open and run the notebook from top to bottom:
@@ -63,4 +65,5 @@ Making the predictions took 3 min 49 s for the gallery and 7 min 12 s for
    ```
 
 The notebook downloads `groundtruth.tar.xz` itself. A second run skips the
-download and extraction.
+download and extraction. Set `CHOKEPOINT_DATA_DIR` to an absolute path to
+use an existing dataset directory outside the checkout.
