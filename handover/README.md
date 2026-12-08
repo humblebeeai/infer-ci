@@ -88,7 +88,7 @@ The prototype passes when its exported results match `tests/expected/`. The case
 | F7 | genuine pairs only | FMR `null`, 0 persons, `ZERO_DENOMINATOR` |
 
 1. Run each input with the prototype.
-2. Export one `<case id>.json` per case, shaped like `tests/expected/<case id>.json`: `{"results": ...}` with the same keys, the numbers at full precision, the counts, the warnings and the `display` text. Add `display_cases.json` with your display text for each value in `tests/expected/display_cases.json`.
+2. Export one `<case id>.json` per case, shaped like `tests/expected/<case id>.json`: `{"results": ...}` with the same keys, the numbers at full precision, the counts, the warnings and the `display` text. Add `display_cases.json`: `{"cases": [{"value", "kind", "text"}, ...]}` with your display text for each value in `tests/expected/display_cases.json`, in any order.
 3. Check:
 
 ```bash

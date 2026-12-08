@@ -225,3 +225,26 @@ def test_face_expected_equals_the_hand_checks(case_id):
             assert got["ci_lower"] is got["n_resamples"] is got["n_valid"] is None
         if LV in codes:
             assert got["ci_lower"] is None and got["ci_upper"] is None
+
+
+def test_compare_accepts_display_cases_in_any_order(engine_export, tmp_path):
+    export = tmp_path / "export"
+    shutil.copytree(engine_export, export)
+    plant(export, "display_cases", lambda d: d["cases"].reverse())
+    assert compare.main([str(export)]) == 0
+
+
+def test_compare_names_a_missing_display_case(engine_export, tmp_path, capsys):
+    export = tmp_path / "export"
+    shutil.copytree(engine_export, export)
+    plant(export, "display_cases", lambda d: d["cases"].pop(8))  # FMR 0.01005
+    assert compare.main([str(export)]) == 1
+    assert "rate 0.01005: missing" in capsys.readouterr().out
+
+
+def test_acceptance_export_prints_no_infer_ci_warnings(tmp_path, recwarn):
+    rc.export_acceptance(rc.load_config(ROOT / "handover" / "config.yaml"), tmp_path)
+    import infer_ci
+    assert not [w for w in recwarn if issubclass(w.category, infer_ci.InferCIWarning)]
+    i5 = json.loads((tmp_path / "I5_too_few_valid.json").read_text())
+    assert "LOW_VALID_RESAMPLES" in [w["code"] for w in i5["results"]["recall"]["model_a"]["warnings"]]

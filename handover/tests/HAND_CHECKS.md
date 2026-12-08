@@ -47,7 +47,7 @@ A: FP 1, TN 9. B: FP 2, TN 8. No TP or FN anywhere.
 | recall | **null** (0/0) | **null** | **null** | `SINGLE_CLASS`, `ZERO_DENOMINATOR`, `LOW_VALID_RESAMPLES` |
 | F1 | 0 (0/1) | 0 (0/2) | 0 | `SINGLE_CLASS`, `LOW_VALID_RESAMPLES` |
 
-Precision and F1 are defined only in resamples that draw a predicted defect (A: 1 − 0.9¹⁰ ≈ 65%), below 90%, so their bounds are null.
+Precision and F1 are defined only in resamples that draw a predicted defect: for A (row 2) 1 − 0.9¹⁰ ≈ 65%, for B (rows 3 or 4) 1 − 0.8¹⁰ ≈ 89.3%, just under the 90% cut-off (8,948 of 9,999 resamples, 89.5%). Both are below 90%, so all their bounds are null; B − A needs both, so it is null too.
 
 ## I5. Too few valid resamples
 
@@ -62,7 +62,7 @@ A: TP 1, TN 29. B: TP 1, FP 1, TN 28.
 | recall | 1 | 1 | 0 | `LOW_VALID_RESAMPLES` |
 | F1 | 1 | 2/3 | −1/3 | `LOW_VALID_RESAMPLES` |
 
-A resample draws the defect row with probability 1 − (29/30)³⁰ ≈ 64%, below 90%: the estimates stay, the bounds are null.
+A resample draws the defect row with probability 1 − (29/30)³⁰ ≈ 64%, below 90%: the estimates stay, the bounds are null. That applies to A's precision, recall and F1, B's recall and every B − A. B's precision and F1 are defined whenever row 1 or 6 is drawn, 1 − (28/30)³⁰ ≈ 87%, also below 90%, so their bounds are null as well.
 
 ## F2. Score exactly at the threshold
 

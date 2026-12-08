@@ -86,14 +86,21 @@ def compare_case(expected, got, tol):
 
 
 def compare_display(expected, got):
+    """Match each display case on (value, kind), so the export may list them in any order."""
     got_cases = got.get("cases") if isinstance(got, dict) else None
-    if not isinstance(got_cases, list) or len(got_cases) != len(expected["cases"]):
-        return [f"cases: expected a list of {len(expected['cases'])} entries"]
+    if not isinstance(got_cases, list):
+        return ["cases: expected a list of {value, kind, text} entries"]
+    texts = {}
+    for case in got_cases:
+        if isinstance(case, dict) and "value" in case and "kind" in case:
+            texts[(case["value"], case["kind"])] = case.get("text")
     errors = []
-    for i, (exp, case) in enumerate(zip(expected["cases"], got_cases)):
-        text = case.get("text") if isinstance(case, dict) else None
-        if text != exp["text"]:
-            errors.append(f"cases[{i}] ({exp['kind']} {exp['value']!r}): expected {exp['text']!r}, got {text!r}")
+    for exp in expected["cases"]:
+        key = (exp["value"], exp["kind"])
+        if key not in texts:
+            errors.append(f"{exp['kind']} {exp['value']!r}: missing")
+        elif texts[key] != exp["text"]:
+            errors.append(f"{exp['kind']} {exp['value']!r}: expected {exp['text']!r}, got {texts[key]!r}")
     return errors
 
 

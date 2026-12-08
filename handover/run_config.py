@@ -251,6 +251,8 @@ def export_acceptance(cfg, out_dir):
 
     One ``<case>.json`` per case plus ``display_cases.json``: the format that
     ``tests/compare.py`` checks, so this is also a worked example of an export.
+    Several cases are built to trigger warning codes; those are recorded in the
+    JSON, so infer-ci's printed warnings are not shown here.
     """
     tests = cfg["base_dir"] / "tests"
     cases = yaml.safe_load((tests / "cases.yaml").read_text(encoding="utf-8"))
@@ -261,7 +263,10 @@ def export_acceptance(cfg, out_dir):
         if _sha256(path) != case["sha256"]:
             raise ConfigError(f"{case['id']}: {case['input']} does not match its sha256")
         run = run_industrial if case["kind"] == "industrial" else run_face
-        _write_json(out_dir / f"{case['id']}.json", {"case": case["id"], "results": run(cfg, path)})
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", infer_ci.InferCIWarning)
+            results = run(cfg, path)
+        _write_json(out_dir / f"{case['id']}.json", {"case": case["id"], "results": results})
     display = json.loads((tests / "expected" / "display_cases.json").read_text(encoding="utf-8"))
     _write_json(out_dir / "display_cases.json", {"cases": [
         {**c, "text": format_value(c["value"], cfg, c["kind"])} for c in display["cases"]]})
