@@ -39,8 +39,8 @@ WARNING_MESSAGES: Dict[str, str] = {
         "are wrong."
     ),
     SINGLE_PERSON: (
-        "Only one person is in the pairs used, so a person-level confidence "
-        "interval cannot be computed."
+        "Only one resampling group (for example, one person) is present, "
+        "so a group-level confidence interval cannot be computed."
     ),
     SINGLE_CLASS: (
         "Only one class appears in the true labels, so metrics that need the other "

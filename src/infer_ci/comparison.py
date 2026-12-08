@@ -113,7 +113,8 @@ def compare_models(y_true,
         resample counts only if the metric is defined for **both** models.
     groups : array-like, optional
         Resampling unit per row (for example a person or a batch). By default
-        each row is its own unit.
+        each row is its own unit. A single group keeps the point estimates
+        and returns undefined intervals with ``SINGLE_PERSON``.
     pos_label
         The positive class (for example 1 for "defect").
 
@@ -160,7 +161,8 @@ def compare_models(y_true,
         boot = BootstrapResult(
             estimate=float(est[key]), ci_lower=lo, ci_upper=hi, distribution=dist[key],
             n_valid=n_valid, n_resamples=int(n_resamples), confidence=confidence,
-            seed=used_seed)
+            seed=used_seed, resampling_unit="row" if groups is None else "group",
+            n_groups=None if groups is None else n_units)
         extra = {"difference": "model_b - model_a"} if key == "diff" else None
         results[key] = ci_result_from_bootstrap(
             boot, n=len(y), min_valid_ratio=min_valid_ratio, metric=metric,

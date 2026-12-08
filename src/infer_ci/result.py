@@ -48,6 +48,8 @@ class CIResult:
 
     ``estimate``, ``ci_lower`` and ``ci_upper`` are ``None`` when undefined.
     ``warnings`` holds warning codes (see :mod:`infer_ci.ci_warnings`).
+    ``resampling_unit`` records ``"row"`` or ``"group"`` when available.
+    ``n_groups`` counts distinct units for a grouped run.
     ``extra`` holds metric-specific fields (for example ``threshold``) that
     ``to_dict()`` adds at the top level.
     """
@@ -66,6 +68,8 @@ class CIResult:
     metric: Optional[str] = None
     quantile_method: Optional[str] = None
     extra: Dict[str, Any] = field(default_factory=dict)
+    resampling_unit: Optional[str] = None
+    n_groups: Optional[int] = None
 
     def __post_init__(self):
         self.estimate = _optional_float(self.estimate)
@@ -76,6 +80,7 @@ class CIResult:
         self.n_resamples = _optional_int(self.n_resamples)
         self.n_valid = _optional_int(self.n_valid)
         self.seed = _optional_int(self.seed)
+        self.n_groups = _optional_int(self.n_groups)
         self.warnings = [ci_warnings.check_code(c) for c in self.warnings]
         clash = set(self.extra) & {f for f in self.__dataclass_fields__ if f != "extra"}
         if clash:
@@ -98,6 +103,9 @@ class CIResult:
             "warnings": ci_warnings.warning_entries(self.warnings),
             "versions": dict(self.versions),
         }
+        if self.resampling_unit is not None:
+            out["resampling_unit"] = self.resampling_unit
+            out["n_groups"] = self.n_groups
         out.update(self.extra)
         return out
 
@@ -133,6 +141,7 @@ def ci_result_from_bootstrap(boot,
     - An undefined estimate (NaN) becomes ``None`` with ``ZERO_DENOMINATOR``.
     - If fewer than ``min_valid_ratio`` of the resamples are valid, both bounds
       become ``None`` with ``LOW_VALID_RESAMPLES``. A defined estimate is kept.
+    - With one resampling group, both bounds become ``None`` with ``SINGLE_PERSON``.
     - ``warnings`` adds codes found by the caller (for example ``SINGLE_CLASS``).
     - With ``emit=True`` every code is also emitted as an ``InferCIWarning``.
     """
@@ -147,6 +156,10 @@ def ci_result_from_bootstrap(boot,
         lower = upper = None
         if ci_warnings.LOW_VALID_RESAMPLES not in codes:
             codes.append(ci_warnings.LOW_VALID_RESAMPLES)
+    if boot.n_groups == 1:
+        lower = upper = None
+        if ci_warnings.SINGLE_PERSON not in codes:
+            codes.append(ci_warnings.SINGLE_PERSON)
     if emit:
         ci_warnings.emit(codes)
     return CIResult(
@@ -154,4 +167,5 @@ def ci_result_from_bootstrap(boot,
         method=boot.method, confidence=boot.confidence, n=n,
         n_resamples=boot.n_resamples, n_valid=boot.n_valid, seed=boot.seed,
         warnings=codes, metric=metric, quantile_method=boot.quantile_method,
-        extra=dict(extra or {}))
+        extra=dict(extra or {}), resampling_unit=boot.resampling_unit,
+        n_groups=boot.n_groups)
