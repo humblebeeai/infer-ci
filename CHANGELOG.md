@@ -202,7 +202,8 @@ All functionality remains the same - only the import path has changed.
 - [Documentation](https://infer.humblebee.ai)
 - [Issue Tracker](https://github.com/humblebeeai/infer-ci/issues)
 
-[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc1...HEAD
+[0.3.0rc1]: https://github.com/humblebeeai/infer-ci/releases/tag/v0.3.0rc1
 [0.2.0]: https://github.com/humblebeeai/infer-ci/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/humblebeeai/infer-ci/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/humblebeeai/infer-ci/compare/v0.1.3...v0.1.4
