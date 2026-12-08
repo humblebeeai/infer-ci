@@ -67,3 +67,6 @@ Making the predictions took 3 min 49 s for the gallery and 7 min 12 s for
 The notebook downloads `groundtruth.tar.xz` itself. A second run skips the
 download and extraction. Set `CHOKEPOINT_DATA_DIR` to an absolute path to
 use an existing dataset directory outside the checkout.
+
+The notebook is committed without outputs to keep frame-level tables out of the
+repository. Run it as described above to see the tables and charts.

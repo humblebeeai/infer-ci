@@ -32,10 +32,9 @@ and `P2E_S4_C2`, each on both recorded days. We reused the 25-person
 describes the input files. The ChokePoint dataset is from
 [NICTA and Wong et al. (CVPRW 2011)](https://arma.sourceforge.net/chokepoint/#licence).
 
-Across 100 attendance outcomes, 65 matched,
-1 were late, 34 were early, 0 were
-missed and 0 were extra. The `all` row for each metric combines
-the underlying records across the four sequences.
+Under the ±1 s rule, 65 of 100 records matched, 1 was late and 34 were early.
+There were zero missed records and zero extras. Accuracy, precision, recall
+and F1 below use this rule. The `all` rows pool the underlying outcomes.
 
 | Sequence | Metric | Value | 95% CI |
 |---|---|---:|---:|
@@ -65,14 +64,16 @@ the underlying records across the four sequences.
 | `all` | F1 | 0.650 | [0.573, 0.727] |
 | `all` | Timing MAE (s) | 0.707 | [0.588, 0.854] |
 
-The pooled accuracy interval is **[0.553, 0.736]**
-(width **0.184**), compared with Week 6's **[0.867, 1.000]**
-(width **0.133**). The larger pooled sample did not yield a narrower interval. The pooled outcomes include errors and shift the estimate away from the all-match baseline, increasing binomial uncertainty.
-The Wilson interval counts passages as separate outcomes and does not adjust
-for repeated appearances of the same people.
+All 34 early records are in `P2E_S3` and `P2E_S4`. Each came 1.07–2.60 s before
+the person's first annotated frame, on a frame with no foreground annotation.
+**33 of 34** passed every identity check in the notebook. The remaining record
+at frame 3922 in `P2E_S4.1` had a gap of
+**38 frames** in the accepted run, above the 30-frame limit,
+and remains outside the identity-match count.
 
-In 34 early records, the sixth accepted frame came before the foreground annotation started.
-
+Under the ±1 s rule, the pooled Wilson interval is **[0.553, 0.736]** (width
+**0.184**), wider than Week 6's **[0.867, 1.000]** (width **0.133**).
+The 34 early records and one late record fell outside the tolerance.
 
 ### Representative error frames
 
@@ -84,6 +85,28 @@ In 34 early records, the sixth accepted frame came before the foreground annotat
 
 Run the notebook to see the full error table and the rule-level evidence from
 the scores, boxes and XML for every error.
+
+### Identity and timing reported separately
+
+The 33 early records that passed the continuity check count as identity matches.
+So does the late record, whose recording box and best ID agree with the label.
+All timing differences are still measured from the first annotated frame.
+
+| Sequence | Identity accuracy (95% CI) | Timing MAE, s (95% CI) | Timing mean bias, s (95% CI) |
+|---|---:|---:|---:|
+| `P2E_S1` | 1.000 [0.867, 1.000] | 0.132 [0.107, 0.191] | 0.068 [-0.025, 0.105] |
+| `P2E_S2` | 1.000 [0.867, 1.000] | 0.251 [0.177, 0.384] | 0.040 [-0.157, 0.139] |
+| `P2E_S3` | 1.000 [0.867, 1.000] | 1.188 [0.933, 1.398] | -1.007 [-1.302, -0.602] |
+| `P2E_S4` | 0.960 [0.805, 0.993] | 1.257 [1.020, 1.488] | -1.231 [-1.464, -0.964] |
+| `all` | 0.990 [0.946, 0.998] | 0.707 [0.588, 0.854] | -0.532 [-0.708, -0.384] |
+
+Pooled identity accuracy is **0.990 [0.946, 0.998]**. The Wilson interval
+has width 0.053. In `P2E_S3` and `P2E_S4`, mean signed time differences
+are -1.007 s and -1.231 s, respectively, relative to the first annotated frame.
+
+**Settings.** With threshold 0.5 and k=6, pooled accuracy under the timing rule is
+0.550 at 0.5 s, 0.650 at 1 s,
+0.960 at 2 s and 1.000 at 3 s.
 
 ## Week 6 single-sequence baseline
 
@@ -112,14 +135,16 @@ No setting produced an extra record.
 
 ## What the confidence intervals tell us
 
-- Every point estimate is perfect, but the test has only 25 passes. The accuracy
-  interval [0.867, 1.000] says the true accuracy could be as low as about 87%.
-- For one recording day alone the interval is wider: `P2E_S1.2` has 4 people, and
-  its accuracy interval is [0.510, 1.000]. Small tests cannot show that a system is
-  reliable, even when they have no errors.
-- The F1 interval [1.000, 1.000] has zero width because the delta method gives zero
-  variance when there are no errors. Read it together with the precision and recall
-  intervals.
-- Records come within 0.5 s of the truth, and 95% within about 0.23 s. The timing
-  intervals are narrow, so the 1 s tolerance is safe for this camera.
-- To narrow the intervals, evaluate more sequences and cameras.
+- Under the ±1 s rule, `P2E_S3` and `P2E_S4` scored 0.320 and 0.280.
+  Their identity scores under the continuity rule are 1.000 and 0.960.
+  One early record did not meet the continuity requirement.
+- Pooled identity accuracy is 0.990 [0.946, 0.998]. With 100 outcomes versus
+  Week 6's 25, the Wilson interval width went from 0.133 to 0.053.
+- Increasing tolerance from 1 s to 3 s changes the pooled timing-rule match rate
+  from 0.650 to 1.000. The first annotated frame defines
+  the timing reference for this comparison.
+- The Wilson intervals treat each pass as independent. The same 25 people appear
+  in the 100 outcomes, so the pooled intervals may be too narrow. Person-level
+  intervals are a follow-up.
+- For sequences with no errors, the F1 delta-method interval [1.000, 1.000] has
+  zero width. Read it alongside the precision and recall intervals.
