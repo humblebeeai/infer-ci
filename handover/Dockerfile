@@ -16,7 +16,7 @@ ARG INFER_CI="infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/ta
 WORKDIR /handover
 COPY requirements.lock .
 RUN pip install --no-cache-dir --require-hashes -r requirements.lock \
- && pip install --no-cache-dir --no-deps "$INFER_CI"
+ && pip install --no-cache-dir --no-deps --no-build-isolation "$INFER_CI"
 
 COPY . .
 CMD ["sh", "-c", "python run_config.py --acceptance /tmp/export && python tests/compare.py /tmp/export"]

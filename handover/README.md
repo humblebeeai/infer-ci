@@ -18,10 +18,10 @@ Python 3.13. On linux/arm64 the lock file pins every dependency with its hash:
 
 ```bash
 pip install --require-hashes -r handover/requirements.lock
-pip install --no-deps "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.3.0rc1.tar.gz"
+pip install --no-deps --no-build-isolation "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.3.0rc1.tar.gz"
 ```
 
-Tag `v0.3.0rc1`, commit `<SHA: filled in when the tag is created>`. On another platform, install the same versions without `--require-hashes`. `Dockerfile` builds a reference linux/arm64 image that runs the acceptance check:
+The lock file also pins the `setuptools` that builds infer-ci, so `--no-build-isolation` keeps every install step pinned. The tag's commit SHA is in the [v0.3.0rc1 release notes](https://github.com/humblebeeai/infer-ci/releases/tag/v0.3.0rc1); a file inside the tag cannot name its own commit. On another platform, install the same versions without `--require-hashes`. `Dockerfile` builds a reference linux/arm64 image that runs the acceptance check:
 
 ```bash
 docker build --platform linux/arm64 -t infer-ci-handover handover/
