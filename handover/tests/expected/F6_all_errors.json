@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "case": "F6_all_errors",
+  "kind": "face",
+  "input": "inputs/F6_all_errors.csv",
+  "input_sha256": "d965376b651d4a3b97db4f45260ec92094e3680ace33e00e056d821917b82703",
+  "tests": "Every pair an error: [1, 1] with ALL_ERRORS.",
+  "settings": {
+    "n_resamples": 9999,
+    "seed": 42,
+    "confidence": 0.95,
+    "min_valid_ratio": 0.9,
+    "threshold": 0.5112017260659496,
+    "method": "bootstrap_percentile",
+    "quantile_method": "linear"
+  },
+  "generated_by": {
+    "script": "handover/tests/make_expected.py",
+    "reference": "tests/reference/reference.py",
+    "numpy": "2.5.4",
+    "python": "3.13"
+  },
+  "results": {
+    "FMR": {
+      "estimate": 1.0,
+      "ci_lower": 1.0,
+      "ci_upper": 1.0,
+      "n_resamples": 9999,
+      "n_valid": 9866,
+      "warnings": [
+        "ALL_ERRORS"
+      ],
+      "n_pairs": 6,
+      "n_errors": 6,
+      "n_persons": 4,
+      "display": {
+        "estimate": "100.00%",
+        "ci_lower": "100.00%",
+        "ci_upper": "100.00%"
+      }
+    },
+    "FNMR": {
+      "estimate": 1.0,
+      "ci_lower": 1.0,
+      "ci_upper": 1.0,
+      "n_resamples": 9999,
+      "n_valid": 9999,
+      "warnings": [
+        "ALL_ERRORS"
+      ],
+      "n_pairs": 4,
+      "n_errors": 4,
+      "n_persons": 4,
+      "display": {
+        "estimate": "100.00%",
+        "ci_lower": "100.00%",
+        "ci_upper": "100.00%"
+      }
+    }
+  }
+}

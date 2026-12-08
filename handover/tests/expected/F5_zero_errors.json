@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "case": "F5_zero_errors",
+  "kind": "face",
+  "input": "inputs/F5_zero_errors.csv",
+  "input_sha256": "27edea7b849afaf747971e4098e39c42be592ebf7fd29625c822a89ed47645da",
+  "tests": "No errors: [0, 0] with ZERO_ERRORS.",
+  "settings": {
+    "n_resamples": 9999,
+    "seed": 42,
+    "confidence": 0.95,
+    "min_valid_ratio": 0.9,
+    "threshold": 0.5112017260659496,
+    "method": "bootstrap_percentile",
+    "quantile_method": "linear"
+  },
+  "generated_by": {
+    "script": "handover/tests/make_expected.py",
+    "reference": "tests/reference/reference.py",
+    "numpy": "2.5.4",
+    "python": "3.13"
+  },
+  "results": {
+    "FMR": {
+      "estimate": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.0,
+      "n_resamples": 9999,
+      "n_valid": 9866,
+      "warnings": [
+        "ZERO_ERRORS"
+      ],
+      "n_pairs": 6,
+      "n_errors": 0,
+      "n_persons": 4,
+      "display": {
+        "estimate": "0.00%",
+        "ci_lower": "0.00%",
+        "ci_upper": "0.00%"
+      }
+    },
+    "FNMR": {
+      "estimate": 0.0,
+      "ci_lower": 0.0,
+      "ci_upper": 0.0,
+      "n_resamples": 9999,
+      "n_valid": 9999,
+      "warnings": [
+        "ZERO_ERRORS"
+      ],
+      "n_pairs": 4,
+      "n_errors": 0,
+      "n_persons": 4,
+      "display": {
+        "estimate": "0.00%",
+        "ci_lower": "0.00%",
+        "ci_upper": "0.00%"
+      }
+    }
+  }
+}

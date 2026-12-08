@@ -3,11 +3,15 @@
 Usage::
 
     python handover/run_config.py handover/config.yaml          # prints the results as JSON
+    python handover/run_config.py --acceptance OUT_DIR          # infer-ci's export of the A8 cases
 
     from run_config import load_config, run_industrial, run_face, format_value
     cfg = load_config("handover/config.yaml")
-    industrial = run_industrial(cfg)   # {metric: ComparisonResult.to_dict()}
-    face = run_face(cfg)               # {rate: CIResult.to_dict()}
+    industrial = run_industrial(cfg)   # {metric: ComparisonResult.to_dict() + display}
+    face = run_face(cfg)               # {rate: CIResult.to_dict() + display}
+
+Every result carries ``display``: its estimate and bounds as text, by the
+display rule, so the screen and the report show them without rounding.
 
 ``load_config`` fails with a ``ConfigError`` that names the field when a field
 is missing, unknown, of the wrong type or has an unsupported value, and when a
@@ -206,22 +210,70 @@ def read_csv(path, float_columns=()):
     return pd.read_csv(path, converters={c: float for c in float_columns})
 
 
-def run_industrial(cfg):
-    """compare_models for every configured metric: {metric: ComparisonResult.to_dict()}."""
+def with_display(result, cfg, kind):
+    """Add ``display``: estimate and bounds as text, by the display rule."""
+    result["display"] = {k: format_value(result[k], cfg, kind)
+                         for k in ("estimate", "ci_lower", "ci_upper")}
+    return result
+
+
+def run_industrial(cfg, data_file=None):
+    """compare_models for every configured metric: {metric: ComparisonResult.to_dict()}.
+
+    ``data_file`` replaces the configured file, for example an acceptance input.
+    """
     sec = cfg["industrial"]
-    df = read_csv(cfg["base_dir"] / sec["data_file"])
-    return {m: compare_models(df["y_true"], df["pred_a"], df["pred_b"], metric=m,
-                              pos_label=sec["pos_label"], **bootstrap_kwargs(cfg)).to_dict()
-            for m in sec["metrics"]}
+    df = read_csv(data_file or cfg["base_dir"] / sec["data_file"])
+    out = {}
+    for m in sec["metrics"]:
+        res = compare_models(df["y_true"], df["pred_a"], df["pred_b"], metric=m,
+                             pos_label=sec["pos_label"], **bootstrap_kwargs(cfg)).to_dict()
+        for part in ("model_a", "model_b", "diff"):
+            with_display(res[part], cfg, "metric")
+        out[m] = res
+    return out
 
 
-def run_face(cfg):
-    """verification_rate_ci for every configured rate: {rate: CIResult.to_dict()}."""
+def run_face(cfg, data_file=None):
+    """verification_rate_ci for every configured rate: {rate: CIResult.to_dict()}.
+
+    ``data_file`` replaces the configured file, for example an acceptance input.
+    """
     sec = cfg["face"]
-    df = read_csv(cfg["base_dir"] / sec["data_file"], float_columns=["score"])
-    return {r: verification_rate_ci(df, threshold=float(sec["threshold"]), rate=r,
-                                    **bootstrap_kwargs(cfg)).to_dict()
+    df = read_csv(data_file or cfg["base_dir"] / sec["data_file"], float_columns=["score"])
+    return {r: with_display(verification_rate_ci(df, threshold=float(sec["threshold"]), rate=r,
+                                                 **bootstrap_kwargs(cfg)).to_dict(), cfg, "rate")
             for r in sec["rates"]}
+
+
+def export_acceptance(cfg, out_dir):
+    """Write infer-ci's results for every case in ``tests/cases.yaml`` to ``out_dir``.
+
+    One ``<case>.json`` per case plus ``display_cases.json``: the format that
+    ``tests/compare.py`` checks, so this is also a worked example of an export.
+    Several cases are built to trigger warning codes; those are recorded in the
+    JSON, so infer-ci's printed warnings are not shown here.
+    """
+    tests = cfg["base_dir"] / "tests"
+    cases = yaml.safe_load((tests / "cases.yaml").read_text(encoding="utf-8"))
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for case in cases["cases"]:
+        path = tests / case["input"]
+        if _sha256(path) != case["sha256"]:
+            raise ConfigError(f"{case['id']}: {case['input']} does not match its sha256")
+        run = run_industrial if case["kind"] == "industrial" else run_face
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", infer_ci.InferCIWarning)
+            results = run(cfg, path)
+        _write_json(out_dir / f"{case['id']}.json", {"case": case["id"], "results": results})
+    display = json.loads((tests / "expected" / "display_cases.json").read_text(encoding="utf-8"))
+    _write_json(out_dir / "display_cases.json", {"cases": [
+        {**c, "text": format_value(c["value"], cfg, c["kind"])} for c in display["cases"]]})
+
+
+def _write_json(path, data):
+    Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def format_value(value, cfg, kind="metric"):
@@ -252,5 +304,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the prototype calculations from config.yaml")
     parser.add_argument("config", type=Path, nargs="?",
                         default=Path(__file__).resolve().parent / "config.yaml")
-    cfg = load_config(parser.parse_args().config)
-    print(json.dumps({"industrial": run_industrial(cfg), "face": run_face(cfg)}, indent=2))
+    parser.add_argument("--acceptance", type=Path, metavar="OUT_DIR",
+                        help="write infer-ci's export of the acceptance cases to OUT_DIR")
+    args = parser.parse_args()
+    cfg = load_config(args.config)
+    if args.acceptance:
+        export_acceptance(cfg, args.acceptance)
+    else:
+        print(json.dumps({"industrial": run_industrial(cfg), "face": run_face(cfg)}, indent=2))
