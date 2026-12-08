@@ -8,6 +8,7 @@ Everything the prototype needs from the infer-ci team: the data, the settings, a
 | `run_config.py` | Loads and checks `config.yaml`, runs the calculations with infer-ci, formats values for display |
 | `industrial/` | Model A vs model B on SECOM (A2), see its README |
 | `face/` | Synthetic face verification pairs and threshold (A4), see its README |
+| `tests/` | Acceptance cases, expected results and the comparison script (A8), see [Acceptance tests](#acceptance-tests) |
 
 ## Run
 
@@ -22,9 +23,11 @@ cfg = load_config("handover/config.yaml")     # fails with ConfigError naming th
 industrial = run_industrial(cfg)              # {"accuracy": {...}, "precision": {...}, ...}: compare_models(...).to_dict()
 face = run_face(cfg)                          # {"FMR": {...}, "FNMR": {...}}: verification_rate_ci(...).to_dict()
 
-format_value(industrial["f1"]["diff"]["estimate"], cfg)        # "0.101"
-format_value(face["FMR"]["estimate"], cfg, kind="rate")        # "0.06%"
+industrial["f1"]["diff"]["display"]           # {"estimate": "0.101", "ci_lower": "-0.024", "ci_upper": "0.214"}
+face["FMR"]["display"]                        # {"estimate": "0.06%", "ci_lower": "0.00%", "ci_upper": "0.19%"}
 ```
+
+Every result carries `display`: its estimate and bounds as text by the display rule below. Show that text as it is, on the screen and in the HTML report, and neither needs its own rounding.
 
 ## What `load_config` checks
 
@@ -56,4 +59,49 @@ Show values **only** through this rule, on the screen and in the HTML report, so
 - Show `n_valid` next to every interval, and for face results also `n_persons` and `n_pairs`.
 - Show every warning next to its result. Each result (`model_a`, `model_b`, `diff`, `FMR`, `FNMR`) has a `warnings` list of `{"code", "message"}`; show each `message` as it is. Base any screen logic on `code`, never on the message text, which may be reworded. An empty list shows nothing. The six codes are in `infer_ci.WARNING_CODES`, explained in [error codes](../docs/getting-started/error-codes.md). The current data gives no warnings.
 
-`format_value` implements the rule; the tests list examples.
+`format_value` implements the rule. In JavaScript, `Intl.NumberFormat` gives the same text on every display case in `tests/expected/display_cases.json`, with these options:
+
+```js
+const metric = new Intl.NumberFormat("en-US", {minimumFractionDigits: 3, maximumFractionDigits: 3,
+  roundingMode: "halfExpand", signDisplay: "negative", useGrouping: false});
+const rate = new Intl.NumberFormat("en-US", {style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2,
+  roundingMode: "halfExpand", signDisplay: "negative", useGrouping: false});
+```
+
+`signDisplay: "negative"` turns −0.0001 into `0.000`, not `-0.000`. `roundingMode` needs a 2023 or later browser or Node 20+.
+
+## Acceptance tests
+
+The prototype passes when its exported results match `tests/expected/`. The cases are listed in `tests/cases.yaml`; every case uses the settings in `config.yaml`, and only the input file changes.
+
+| Case | Input | What it checks |
+|---|---|---|
+| I1, F1 | the real `industrial/` and `face/` data | the numbers the screen shows |
+| I2 | 6 rows | values you can check on paper |
+| I3 | model B predicts no defects | precision `null` with `ZERO_DENOMINATOR`, recall a real 0 |
+| I4 | no defects at all | `SINGLE_CLASS` on every result |
+| I5 | 1 defect in 30 rows | estimates kept, bounds `null` with `LOW_VALID_RESAMPLES` |
+| F2 | scores exactly at the threshold, and the next float below | a score equal to the threshold is a match |
+| F3 | genuine pairs of one person | FNMR has `SINGLE_PERSON` and no interval |
+| F4 | persons in both columns and in one kind of pair only | person counts and weights |
+| F5, F6 | no errors, every pair an error | [0, 0] with `ZERO_ERRORS`, [1, 1] with `ALL_ERRORS` |
+| F7 | genuine pairs only | FMR `null`, 0 persons, `ZERO_DENOMINATOR` |
+
+1. Run each input with the prototype.
+2. Export one `<case id>.json` per case, shaped like `tests/expected/<case id>.json`: `{"results": ...}` with the same keys, the numbers at full precision, the counts, the warnings and the `display` text. Add `display_cases.json` with your display text for each value in `tests/expected/display_cases.json`.
+3. Check:
+
+```bash
+python handover/tests/compare.py EXPORT_DIR
+```
+
+| Field | Rule |
+|---|---|
+| `estimate`, `ci_lower`, `ci_upper` | within 1e-9; `null` stays `null` |
+| counts (`n`, `n_resamples`, `n_valid`, `n_pairs`, `n_errors`, `n_persons`) | exactly equal |
+| `warnings` | the same codes, in any order; plain codes or `{"code", "message"}` |
+| `display` and the display cases | exactly equal |
+
+`compare.py` needs only Python 3. It prints PASS or FAIL per case with every difference, and exits with 1 if any case fails. `python handover/run_config.py --acceptance OUT_DIR` writes infer-ci's own export of every case: a worked example of the format, and it passes.
+
+The expected results come from `tests/make_expected.py`, which runs the independent reference implementation (`tests/reference/`), never infer-ci. infer-ci matches them exactly. The small cases are worked out by hand in `tests/HAND_CHECKS.md`.

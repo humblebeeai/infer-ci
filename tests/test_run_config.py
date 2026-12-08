@@ -151,7 +151,7 @@ def test_run_face_passes_exact_scores(fast_cfg, monkeypatch):
 
     class Result:
         def to_dict(self):
-            return {}
+            return {"estimate": None, "ci_lower": None, "ci_upper": None}
 
     def spy(df, **kwargs):
         seen.append(df["score"].tolist())

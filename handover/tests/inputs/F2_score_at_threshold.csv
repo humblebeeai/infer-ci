@@ -1,0 +1,11 @@
+pair_id,person_a_key,person_b_key,same_person,score
+F2-01,A,B,False,0.5112017260659496
+F2-02,A,C,False,0.1
+F2-03,A,D,False,0.1
+F2-04,B,C,False,0.1
+F2-05,B,D,False,0.1
+F2-06,C,D,False,0.5112017260659495
+F2-07,A,A,True,0.5112017260659496
+F2-08,B,B,True,0.9
+F2-09,C,C,True,0.5112017260659495
+F2-10,D,D,True,0.9
