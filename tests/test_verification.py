@@ -7,7 +7,6 @@ import pandas as pd
 import pytest
 
 from infer_ci import InferCIWarning, verification_rate_ci
-from infer_ci.bootstrap_engine import iter_resample_indices, percentile_interval
 from infer_ci.ci_warnings import (
     ALL_ERRORS,
     LOW_VALID_RESAMPLES,
@@ -15,6 +14,7 @@ from infer_ci.ci_warnings import (
     ZERO_DENOMINATOR,
     ZERO_ERRORS,
 )
+from tests.reference.reference import verification_reference, weighted_rate
 
 # Three persons. Threshold 0.5: a pair is a match when score >= 0.5.
 #   genuine:  A-A 0.9 (ok), A-A 0.4 (error), B-B 0.8 (ok), C-C 0.3 (error) -> FNMR 2/4
@@ -33,27 +33,17 @@ def quiet(*args, **kwargs):
         return verification_rate_ci(*args, **kwargs)
 
 
-def naive_rate(df, threshold, rate, m):
-    """Weighted error rate for draw counts ``m`` (dict person -> times drawn), one pair at a time."""
-    err = tot = 0.0
-    for a, b, s, same in df[["person_a_key", "person_b_key", "score", "same_person"]].itertuples(index=False):
-        if same != (rate == "FNMR"):
-            continue
-        w = m.get(a, 0) if same else m.get(a, 0) * m.get(b, 0)
-        tot += w
-        err += w * ((s < threshold) if same else (s >= threshold))
-    return err / tot if tot else float("nan")
+def as_pairs(df):
+    """Rows as (person_a_key, person_b_key, score, same_person) tuples for the reference."""
+    return list(df[["person_a_key", "person_b_key", "score", "same_person"]]
+                .itertuples(index=False, name=None))
 
 
-def naive_ci(df, threshold, rate, n_resamples, seed, confidence=0.95):
-    used = df[df["same_person"] == (rate == "FNMR")]  # the pairs the rate uses
-    persons = np.unique(np.concatenate([used["person_a_key"], used["person_b_key"]]))
-    values = []
-    for chunk in iter_resample_indices(len(persons), n_resamples, seed):
-        for idx in chunk:
-            drawn, counts = np.unique(persons[idx], return_counts=True)
-            values.append(naive_rate(df, threshold, rate, dict(zip(drawn, counts))))
-    return percentile_interval(np.array(values), confidence)
+def naive_ci(df, threshold, rate, n_resamples, seed):
+    """Interval from the simple reference in tests/reference (does not use infer_ci)."""
+    ref = verification_reference(as_pairs(df), threshold, rate, n_resamples, seed,
+                                 min_valid_ratio=0.0)
+    return ref["ci_lower"], ref["ci_upper"], ref["n_valid"]
 
 
 def random_pairs(n_persons=30, n_pairs=400, seed=0):
@@ -72,9 +62,9 @@ def test_naive_weighting_by_hand():
     # A drawn twice, B never, C once.
     m = {"A": 2, "C": 1}
     # FNMR: A's pairs count twice (errors 2, pairs 4), C's once (1, 1) -> 3/5
-    assert naive_rate(PAIRS, 0.5, "FNMR", m) == pytest.approx(3 / 5)
+    assert weighted_rate(as_pairs(PAIRS), 0.5, "FNMR", m) == pytest.approx(3 / 5)
     # FMR: only A-C survives, weight 2 * 1 = 2, no error -> 0/2
-    assert naive_rate(PAIRS, 0.5, "FMR", m) == 0.0
+    assert weighted_rate(as_pairs(PAIRS), 0.5, "FMR", m) == 0.0
 
 
 @pytest.mark.parametrize("rate", ["FMR", "FNMR"])
