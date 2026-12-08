@@ -1,0 +1,46 @@
+# Prototype run settings (A7). Every calculation on the screen and in the HTML
+# report must use exactly these values. Load with handover/run_config.py.
+# Paths are relative to this file. Do not edit without telling the infer-ci team.
+
+config_version: 1
+
+bootstrap:
+  method: bootstrap_percentile   # two-sided percentile interval
+  quantile_method: linear        # numpy "linear" (Hyndman & Fan type 7)
+  n_resamples: 9999
+  seed: 42
+  confidence: 0.95
+  min_valid_ratio: 0.9           # fewer valid resamples -> interval null + LOW_VALID_RESAMPLES
+
+industrial:
+  data_file: industrial/industrial_eval.csv
+  data_sha256: 40b7d84684a499f6d94e93231ddac4c2ed46c012632556a23132d7d87c47853d
+  models_file: industrial/industrial_models.json
+  models_sha256: 3a953f75c733c2c761b1224dde40a0a7f829d3af86cbbc61948f11d1d52184f9
+  model_a: logistic regression
+  model_b: XGBoost
+  pos_label: 1                   # defect = 1
+  metrics: [accuracy, precision, recall, f1]
+  resampling_unit: row           # each test unit is resampled on its own
+
+face:
+  data_file: face/face_pairs.csv
+  data_sha256: 5d425a2093a9821e90f2a1c575618068ab47fed8f709c5ae1328bf4856c15f09
+  threshold_file: face/face_threshold.json
+  threshold_sha256: 7f8cd80008147af3f1a7f91ec75e1f643fa7c56275e0c6caf0f519c748555b19
+  threshold: 0.5112017260659496  # match when score >= threshold; must equal threshold_file
+  rates: [FMR, FNMR]
+  resampling_unit: person        # persons are resampled, with m_i / m_i * m_j pair weights
+
+display:
+  rounding: half_up              # 0.1235 -> 0.124 and -0.0925 -> -0.093 (half away from zero)
+  metric_decimals: 3             # accuracy, precision, recall, F1 and B - A: 0.139
+  rate_as_percent: true          # FMR and FNMR as percent ...
+  rate_percent_decimals: 2       # ... with 2 decimals: 0.06%, 13.55%
+  missing: "n/a"                 # shown for null (undefined) values, never 0
+
+versions:                        # a mismatch gives a warning: results may differ in the last digits
+  infer_ci: 0.3.0rc1
+  numpy: 2.5.4
+  scipy: 1.18.1
+  python: "3.13"
