@@ -2,9 +2,9 @@
   "schema_version": 1,
   "case": "I1_normal",
   "kind": "industrial",
-  "input": "../industrial/industrial_eval.csv",
+  "input": "inputs/I1_normal.csv",
   "input_sha256": "40b7d84684a499f6d94e93231ddac4c2ed46c012632556a23132d7d87c47853d",
-  "tests": "The real industrial test set (392 units): the numbers the screen shows.",
+  "tests": "The real industrial test set (392 units), a byte-identical copy of ../industrial/industrial_eval.csv: the numbers the screen shows.",
   "settings": {
     "n_resamples": 9999,
     "seed": 42,

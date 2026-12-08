@@ -76,7 +76,7 @@ The prototype passes when its exported results match `tests/expected/`. The case
 
 | Case | Input | What it checks |
 |---|---|---|
-| I1, F1 | the real `industrial/` and `face/` data | the numbers the screen shows |
+| I1, F1 | copies of the real `industrial/` and `face/` data | the numbers the screen shows |
 | I2 | 6 rows | values you can check on paper |
 | I3 | model B predicts no defects | precision `null` with `ZERO_DENOMINATOR`, recall a real 0 |
 | I4 | no defects at all | `SINGLE_CLASS` on every result |

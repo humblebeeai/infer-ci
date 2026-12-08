@@ -8,9 +8,9 @@ settings: ../config.yaml
 cases:
   - id: I1_normal
     kind: industrial
-    input: ../industrial/industrial_eval.csv
+    input: inputs/I1_normal.csv
     sha256: 40b7d84684a499f6d94e93231ddac4c2ed46c012632556a23132d7d87c47853d
-    tests: "The real industrial test set (392 units): the numbers the screen shows."
+    tests: "The real industrial test set (392 units), a byte-identical copy of ../industrial/industrial_eval.csv: the numbers the screen shows."
   - id: I2_hand_checked
     kind: industrial
     input: inputs/I2_hand_checked.csv
@@ -33,9 +33,9 @@ cases:
     tests: "1 defect in 30 rows: many resamples lack it, so precision, recall and F1 keep the estimate but have null bounds (LOW_VALID_RESAMPLES)."
   - id: F1_normal
     kind: face
-    input: ../face/face_pairs.csv
+    input: inputs/F1_normal.csv
     sha256: 5d425a2093a9821e90f2a1c575618068ab47fed8f709c5ae1328bf4856c15f09
-    tests: "The real face pairs (10,000 pairs, 200 persons): the numbers the screen shows."
+    tests: "The real face pairs (10,000 pairs, 200 persons), a byte-identical copy of ../face/face_pairs.csv: the numbers the screen shows."
   - id: F2_score_at_threshold
     kind: face
     input: inputs/F2_score_at_threshold.csv

@@ -52,8 +52,19 @@ def test_every_case_has_its_input_and_expected_file():
     assert len(ids) == len(set(ids)) == 12
     assert sorted(p.stem for p in EXPECTED.glob("*.json")) == sorted(ids + ["display_cases"])
     for case in CASES:
+        assert case["input"].startswith("inputs/"), case["id"]
         digest = hashlib.sha256((TESTS / case["input"]).read_bytes()).hexdigest()
         assert digest == case["sha256"], case["id"]
+
+
+@pytest.mark.parametrize("copy, original", [
+    ("I1_normal.csv", "industrial/industrial_eval.csv"),
+    ("F1_normal.csv", "face/face_pairs.csv"),
+])
+def test_normal_inputs_are_copies_of_the_real_data(copy, original):
+    assert (TESTS / "inputs" / copy).read_bytes() == (ROOT / "handover" / original).read_bytes(), (
+        f"handover/{original} changed: copy it to handover/tests/inputs/{copy}, "
+        "update its sha256 in cases.yaml and run make_expected.py")
 
 
 # --- infer-ci against the expected results (done when) ------------------------
@@ -212,3 +223,5 @@ def test_face_expected_equals_the_hand_checks(case_id):
             assert (got["ci_lower"], got["ci_upper"]) == (1.0, 1.0)
         if "SINGLE_PERSON" in codes:
             assert got["ci_lower"] is got["n_resamples"] is got["n_valid"] is None
+        if LV in codes:
+            assert got["ci_lower"] is None and got["ci_upper"] is None
