@@ -23,7 +23,69 @@ metric a 95% confidence interval with `infer-ci`.
 
 The code and steps are in `notebooks/chokepoint/` (see its `README.md`).
 
-## Results
+## Four-sequence Portal 2 evaluation
+
+The four probe cameras were `P2E_S1_C3`, `P2E_S2_C2`, `P2E_S3_C1`,
+and `P2E_S4_C2`, each on both recorded days. We reused the 25-person
+`P1E_S1_C1` gallery, similarity threshold 0.5, six accepted frames and a
+1 s tolerance. The [notebook setup](https://github.com/humblebeeai/infer-ci/tree/dev/notebooks/chokepoint)
+describes the input files. The ChokePoint dataset is from
+[NICTA and Wong et al. (CVPRW 2011)](https://arma.sourceforge.net/chokepoint/#licence).
+
+Across 100 attendance outcomes, 65 matched,
+1 were late, 34 were early, 0 were
+missed and 0 were extra. The `all` row for each metric combines
+the underlying records across the four sequences.
+
+| Sequence | Metric | Value | 95% CI |
+|---|---|---:|---:|
+| `P2E_S1` | Accuracy | 1.000 | [0.867, 1.000] |
+| `P2E_S1` | Precision | 1.000 | [0.867, 1.000] |
+| `P2E_S1` | Recall | 1.000 | [0.867, 1.000] |
+| `P2E_S1` | F1 | 1.000 | [1.000, 1.000] |
+| `P2E_S1` | Timing MAE (s) | 0.132 | [0.107, 0.191] |
+| `P2E_S2` | Accuracy | 1.000 | [0.867, 1.000] |
+| `P2E_S2` | Precision | 1.000 | [0.867, 1.000] |
+| `P2E_S2` | Recall | 1.000 | [0.867, 1.000] |
+| `P2E_S2` | F1 | 1.000 | [1.000, 1.000] |
+| `P2E_S2` | Timing MAE (s) | 0.251 | [0.177, 0.384] |
+| `P2E_S3` | Accuracy | 0.320 | [0.172, 0.516] |
+| `P2E_S3` | Precision | 0.320 | [0.172, 0.516] |
+| `P2E_S3` | Recall | 0.320 | [0.172, 0.516] |
+| `P2E_S3` | F1 | 0.320 | [0.152, 0.488] |
+| `P2E_S3` | Timing MAE (s) | 1.188 | [0.933, 1.398] |
+| `P2E_S4` | Accuracy | 0.280 | [0.143, 0.476] |
+| `P2E_S4` | Precision | 0.280 | [0.143, 0.476] |
+| `P2E_S4` | Recall | 0.280 | [0.143, 0.476] |
+| `P2E_S4` | F1 | 0.280 | [0.117, 0.443] |
+| `P2E_S4` | Timing MAE (s) | 1.257 | [1.020, 1.488] |
+| `all` | Accuracy | 0.650 | [0.553, 0.736] |
+| `all` | Precision | 0.650 | [0.553, 0.736] |
+| `all` | Recall | 0.650 | [0.553, 0.736] |
+| `all` | F1 | 0.650 | [0.573, 0.727] |
+| `all` | Timing MAE (s) | 0.707 | [0.588, 0.854] |
+
+The pooled accuracy interval is **[0.553, 0.736]**
+(width **0.184**), compared with Week 6's **[0.867, 1.000]**
+(width **0.133**). The larger pooled sample did not yield a narrower interval. The pooled outcomes include errors and shift the estimate away from the all-match baseline, increasing binomial uncertainty.
+The Wilson interval counts passages as separate outcomes and does not adjust
+for repeated appearances of the same people.
+
+In 34 early records, the sixth accepted frame came before the foreground annotation started.
+
+
+### Representative error frames
+
+| Session | Camera | Error | Truth frame | Recorded frame |
+|---|---|---|---:|---:|
+| `P2E_S3.1` | C1 | early | 289 | 227 |
+| `P2E_S3.1` | C1 | late | 5363 | 5409 |
+| `P2E_S4.1` | C2 | early | 270 | 192 |
+
+Run the notebook to see the full error table and the rule-level evidence from
+the scores, boxes and XML for every error.
+
+## Week 6 single-sequence baseline
 
 All 25 enrolled people were recorded on time: 25 match, 0 late, early, missed or extra.
 
