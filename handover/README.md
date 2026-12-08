@@ -6,9 +6,27 @@ Everything the prototype needs from the infer-ci team: the data, the settings, a
 |---|---|
 | `config.yaml` | The run settings: bootstrap, data files and their SHA-256, face threshold, display rounding, versions |
 | `run_config.py` | Loads and checks `config.yaml`, runs the calculations with infer-ci, formats values for display |
+| `requirements.lock` | Exact dependency versions and hashes for Python 3.13 on linux/arm64 |
+| `Dockerfile` | Reference linux/arm64 image that installs the lock file and infer-ci, then runs the acceptance check |
 | `industrial/` | Model A vs model B on SECOM (A2), see its README |
 | `face/` | Synthetic face verification pairs and threshold (A4), see its README |
 | `tests/` | Acceptance cases, expected results and the comparison script (A8), see [Acceptance tests](#acceptance-tests) |
+
+## Install
+
+Python 3.13. On linux/arm64 the lock file pins every dependency with its hash:
+
+```bash
+pip install --require-hashes -r handover/requirements.lock
+pip install --no-deps --no-build-isolation "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.3.0rc1.tar.gz"
+```
+
+The lock file also pins the `setuptools` that builds infer-ci, so `--no-build-isolation` keeps every install step pinned. The tag's commit SHA is in the [v0.3.0rc1 release notes](https://github.com/humblebeeai/infer-ci/releases/tag/v0.3.0rc1); a file inside the tag cannot name its own commit. On another platform, install the same versions without `--require-hashes`. `Dockerfile` builds a reference linux/arm64 image that runs the acceptance check:
+
+```bash
+docker build --platform linux/arm64 -t infer-ci-handover handover/
+docker run --rm infer-ci-handover
+```
 
 ## Run
 
