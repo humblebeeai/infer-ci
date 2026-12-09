@@ -523,3 +523,6 @@ ultralytics
 
 confidenceinterval.egg-info/
 results/
+
+# Coverage simulation output (benchmarks/coverage_simulation.py)
+coverage_results/
