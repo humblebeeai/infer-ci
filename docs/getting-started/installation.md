@@ -8,7 +8,7 @@ title: Installation
 
 ## Requirements
 
-- **Python 3.10 or newer** (`requires-python = ">=3.10,<4.0"`)
+- **Python 3.10 or newer** (`requires-python = ">=3.10,<4.0"`). infer-ci is tested on Python 3.10, 3.13 and 3.14.
 - **pip** (comes with Python)
 
 Check your Python version:
