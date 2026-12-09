@@ -111,3 +111,50 @@ def test_string_labels_without_pos_label_raise(func):
 def test_pos_label_not_in_labels_raises(func):
     with pytest.raises(ValueError, match="is not one of the labels"):
         func(_as_strings(Y_TRUE), _as_strings(Y_PRED), pos_label="maybe")
+
+
+# --- pos_label in MetricEvaluator.evaluate() ---------------------------------
+
+from infer_ci import MetricEvaluator  # noqa: E402
+
+EVALUATOR = MetricEvaluator()
+
+
+@pytest.mark.parametrize("metric", ["precision", "recall", "specificity", "npv", "fpr", "jaccard",
+                                    "f1", "precision_takahashi", "recall_takahashi", "accuracy"])
+def test_evaluate_string_labels_match_0_1_labels(metric):
+    expected = EVALUATOR.evaluate(y_true=Y_TRUE, y_pred=Y_PRED, task="classification",
+                                  metric=metric, method="wilson")
+    got = EVALUATOR.evaluate(y_true=_as_strings(Y_TRUE), y_pred=_as_strings(Y_PRED),
+                             task="classification", metric=metric, method="wilson", pos_label="yes")
+    assert got[0] == pytest.approx(expected[0])
+    assert got[1] == pytest.approx(expected[1])
+
+
+@pytest.mark.parametrize("metric", ["precision", "recall", "f1"])
+def test_evaluate_pos_label_zero(metric):
+    flip = lambda labels: [1 - label for label in labels]  # noqa: E731
+    expected = EVALUATOR.evaluate(y_true=flip(Y_TRUE), y_pred=flip(Y_PRED), task="classification",
+                                  metric=metric, method="bootstrap_percentile", n_resamples=200, random_state=0)
+    got = EVALUATOR.evaluate(y_true=Y_TRUE, y_pred=Y_PRED, task="classification", metric=metric,
+                             method="bootstrap_percentile", n_resamples=200, random_state=0, pos_label=0)
+    assert got[0] == pytest.approx(expected[0])
+    assert got[1] == pytest.approx(expected[1])
+
+
+def test_evaluate_without_pos_label_is_unchanged_for_multiclass_f1():
+    y = [0, 1, 2, 2, 1, 0]
+    p = [0, 2, 2, 1, 1, 0]
+    assert EVALUATOR.evaluate(y_true=y, y_pred=p, task="classification", metric="f1",
+                              method="wilson")[0] == pytest.approx(4 / 6)
+
+
+def test_evaluate_pos_label_errors():
+    with pytest.raises((ValueError, RuntimeError), match="is not one of the labels"):
+        EVALUATOR.evaluate(y_true=_as_strings(Y_TRUE), y_pred=_as_strings(Y_PRED),
+                           task="classification", metric="precision", method="wilson", pos_label="maybe")
+    with pytest.raises(ValueError, match="not supported for metric 'auc'"):
+        EVALUATOR.evaluate(y_true=Y_TRUE, y_pred=Y_PRED, task="classification", metric="auc", pos_label=1)
+    with pytest.raises(ValueError, match="only used for classification"):
+        EVALUATOR.evaluate(y_true=[1.0, 2.0], y_pred=[1.5, 2.5], task="regression", metric="mae",
+                           method="jackknife", pos_label=1)
