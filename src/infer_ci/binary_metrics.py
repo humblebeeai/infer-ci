@@ -3,13 +3,13 @@
 from ast import Call
 import statsmodels
 from statsmodels.stats.proportion import proportion_confint
-from typing import List, Callable, Tuple, Union, Optional
+from typing import Any, List, Callable, Tuple, Union, Optional
 from functools import partial
 import numpy as np
 import os
 import matplotlib.pyplot as plt
 from datetime import datetime
-from .utils import get_positive_negative_counts
+from .utils import get_positive_negative_counts, binarize_labels
 from .methods import bootstrap_ci, bootstrap_methods, BootstrapParams
 from .visualize import bootstrap_with_plot
 
@@ -206,12 +206,21 @@ def ppv_score(y_true: List[int],
               confidence_level: float = 0.95,
               method: str = 'wilson',
               compute_ci: bool = True,
+              pos_label: Any = None,
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
-    """Precision (PPV) of class 1 for binary labels.
+    """Precision (PPV) of the positive class for binary labels.
 
     Raises a ValueError when there are no positive predictions (TP + FP = 0),
     because precision and its confidence interval are not defined.
+
+    Parameters
+    ----------
+    pos_label : optional
+        The positive class. By default (None) the labels must be 0 and 1 and
+        class 1 is positive. Pass it for other labels, for example
+        ``pos_label="yes"`` or ``pos_label=0``.
     """
+    y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     if np.sum(np.asarray(y_pred) == 1) == 0:
         raise ValueError("TP + FP is 0. Cannot compute precision when there are no positive predictions.")
     if method in bootstrap_methods:
@@ -274,7 +283,18 @@ def npv_score(y_true: List[int],
               confidence_level: float = 0.95,
               method: str = 'wilson',
               compute_ci: bool = True,
+              pos_label: Any = None,
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
+    """Negative predictive value (NPV) for binary labels.
+
+    Parameters
+    ----------
+    pos_label : optional
+        The positive class. By default (None) the labels must be 0 and 1 and
+        class 1 is positive. Pass it for other labels, for example
+        ``pos_label="yes"`` or ``pos_label=0``.
+    """
+    y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     if method in bootstrap_methods:
         return npv_score_bootstrap(
             y_true, y_pred, confidence_level, method, **kwargs)
@@ -335,12 +355,21 @@ def tpr_score(y_true: List[int],
               confidence_level: float = 0.95,
               method: str = 'wilson',
               compute_ci: bool = True,
+              pos_label: Any = None,
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
-    """Recall (TPR) of class 1 for binary labels.
+    """Recall (TPR) of the positive class for binary labels.
 
     Raises a ValueError when there are no positive labels (TP + FN = 0),
     because recall and its confidence interval are not defined.
+
+    Parameters
+    ----------
+    pos_label : optional
+        The positive class. By default (None) the labels must be 0 and 1 and
+        class 1 is positive. Pass it for other labels, for example
+        ``pos_label="yes"`` or ``pos_label=0``.
     """
+    y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     if np.sum(np.asarray(y_true) == 1) == 0:
         raise ValueError("TP + FN is 0. Cannot compute recall when there are no positive labels.")
     if method in bootstrap_methods:
@@ -403,7 +432,18 @@ def fpr_score(y_true: List[int],
               confidence_level: float = 0.95,
               method: str = 'wilson',
               compute_ci: bool = True,
+              pos_label: Any = None,
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
+    """False positive rate (FPR) for binary labels.
+
+    Parameters
+    ----------
+    pos_label : optional
+        The positive class. By default (None) the labels must be 0 and 1 and
+        class 1 is positive. Pass it for other labels, for example
+        ``pos_label="yes"`` or ``pos_label=0``.
+    """
+    y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     if method in bootstrap_methods:
         return fpr_score_bootstrap(
             y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, method=method, **kwargs)
@@ -464,7 +504,18 @@ def tnr_score(y_true: List[int],
               confidence_level: float = 0.95,
               method: str = 'wilson',
               compute_ci: bool = True,
+              pos_label: Any = None,
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
+    """Specificity (TNR) for binary labels.
+
+    Parameters
+    ----------
+    pos_label : optional
+        The positive class. By default (None) the labels must be 0 and 1 and
+        class 1 is positive. Pass it for other labels, for example
+        ``pos_label="yes"`` or ``pos_label=0``.
+    """
+    y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     if method in bootstrap_methods:
         return tnr_score_bootstrap(
             y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, method=method, **kwargs)
@@ -561,13 +612,14 @@ def jaccard_score(y_true: List[int],
                   confidence_level: float = 0.95,
                   method: str = 'wilson',
                   compute_ci: bool = True,
+                  pos_label: Any = None,
                   **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
-    """Compute the Jaccard score TP / (TP + FP + FN) of class 1 and optionally the confidence interval.
+    """Compute the Jaccard score TP / (TP + FP + FN) of the positive class and optionally the confidence interval.
 
     Parameters
     ----------
-    y_true, y_pred : List[int]
-        Binary labels (0 or 1).
+    y_true, y_pred : List
+        Binary labels: 0 and 1, or any two labels with ``pos_label``.
     confidence_level : float, optional
         The confidence level, by default 0.95.
     method : str, optional
@@ -576,13 +628,19 @@ def jaccard_score(y_true: List[int],
         'bootstrap_percentile', 'bootstrap_basic'), by default 'wilson'.
     compute_ci : bool, optional
         If False, only the score is returned, by default True.
+    pos_label : optional
+        The positive class. By default (None) the labels must be 0 and 1 and
+        class 1 is positive. Pass it for other labels, for example
+        ``pos_label="yes"`` or ``pos_label=0``.
 
     Raises
     ------
     ValueError
-        For empty input, labels other than 0 and 1, an unknown method, or
+        For empty input, labels other than 0 and 1 without ``pos_label``,
+        more than two labels, an unknown method, or
         TP + FP + FN = 0 (no positive labels and no positive predictions).
     """
+    y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     if method not in proportion_conf_methods and method not in bootstrap_methods:
         raise ValueError(f"Unknown method {method!r}. Use one of {list(proportion_conf_methods) + list(bootstrap_methods)}.")
     _check_jaccard_inputs(y_true, y_pred)

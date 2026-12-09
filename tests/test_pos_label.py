@@ -52,3 +52,62 @@ def test_binarize_rejects_more_than_two_labels():
 def test_binarize_rejects_pos_label_not_in_two_labels():
     with pytest.raises(ValueError, match=r"pos_label='c' is not one of the labels \['a', 'b'\]"):
         binarize_labels(["a", "b"], ["a", "b"], pos_label="c")
+
+
+# --- pos_label in the binary metric functions -------------------------------
+
+from infer_ci import ppv_score, npv_score, tpr_score, fpr_score, tnr_score  # noqa: E402
+from infer_ci.binary_metrics import jaccard_score  # noqa: E402
+
+BINARY_FUNCS = [ppv_score, npv_score, tpr_score, fpr_score, tnr_score, jaccard_score]
+Y_TRUE = [0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]
+Y_PRED = [0, 1, 0, 0, 1, 1, 1, 0, 1, 0, 0, 1]
+NAMES = {0: "no", 1: "yes"}
+
+
+def _as_strings(labels):
+    return [NAMES[label] for label in labels]
+
+
+@pytest.mark.parametrize("func", BINARY_FUNCS, ids=lambda f: f.__name__)
+def test_string_labels_match_0_1_labels(func):
+    expected = func(Y_TRUE, Y_PRED)
+    got = func(_as_strings(Y_TRUE), _as_strings(Y_PRED), pos_label="yes")
+    assert got[0] == pytest.approx(expected[0])
+    assert got[1] == pytest.approx(expected[1])
+
+
+@pytest.mark.parametrize("func", BINARY_FUNCS, ids=lambda f: f.__name__)
+def test_pos_label_zero_matches_flipped_labels(func):
+    flip = lambda labels: [1 - label for label in labels]  # noqa: E731
+    expected = func(flip(Y_TRUE), flip(Y_PRED))
+    got = func(Y_TRUE, Y_PRED, pos_label=0)
+    assert got[0] == pytest.approx(expected[0])
+    assert got[1] == pytest.approx(expected[1])
+
+
+@pytest.mark.parametrize("func", BINARY_FUNCS, ids=lambda f: f.__name__)
+def test_explicit_pos_label_1_is_the_default(func):
+    assert func(Y_TRUE, Y_PRED, pos_label=1) == func(Y_TRUE, Y_PRED)
+
+
+@pytest.mark.parametrize("func", BINARY_FUNCS, ids=lambda f: f.__name__)
+def test_string_labels_with_bootstrap(func):
+    kwargs = {"method": "bootstrap_percentile", "n_resamples": 200, "random_state": 0}
+    expected = func(Y_TRUE, Y_PRED, **kwargs)
+    got = func(_as_strings(Y_TRUE), _as_strings(Y_PRED), pos_label="yes", **kwargs)
+    assert got[0] == pytest.approx(expected[0])
+    assert got[1] == pytest.approx(expected[1])
+
+
+@pytest.mark.parametrize("func", BINARY_FUNCS, ids=lambda f: f.__name__)
+def test_string_labels_without_pos_label_raise(func):
+    # Before pos_label, ppv_score gave a misleading "TP + FP is 0" error here.
+    with pytest.raises(ValueError, match="pass pos_label"):
+        func(_as_strings(Y_TRUE), _as_strings(Y_PRED))
+
+
+@pytest.mark.parametrize("func", BINARY_FUNCS, ids=lambda f: f.__name__)
+def test_pos_label_not_in_labels_raises(func):
+    with pytest.raises(ValueError, match="is not one of the labels"):
+        func(_as_strings(Y_TRUE), _as_strings(Y_PRED), pos_label="maybe")
