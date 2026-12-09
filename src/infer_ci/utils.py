@@ -25,31 +25,42 @@ def get_positive_negative_counts(y_true: List,
     return FP, FN, TP, TN, cm
 
 
-def binarize_labels(y_true: List, y_pred: List, pos_label: Any = 1) -> Tuple[np.ndarray, np.ndarray]:
+def binarize_labels(y_true: List, y_pred: List, pos_label: Any = None) -> Tuple[np.ndarray, np.ndarray]:
     """Map binary labels to 0/1, with ``pos_label`` as 1.
 
-    Labels can be numbers, strings or booleans. At most two distinct labels may
-    appear across ``y_true`` and ``y_pred``. When two labels appear, ``pos_label``
-    must be one of them; when only one label appears, it is the positive class if
-    it equals ``pos_label`` and the negative class otherwise.
+    With ``pos_label=None`` (the default), the labels must be 0 and 1 and class 1
+    is positive, as before. Other labels, such as strings or ``{1, 2}``, need an
+    explicit ``pos_label``, so that two labels are never treated as binary by
+    accident.
+
+    With an explicit ``pos_label``, labels can be numbers, strings or booleans.
+    At most two distinct labels may appear across ``y_true`` and ``y_pred``. When
+    two labels appear, ``pos_label`` must be one of them; when only one label
+    appears, it is positive if it equals ``pos_label`` and negative otherwise.
 
     Raises
     ------
     ValueError
-        If more than two labels appear, or if two labels appear and neither is
-        ``pos_label``.
+        If ``pos_label`` is None and a label is not 0 or 1, if more than two
+        labels appear, or if two labels appear and neither is ``pos_label``.
     """
     y_true = np.asarray(y_true)
     y_pred = np.asarray(y_pred)
     labels = set(y_true.tolist()) | set(y_pred.tolist())
+    if pos_label is None:
+        if not labels <= {0, 1}:
+            raise ValueError(
+                "Labels must be binary values (0 or 1), or pass pos_label to choose the positive "
+                f"class; the labels are {_sorted_labels(labels)}.")
+        return y_true.astype(int), y_pred.astype(int)
     if len(labels) > 2:
         raise ValueError(
             f"This metric is supported only for binary classification, but the labels are {_sorted_labels(labels)}.")
     if len(labels) == 2 and pos_label not in labels:
         raise ValueError(f"pos_label={pos_label!r} is not one of the labels {_sorted_labels(labels)}.")
-    to_binary = np.vectorize(lambda label: int(label == pos_label), otypes=[int])
     if y_true.size == 0 or y_pred.size == 0:
         return y_true.astype(int), y_pred.astype(int)
+    to_binary = np.vectorize(lambda label: int(label == pos_label), otypes=[int])
     return to_binary(y_true), to_binary(y_pred)
 
 
