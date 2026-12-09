@@ -9,7 +9,7 @@ title: 설치
 
 ## 요구 사항
 
-- **Python 3.10 이상** (`requires-python = ">=3.10,<4.0"`)
+- **Python 3.10 이상** (`requires-python = ">=3.10,<4.0"`). infer-ci는 Python 3.10, 3.13, 3.14에서 테스트합니다.
 - **pip** (Python에 함께 설치됨)
 
 Python 버전을 확인합니다.
