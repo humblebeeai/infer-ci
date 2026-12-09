@@ -176,7 +176,7 @@ ZERO_DENOMINATOR_CASES = [
 @pytest.mark.parametrize("func,metric,y_true,y_pred", ZERO_DENOMINATOR_CASES,
                          ids=[case[0].__name__ for case in ZERO_DENOMINATOR_CASES])
 def test_zero_denominator_warns_and_still_returns_zero(func, metric, y_true, y_pred):
-    with pytest.warns(DeprecationWarning, match="ZERO_DENOMINATOR"):
+    with pytest.warns(FutureWarning, match="ZERO_DENOMINATOR"):
         value, (lower, upper) = func(y_true, y_pred)
     assert value == 0.0
     assert math.isnan(lower) and math.isnan(upper)
@@ -185,17 +185,17 @@ def test_zero_denominator_warns_and_still_returns_zero(func, metric, y_true, y_p
 @pytest.mark.parametrize("func,metric,y_true,y_pred", ZERO_DENOMINATOR_CASES,
                          ids=[case[0].__name__ for case in ZERO_DENOMINATOR_CASES])
 def test_zero_denominator_warns_through_evaluate(func, metric, y_true, y_pred):
-    with pytest.warns(DeprecationWarning, match="next minor release"):
+    with pytest.warns(FutureWarning, match="next minor release"):
         EVALUATOR.evaluate(y_true=y_true, y_pred=y_pred, task="classification", metric=metric, method="wilson")
 
 
 def test_zero_denominator_warns_with_string_labels():
-    with pytest.warns(DeprecationWarning, match="TN \\+ FN is 0"):
+    with pytest.warns(FutureWarning, match="TN \\+ FN is 0"):
         npv_score(["yes", "no"], ["yes", "yes"], pos_label="yes")
 
 
 @pytest.mark.parametrize("func", [npv_score, fpr_score, tnr_score], ids=lambda f: f.__name__)
 def test_no_deprecation_warning_when_denominator_is_not_zero(func):
     with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
+        warnings.simplefilter("error", FutureWarning)
         func(Y_TRUE, Y_PRED)

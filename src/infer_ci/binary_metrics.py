@@ -31,7 +31,7 @@ def _warn_zero_denominator(metric: str, denominator: str) -> None:
     warnings.warn(
         f"{denominator} is 0, so {metric} returns 0.0 with a NaN interval. This is deprecated: "
         "in the next minor release it will return None with a ZERO_DENOMINATOR warning.",
-        DeprecationWarning, stacklevel=3)
+        FutureWarning, stacklevel=3)
 
 
 def accuracy_score_binomial_ci(y_true: List[int],
@@ -296,7 +296,7 @@ def npv_score(y_true: List[int],
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
     """Negative predictive value (NPV) for binary labels.
 
-    When TN + FN is 0, it returns 0.0 with a NaN interval and a DeprecationWarning:
+    When TN + FN is 0, it returns 0.0 with a NaN interval and a FutureWarning:
     in the next minor release it will return None with a ZERO_DENOMINATOR warning.
 
     Parameters
@@ -450,7 +450,7 @@ def fpr_score(y_true: List[int],
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
     """False positive rate (FPR) for binary labels.
 
-    When FP + TN is 0, it returns 0.0 with a NaN interval and a DeprecationWarning:
+    When FP + TN is 0, it returns 0.0 with a NaN interval and a FutureWarning:
     in the next minor release it will return None with a ZERO_DENOMINATOR warning.
 
     Parameters
@@ -527,7 +527,7 @@ def tnr_score(y_true: List[int],
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
     """Specificity (TNR) for binary labels.
 
-    When TN + FP is 0, it returns 0.0 with a NaN interval and a DeprecationWarning:
+    When TN + FP is 0, it returns 0.0 with a NaN interval and a FutureWarning:
     in the next minor release it will return None with a ZERO_DENOMINATOR warning.
 
     Parameters
