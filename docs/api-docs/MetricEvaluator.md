@@ -238,6 +238,29 @@ micro_f1, ci = evaluator.evaluate(
 print(f"Micro F1: {micro_f1:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]")
 ```
 
+### Binary Labels Other Than 0 and 1 (`pos_label`)
+
+By default, binary metrics expect the labels 0 and 1, with 1 as the positive class. For other labels, such as strings, or to make class 0 positive, pass `pos_label`:
+
+```python
+y_true = ["yes", "no", "yes", "yes", "no", "no", "yes", "no"]
+y_pred = ["yes", "no", "no", "yes", "yes", "no", "yes", "no"]
+
+evaluator = MetricEvaluator()
+precision, ci = evaluator.evaluate(
+    y_true=y_true,
+    y_pred=y_pred,
+    task='classification',
+    metric='precision',
+    method='wilson',
+    pos_label="yes"
+)
+
+print(f"Precision: {precision:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]")  # 0.750
+```
+
+Labels such as `{1, 2}` also need `pos_label`, so that two labels are never treated as binary by accident. Note that `compare_models()` works differently: its default is `pos_label=1`, and it accepts `{1, 2}` with class 1 as positive.
+
 ## Parameters
 
 ### evaluate() method
@@ -253,6 +276,7 @@ print(f"Micro F1: {micro_f1:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]")
 - **n_resamples** (*int, optional*): Bootstrap resamples (default: 2000)
 - **random_state** (*int, optional*): Random seed for reproducibility
 - **plot** (*bool, optional*): Generate visualization (default: False)
+- **pos_label** (*optional*): The positive class for binary classification metrics (precision, recall, specificity, npv, fpr, jaccard, f1, precision_takahashi, recall_takahashi). By default (`None`) the labels must be 0 and 1 and class 1 is positive. Pass it for other labels, for example `pos_label="yes"` or `pos_label=0`. Accuracy does not depend on it; auc, regression and detection raise a `ValueError`.
 - **\*\*kwargs**: Additional metric-specific parameters
 
 **Returns:**

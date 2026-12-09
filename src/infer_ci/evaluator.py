@@ -17,6 +17,7 @@ from .binary_metrics import (
     accuracy_score, ppv_score, npv_score, tnr_score, tpr_score, fpr_score, proportion_conf_methods, jaccard_score
 )
 from .takahashi_methods import precision_score, recall_score, f1_score
+from .utils import binarize_labels
 from .auc import roc_auc_score
 
 # Import regression metrics
@@ -129,6 +130,11 @@ class MetricEvaluator:
             'jaccard': jaccard_score  # Jaccard Score
         }
         
+        # Binary metrics that take pos_label directly, and binary-capable metrics
+        # whose labels evaluate() maps to 0/1 when pos_label is given.
+        self.pos_label_metrics = ('precision', 'recall', 'specificity', 'npv', 'fpr', 'jaccard')
+        self.binarized_metrics = ('f1', 'precision_takahashi', 'recall_takahashi')
+
         # Regression metrics mapping
         self.regression_metrics = {
             'mae': mae,           # Mean Absolute Error
@@ -247,6 +253,7 @@ class MetricEvaluator:
                  plot: bool = False,
                  model: Optional[Any] = None,
                  data: Optional[str] = None,
+                 pos_label: Optional[Any] = None,
                  **kwargs) -> Union[float, Tuple[float, Tuple[float, float]], Dict[str, Tuple[float, Tuple[float, float]]]]:
         """
         Evaluate a metric with confidence intervals.
@@ -273,6 +280,13 @@ class MetricEvaluator:
             Model object or path (required for detection tasks)
         data : str, optional
             Dataset configuration path (required for detection tasks)
+        pos_label : optional
+            The positive class for binary classification metrics (precision,
+            recall, specificity, npv, fpr, jaccard, f1, precision_takahashi,
+            recall_takahashi). By default (None) the labels must be 0 and 1 and
+            class 1 is positive. Pass it for other labels, for example
+            ``pos_label="yes"`` or ``pos_label=0``. Accuracy does not depend on
+            it. Not supported for auc or for regression and detection tasks.
         **kwargs : dict
             Additional arguments (e.g., n_resamples for bootstrap methods,
             n_iterations for detection tasks)
@@ -321,6 +335,8 @@ class MetricEvaluator:
 
         # Handle detection tasks separately (different interface)
         if task_str == 'detection':
+            if pos_label is not None:
+                raise ValueError("pos_label is only used for classification metrics.")
             # Detection tasks require y_true (dataset path) and y_pred (Results objects)
             if y_true is None or y_pred is None:
                 raise ValueError(
@@ -367,7 +383,18 @@ class MetricEvaluator:
                 available = ', '.join(self.classification_methods)
                 raise ValueError(f"Unknown classification method: {method}. Available: {available}")
 
+            if pos_label is not None:
+                if metric in self.pos_label_metrics:
+                    kwargs['pos_label'] = pos_label
+                elif metric in self.binarized_metrics:
+                    # These metrics take 0/1 labels: map pos_label to 1 first.
+                    y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
+                elif metric != 'accuracy':
+                    raise ValueError(f"pos_label is not supported for metric {metric!r}.")
+
         else:  # regression
+            if pos_label is not None:
+                raise ValueError("pos_label is only used for classification metrics.")
             if metric not in self.regression_metrics:
                 available = ', '.join(self.regression_metrics.keys())
                 raise ValueError(f"Unknown regression metric: {metric}. Available: {available}")
