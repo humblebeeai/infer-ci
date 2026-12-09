@@ -1,6 +1,6 @@
 import numpy as np
 from sklearn.metrics import confusion_matrix
-from typing import List, Callable
+from typing import Any, List, Callable, Tuple
 
 
 def get_positive_negative_counts(y_true: List,
@@ -23,6 +23,42 @@ def get_positive_negative_counts(y_true: List,
     TP = np.diag(cm)
     TN = cm.sum() - (FP + FN + TP)
     return FP, FN, TP, TN, cm
+
+
+def binarize_labels(y_true: List, y_pred: List, pos_label: Any = 1) -> Tuple[np.ndarray, np.ndarray]:
+    """Map binary labels to 0/1, with ``pos_label`` as 1.
+
+    Labels can be numbers, strings or booleans. At most two distinct labels may
+    appear across ``y_true`` and ``y_pred``. When two labels appear, ``pos_label``
+    must be one of them; when only one label appears, it is the positive class if
+    it equals ``pos_label`` and the negative class otherwise.
+
+    Raises
+    ------
+    ValueError
+        If more than two labels appear, or if two labels appear and neither is
+        ``pos_label``.
+    """
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+    labels = set(y_true.tolist()) | set(y_pred.tolist())
+    if len(labels) > 2:
+        raise ValueError(
+            f"This metric is supported only for binary classification, but the labels are {_sorted_labels(labels)}.")
+    if len(labels) == 2 and pos_label not in labels:
+        raise ValueError(f"pos_label={pos_label!r} is not one of the labels {_sorted_labels(labels)}.")
+    to_binary = np.vectorize(lambda label: int(label == pos_label), otypes=[int])
+    if y_true.size == 0 or y_pred.size == 0:
+        return y_true.astype(int), y_pred.astype(int)
+    return to_binary(y_true), to_binary(y_pred)
+
+
+def _sorted_labels(labels) -> list:
+    """Labels in a stable order for error messages (mixed types sort by repr)."""
+    try:
+        return sorted(labels)
+    except TypeError:
+        return sorted(labels, key=repr)
 
 
 def _clip_unit_interval(ci):
