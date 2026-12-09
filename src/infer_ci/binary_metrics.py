@@ -7,6 +7,7 @@ from typing import Any, List, Callable, Tuple, Union, Optional
 from functools import partial
 import numpy as np
 import os
+import warnings
 import matplotlib.pyplot as plt
 from datetime import datetime
 from .utils import get_positive_negative_counts, binarize_labels
@@ -23,6 +24,14 @@ proportion_conf_methods: List[str] = [
 
 
 
+
+
+def _warn_zero_denominator(metric: str, denominator: str) -> None:
+    """Warn that a zero denominator returns 0.0 now and None in the next minor release."""
+    warnings.warn(
+        f"{denominator} is 0, so {metric} returns 0.0 with a NaN interval. This is deprecated: "
+        "in the next minor release it will return None with a ZERO_DENOMINATOR warning.",
+        DeprecationWarning, stacklevel=3)
 
 
 def accuracy_score_binomial_ci(y_true: List[int],
@@ -287,6 +296,9 @@ def npv_score(y_true: List[int],
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
     """Negative predictive value (NPV) for binary labels.
 
+    When TN + FN is 0, it returns 0.0 with a NaN interval and a DeprecationWarning:
+    in the next minor release it will return None with a ZERO_DENOMINATOR warning.
+
     Parameters
     ----------
     pos_label : optional
@@ -295,6 +307,8 @@ def npv_score(y_true: List[int],
         ``pos_label="yes"`` or ``pos_label=0``.
     """
     y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
+    if np.sum(y_pred == 0) == 0:
+        _warn_zero_denominator("npv_score", "TN + FN")
     if method in bootstrap_methods:
         return npv_score_bootstrap(
             y_true, y_pred, confidence_level, method, **kwargs)
@@ -436,6 +450,9 @@ def fpr_score(y_true: List[int],
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
     """False positive rate (FPR) for binary labels.
 
+    When FP + TN is 0, it returns 0.0 with a NaN interval and a DeprecationWarning:
+    in the next minor release it will return None with a ZERO_DENOMINATOR warning.
+
     Parameters
     ----------
     pos_label : optional
@@ -444,6 +461,8 @@ def fpr_score(y_true: List[int],
         ``pos_label="yes"`` or ``pos_label=0``.
     """
     y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
+    if np.sum(y_true == 0) == 0:
+        _warn_zero_denominator("fpr_score", "FP + TN")
     if method in bootstrap_methods:
         return fpr_score_bootstrap(
             y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, method=method, **kwargs)
@@ -508,6 +527,9 @@ def tnr_score(y_true: List[int],
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
     """Specificity (TNR) for binary labels.
 
+    When TN + FP is 0, it returns 0.0 with a NaN interval and a DeprecationWarning:
+    in the next minor release it will return None with a ZERO_DENOMINATOR warning.
+
     Parameters
     ----------
     pos_label : optional
@@ -516,6 +538,8 @@ def tnr_score(y_true: List[int],
         ``pos_label="yes"`` or ``pos_label=0``.
     """
     y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
+    if np.sum(y_true == 0) == 0:
+        _warn_zero_denominator("tnr_score", "TN + FP")
     if method in bootstrap_methods:
         return tnr_score_bootstrap(
             y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, method=method, **kwargs)

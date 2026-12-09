@@ -158,3 +158,44 @@ def test_evaluate_pos_label_errors():
     with pytest.raises(ValueError, match="only used for classification"):
         EVALUATOR.evaluate(y_true=[1.0, 2.0], y_pred=[1.5, 2.5], task="regression", metric="mae",
                            method="jackknife", pos_label=1)
+
+
+# --- zero denominators: deprecated 0.0 return -------------------------------
+
+import math  # noqa: E402
+import warnings  # noqa: E402
+
+ZERO_DENOMINATOR_CASES = [
+    # (function, metric name for evaluate, y_true, y_pred): the denominator is 0
+    (npv_score, "npv", [0, 1, 1], [1, 1, 1]),          # TN + FN = 0: no negative predictions
+    (fpr_score, "fpr", [1, 1, 1], [1, 0, 1]),          # FP + TN = 0: no negative labels
+    (tnr_score, "specificity", [1, 1, 1], [1, 0, 1]),  # TN + FP = 0: no negative labels
+]
+
+
+@pytest.mark.parametrize("func,metric,y_true,y_pred", ZERO_DENOMINATOR_CASES,
+                         ids=[case[0].__name__ for case in ZERO_DENOMINATOR_CASES])
+def test_zero_denominator_warns_and_still_returns_zero(func, metric, y_true, y_pred):
+    with pytest.warns(DeprecationWarning, match="ZERO_DENOMINATOR"):
+        value, (lower, upper) = func(y_true, y_pred)
+    assert value == 0.0
+    assert math.isnan(lower) and math.isnan(upper)
+
+
+@pytest.mark.parametrize("func,metric,y_true,y_pred", ZERO_DENOMINATOR_CASES,
+                         ids=[case[0].__name__ for case in ZERO_DENOMINATOR_CASES])
+def test_zero_denominator_warns_through_evaluate(func, metric, y_true, y_pred):
+    with pytest.warns(DeprecationWarning, match="next minor release"):
+        EVALUATOR.evaluate(y_true=y_true, y_pred=y_pred, task="classification", metric=metric, method="wilson")
+
+
+def test_zero_denominator_warns_with_string_labels():
+    with pytest.warns(DeprecationWarning, match="TN \\+ FN is 0"):
+        npv_score(["yes", "no"], ["yes", "yes"], pos_label="yes")
+
+
+@pytest.mark.parametrize("func", [npv_score, fpr_score, tnr_score], ids=lambda f: f.__name__)
+def test_no_deprecation_warning_when_denominator_is_not_zero(func):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        func(Y_TRUE, Y_PRED)
