@@ -1,3 +1,4 @@
 nav:
   - MyClass: MyClass.md
+  - binary_metric_ci: binary_metric_ci.md
   # - "*"
