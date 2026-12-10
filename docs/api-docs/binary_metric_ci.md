@@ -87,7 +87,7 @@ Wilson on the whole week would report **[0.826, 0.902]**, as if the 305 rows wer
 | `min_valid_ratio` | If fewer than this share of resamples define the metric, the interval is not reported (`LOW_VALID_RESAMPLES`). Default 0.9. |
 | `pos_label` | The positive class. Default 1. |
 
-`groups` with `method="wilson"` raises a `ValueError`: Wilson would ignore the groups. F1 with `method="wilson"` also raises, because F1 is not a share of events.
+`groups` with `method="wilson"` gives the Wilson interval and ignores the groups, with the `GROUPS_IGNORED` warning. F1 with `method="wilson"` raises a `ValueError`, because F1 is not a share of events.
 
 ## Result
 
@@ -102,6 +102,7 @@ A `CIResult` with `estimate`, `ci_lower`, `ci_upper`, `method`, `n` and `warning
 | Only one group | Estimate only; interval, `n_resamples` and `n_valid` are `None` | `SINGLE_PERSON` |
 | Too few resamples define the metric | Estimate kept; interval `None` | `LOW_VALID_RESAMPLES` |
 | Only one class in `y_true` (not for Jaccard, which never uses true negatives) | Computed as usual | `SINGLE_CLASS` |
+| `groups` with `method="wilson"` | Wilson interval; the groups are ignored | `GROUPS_IGNORED` |
 
 See [Warning codes](../getting-started/error-codes.md) for what to do in each case.
 

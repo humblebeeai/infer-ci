@@ -183,9 +183,15 @@ def test_attendance_rows_without_extras_do_not_warn_single_class():
 
 # --- guards and edge cases ----------------------------------------------------
 
-def test_groups_with_wilson_is_an_error():
-    with pytest.raises(ValueError, match="cannot be combined"):
-        binary_metric_ci([1, 0, 1], [1, 1, 0], "jaccard", groups=[1, 1, 2], method="wilson")
+def test_groups_with_wilson_warns_and_ignores_groups():
+    y_true, y_pred = [1, 1, 1, 0, 1], [1, 0, 1, 1, 1]
+    with pytest.warns(InferCIWarning, match="GROUPS_IGNORED"):
+        r = binary_metric_ci(y_true, y_pred, "jaccard", groups=[1, 1, 2, 2, 3], method="wilson")
+    plain = binary_metric_ci(y_true, y_pred, "jaccard")
+    assert r.method == "wilson"
+    assert (r.estimate, r.ci_lower, r.ci_upper) == (plain.estimate, plain.ci_lower, plain.ci_upper)
+    assert r.warnings == ["GROUPS_IGNORED"]
+    assert plain.warnings == []
 
 
 def test_f1_has_no_wilson_interval():

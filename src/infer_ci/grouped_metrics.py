@@ -54,7 +54,8 @@ def binary_metric_ci(y_true, y_pred, metric: str,
       the person), each draw samples whole groups with replacement, so repeated
       events of the same person are kept together.
 
-    ``groups`` with ``method="wilson"``, and F1 with ``method="wilson"``, raise
+    ``groups`` with ``method="wilson"`` gives the Wilson interval, ignores the
+    groups and adds ``GROUPS_IGNORED``. F1 with ``method="wilson"`` raises
     ``ValueError``. An undefined metric (no events) gives a ``None`` estimate with
     ``ZERO_DENOMINATOR``. With one group, only the estimate is kept, with
     ``SINGLE_PERSON``. The result records the method, the seed and how it was
@@ -67,16 +68,12 @@ def binary_metric_ci(y_true, y_pred, metric: str,
     if method not in METHODS:
         raise ValueError(f"unknown method {method!r}; choose from {list(METHODS)}")
     if method == "wilson":
-        if groups is not None:
-            raise ValueError(
-                "groups= and method='wilson' cannot be combined: the Wilson interval treats "
-                "every event as independent and would ignore the groups. Drop method= for a "
-                "person-level (group) interval, or drop groups= for a Wilson interval.")
         if metric not in PROPORTIONS:
             raise ValueError(
                 f"{metric!r} is not a share of events, so it has no Wilson interval; "
                 "use method='bootstrap_percentile'.")
-        return _wilson_ci(y_true, y_pred, metric, confidence, pos_label)
+        extra_codes = [] if groups is None else [ci_warnings.GROUPS_IGNORED]
+        return _wilson_ci(y_true, y_pred, metric, confidence, pos_label, extra_codes)
     boot = bootstrap_binary_metric(
         y_true, y_pred, metric=metric, groups=groups, n_resamples=n_resamples,
         seed=seed, confidence=confidence, pos_label=pos_label,
@@ -87,12 +84,13 @@ def binary_metric_ci(y_true, y_pred, metric: str,
     )
 
 
-def _wilson_ci(y_true, y_pred, metric: str, confidence: float, pos_label) -> CIResult:
+def _wilson_ci(y_true, y_pred, metric: str, confidence: float, pos_label,
+               extra_codes=()) -> CIResult:
     """Wilson score interval for a metric that is a share of events."""
     _check_confidence(confidence)
     tp, fp, fn, tn = (int(c) for c in confusion_indicators(y_true, y_pred, pos_label).sum(axis=0))
     successes, events = PROPORTIONS[metric](tp, fp, fn, tn)
-    codes = _class_codes(y_true, metric)
+    codes = _class_codes(y_true, metric) + list(extra_codes)
     if events == 0:
         estimate = lower = upper = None
         codes.append(ci_warnings.ZERO_DENOMINATOR)
