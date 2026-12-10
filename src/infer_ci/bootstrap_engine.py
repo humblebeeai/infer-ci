@@ -71,6 +71,8 @@ class BootstrapResult:
     seed: int
     method: str = "bootstrap_percentile"
     quantile_method: str = QUANTILE_METHOD
+    resampling_unit: Optional[str] = None
+    n_groups: Optional[int] = None
 
 
 def resolve_seed(seed: SeedLike = None) -> int:
@@ -112,7 +114,8 @@ def _has_missing(values: np.ndarray) -> bool:
     if values.dtype.kind in "fc":
         return bool(np.isnan(values).any())
     if values.dtype == object:
-        return any(v is None or (isinstance(v, float) and v != v) for v in values)
+        return any(v is None or (isinstance(v, (float, complex, np.inexact)) and np.isnan(v))
+                   for v in values)
     return False
 
 
@@ -122,7 +125,9 @@ def _unit_index(n_rows: int, groups: Optional[Sequence]) -> Tuple[np.ndarray, in
         raise ValueError("need at least one row to resample")
     if groups is None:
         return np.arange(n_rows), n_rows
-    groups = np.asarray(groups)
+    if not isinstance(groups, np.ndarray):
+        # Preserve missing values in lists with string labels.
+        groups = np.asarray(groups, dtype=object)
     if groups.ndim != 1 or len(groups) != n_rows:
         raise ValueError("groups must be one-dimensional with one entry per row")
     if _has_missing(groups):
@@ -336,7 +341,9 @@ def bootstrap_binary_metrics(y_true,
         results[name] = BootstrapResult(
             estimate=float(estimate[j]), ci_lower=lo, ci_upper=hi,
             distribution=dist[:, j], n_valid=n_valid, n_resamples=int(n_resamples),
-            confidence=confidence, seed=used_seed)
+            confidence=confidence, seed=used_seed,
+            resampling_unit="row" if groups is None else "group",
+            n_groups=None if groups is None else n_units)
     return results
 
 

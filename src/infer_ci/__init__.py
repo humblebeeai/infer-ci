@@ -44,6 +44,7 @@ from .classification_report import classification_report_with_ci
 # Result object and warning codes
 from .result import CIResult
 from .comparison import compare_models, ComparisonResult
+from .grouped_metrics import binary_metric_ci
 from .verification import verification_rate_ci
 from .ci_warnings import InferCIWarning, WARNING_CODES, WARNING_MESSAGES
 
@@ -68,7 +69,8 @@ __all__ = [
     'map', 'map50', 'precision', 'recall',
 
     # Result object and warning codes
-    'CIResult', 'compare_models', 'ComparisonResult', 'verification_rate_ci', 'InferCIWarning', 'WARNING_CODES', 'WARNING_MESSAGES',
+    'CIResult', 'compare_models', 'ComparisonResult', 'binary_metric_ci',
+    'verification_rate_ci', 'InferCIWarning', 'WARNING_CODES', 'WARNING_MESSAGES',
 
     # Utility modules
     'methods', 'utils'

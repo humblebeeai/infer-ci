@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `binary_metric_ci(y_true, y_pred, metric, groups=None)`: a binary metric (accuracy, precision, recall, F1, specificity, NPV or FPR) with a percentile bootstrap interval. With `groups`, whole groups (for example persons) are resampled instead of rows, so repeated observations of the same person no longer make the interval too narrow. `compare_models()` also takes `groups`. Results record `resampling_unit` (`"row"` or `"group"`) and `n_groups`. With one group, the interval, `n_resamples` and `n_valid` are `None` with `SINGLE_PERSON` (A6, K4a).
 - `pos_label` for the binary metrics `ppv_score`, `npv_score`, `tpr_score`, `fpr_score`, `tnr_score` and `jaccard_score`, and for `MetricEvaluator.evaluate()`. Labels can be strings, booleans or any two values, for example `ppv_score(y_true, y_pred, pos_label="yes")` or `pos_label=0`. More than two labels, or two labels without `pos_label` among them, raise a `ValueError`. In `evaluate()`, `f1`, `precision_takahashi` and `recall_takahashi` have their labels mapped to 0/1 first; `accuracy` ignores `pos_label`; `auc`, regression and detection raise. The default (`None`) keeps the current behaviour: only 0/1 labels, with class 1 positive. Other labels such as strings or `{1, 2}` need an explicit `pos_label`, so they are never treated as binary by accident; before, string labels gave a misleading `TP + FP is 0` error in `ppv_score` (K1, K8).
 
 ### Deprecated
