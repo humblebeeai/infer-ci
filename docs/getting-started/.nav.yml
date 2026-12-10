@@ -7,4 +7,5 @@ nav:
   - Configuration: configuration.md
   - Examples: examples.md
   - Warning Codes: error-codes.md
+  - Repeated People: repeated-people.md
   # - "*"
