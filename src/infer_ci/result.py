@@ -141,7 +141,9 @@ def ci_result_from_bootstrap(boot,
     - An undefined estimate (NaN) becomes ``None`` with ``ZERO_DENOMINATOR``.
     - If fewer than ``min_valid_ratio`` of the resamples are valid, both bounds
       become ``None`` with ``LOW_VALID_RESAMPLES``. A defined estimate is kept.
-    - With one resampling group, both bounds become ``None`` with ``SINGLE_PERSON``.
+    - With one resampling group, both bounds, ``n_resamples`` and ``n_valid``
+      become ``None`` with ``SINGLE_PERSON``: resampling one group says nothing
+      about the variation between groups.
     - ``warnings`` adds codes found by the caller (for example ``SINGLE_CLASS``).
     - With ``emit=True`` every code is also emitted as an ``InferCIWarning``.
     """
@@ -152,20 +154,21 @@ def ci_result_from_bootstrap(boot,
     lower, upper = _optional_float(boot.ci_lower), _optional_float(boot.ci_upper)
     if estimate is None and ci_warnings.ZERO_DENOMINATOR not in codes:
         codes.append(ci_warnings.ZERO_DENOMINATOR)
-    if boot.n_valid < min_valid_ratio * boot.n_resamples:
+    n_resamples, n_valid = boot.n_resamples, boot.n_valid
+    if boot.n_groups == 1:
+        lower = upper = n_resamples = n_valid = None
+        if ci_warnings.SINGLE_PERSON not in codes:
+            codes.append(ci_warnings.SINGLE_PERSON)
+    elif boot.n_valid < min_valid_ratio * boot.n_resamples:
         lower = upper = None
         if ci_warnings.LOW_VALID_RESAMPLES not in codes:
             codes.append(ci_warnings.LOW_VALID_RESAMPLES)
-    if boot.n_groups == 1:
-        lower = upper = None
-        if ci_warnings.SINGLE_PERSON not in codes:
-            codes.append(ci_warnings.SINGLE_PERSON)
     if emit:
         ci_warnings.emit(codes)
     return CIResult(
         estimate=estimate, ci_lower=lower, ci_upper=upper,
         method=boot.method, confidence=boot.confidence, n=n,
-        n_resamples=boot.n_resamples, n_valid=boot.n_valid, seed=boot.seed,
+        n_resamples=n_resamples, n_valid=n_valid, seed=boot.seed,
         warnings=codes, metric=metric, quantile_method=boot.quantile_method,
         extra=dict(extra or {}), resampling_unit=boot.resampling_unit,
         n_groups=boot.n_groups)

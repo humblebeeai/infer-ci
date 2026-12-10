@@ -161,7 +161,7 @@ def test_to_dict_has_every_field_with_plain_python_types():
     d = result.to_dict()
     assert set(d) == {"metric", "estimate", "ci_lower", "ci_upper", "confidence",
                       "method", "quantile_method", "n", "n_resamples", "n_valid",
-                     "seed", "warnings", "versions", "resampling_unit", "n_groups"}
+                      "seed", "warnings", "versions", "resampling_unit", "n_groups"}
     assert (d["resampling_unit"], d["n_groups"]) == ("row", None)
     assert d["seed"] == 42 and d["n_resamples"] == 999
     assert type(d["n_valid"]) is int and type(d["estimate"]) is float

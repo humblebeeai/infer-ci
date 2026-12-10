@@ -40,6 +40,7 @@ def test_single_group_binary_metric_keeps_estimate():
     assert [w.message.code for w in emitted] == [SINGLE_PERSON]
     assert result.estimate == pytest.approx(2 / 3)
     assert (result.ci_lower, result.ci_upper) == (None, None)
+    assert (result.n_resamples, result.n_valid) == (None, None)
     assert (result.resampling_unit, result.n_groups) == ("group", 1)
 
 
@@ -52,4 +53,5 @@ def test_single_group_comparison_warns_once_for_all_intervals():
     for ci, estimate in zip((result.model_a, result.model_b, result.diff), (0.75, 1, 0.25)):
         assert ci.estimate == estimate
         assert (ci.ci_lower, ci.ci_upper) == (None, None)
+        assert (ci.n_resamples, ci.n_valid) == (None, None)
         assert (ci.resampling_unit, ci.n_groups) == ("group", 1)
