@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `pos_label` for the binary metrics `ppv_score`, `npv_score`, `tpr_score`, `fpr_score`, `tnr_score` and `jaccard_score`, and for `MetricEvaluator.evaluate()`. Labels can be strings, booleans or any two values, for example `ppv_score(y_true, y_pred, pos_label="yes")` or `pos_label=0`. More than two labels, or two labels without `pos_label` among them, raise a `ValueError`. In `evaluate()`, `f1`, `precision_takahashi` and `recall_takahashi` have their labels mapped to 0/1 first; `accuracy` ignores `pos_label`; `auc`, regression and detection raise. The default (`None`) keeps the current behaviour: only 0/1 labels, with class 1 positive. Other labels such as strings or `{1, 2}` need an explicit `pos_label`, so they are never treated as binary by accident; before, string labels gave a misleading `TP + FP is 0` error in `ppv_score` (K1, K8).
+
+### Deprecated
+- `npv_score`, `fpr_score` and `tnr_score` (and `evaluate(metric='npv' / 'fpr' / 'specificity')`) return 0.0 with a NaN interval when the denominator is 0 (TN + FN for npv, the negative labels for fpr and specificity). They now emit a `FutureWarning`; in the next minor release they will return `None` with a `ZERO_DENOMINATOR` warning. `ppv_score` and `tpr_score` already raise a `ValueError` in this case (#60) (K8).
+- The `1e-7` added to the denominators of `ppv`, `npv`, `tpr`, `fpr` and `tnr` (so that, for example, 25/25 gives 0.999999996) will be removed together with the zero-denominator change. The values do not change in this release (K8).
+
+## [0.3.0rc1] - 2026-12-08
+
+Release candidate for the prototype handover. Install it from the GitHub tag: `pip install "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.3.0rc1.tar.gz"`. PyPI 0.3.0 follows (INF-56).
+
+### Added
+- `jaccard_score()`: the Jaccard index TP / (TP + FP + FN) of class 1 for 0/1 labels, with a binomial interval (Wilson by default) or a bootstrap interval. Known issue: its bootstrap methods score a resample with TP + FP + FN = 0 as 0, which widens the interval when positives are rare; use a binomial method until INF-97 (INF-45).
 - `verification_rate_ci()` (`infer_ci.verification`): FMR or FNMR at a fixed threshold with a percentile bootstrap that resamples persons, not pairs. A genuine pair of person i counts m_i times and an impostor pair of i and j counts m_i x m_j times when i is drawn m_i times. Returns a `CIResult` whose `to_dict()` adds `threshold`, `n_pairs`, `n_errors` and `n_persons`; no eligible pairs give `null` with `ZERO_DENOMINATOR`, zero errors give [0, 0] with `ZERO_ERRORS`, every pair an error gives [1, 1] with the new `ALL_ERRORS`. Only persons in the pairs the rate uses (impostor pairs for FMR, genuine pairs for FNMR) are counted and resampled; one such person gives the estimate only with `SINGLE_PERSON`. Rows whose `same_person` contradicts the keys raise (INF-84).
 - `compare_models()` (`infer_ci.comparison`): paired percentile bootstrap for one binary metric of two models on the same samples (accuracy, precision, recall, F1, specificity, NPV, FPR). Returns a `ComparisonResult` with `model_a`, `model_b` and `diff` (B - A), each a `CIResult`; both models use the same resamples and seed, a resample counts for `diff` only if the metric is defined for both, `groups=` resamples whole units, and `to_dict()` gives the JSON for screens and reports. About 4 s for 4 metrics on 10,000 rows x 9,999 resamples (INF-83).
 - `CIResult` (`infer_ci.result`): a result object with the estimate, interval, method, confidence level, sample size, resample counts (`n_resamples`, `n_valid`), seed, warning codes and package versions. `to_dict()` / `to_json()` give a JSON-ready dictionary in which undefined values are `null`, never 0; `from_dict()` rebuilds it (INF-62).
@@ -197,7 +209,8 @@ All functionality remains the same - only the import path has changed.
 - [Documentation](https://infer.humblebee.ai)
 - [Issue Tracker](https://github.com/humblebeeai/infer-ci/issues)
 
-[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc1...HEAD
+[0.3.0rc1]: https://github.com/humblebeeai/infer-ci/releases/tag/v0.3.0rc1
 [0.2.0]: https://github.com/humblebeeai/infer-ci/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/humblebeeai/infer-ci/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/humblebeeai/infer-ci/compare/v0.1.3...v0.1.4
