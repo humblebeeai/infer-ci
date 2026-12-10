@@ -64,7 +64,4 @@ jobs:
           python -m pip install -U pip
           python -m pip install -e ".[docs]"
       - name: Build docs
-        # Not --strict yet: dev already has ~60 broken-link warnings. This still
-        # fails on config, nav (.nav.yml) and API-reference errors. Switch to
-        # --strict once the existing links are fixed.
-        run: mkdocs build --site-dir /tmp/site
+        run: mkdocs build --strict --site-dir /tmp/site
