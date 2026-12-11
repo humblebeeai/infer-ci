@@ -217,13 +217,10 @@ def with_display(result, cfg, kind):
     return result
 
 
-def run_industrial(cfg, data_file=None):
-    """compare_models for every configured metric: {metric: ComparisonResult.to_dict()}.
-
-    ``data_file`` replaces the configured file, for example an acceptance input.
-    """
+def evaluate_industrial(df, cfg):
+    """compare_models for every configured metric on a DataFrame with
+    ``y_true``, ``pred_a`` and ``pred_b``: {metric: ComparisonResult.to_dict()}."""
     sec = cfg["industrial"]
-    df = read_csv(data_file or cfg["base_dir"] / sec["data_file"])
     out = {}
     for m in sec["metrics"]:
         res = compare_models(df["y_true"], df["pred_a"], df["pred_b"], metric=m,
@@ -234,16 +231,32 @@ def run_industrial(cfg, data_file=None):
     return out
 
 
-def run_face(cfg, data_file=None):
-    """verification_rate_ci for every configured rate: {rate: CIResult.to_dict()}.
-
-    ``data_file`` replaces the configured file, for example an acceptance input.
-    """
+def evaluate_face(df, cfg):
+    """verification_rate_ci for every configured rate on a DataFrame of pairs:
+    {rate: CIResult.to_dict()}. Read scores exactly (see ``read_csv``)."""
     sec = cfg["face"]
-    df = read_csv(data_file or cfg["base_dir"] / sec["data_file"], float_columns=["score"])
     return {r: with_display(verification_rate_ci(df, threshold=float(sec["threshold"]), rate=r,
                                                  **bootstrap_kwargs(cfg)).to_dict(), cfg, "rate")
             for r in sec["rates"]}
+
+
+def run_industrial(cfg, data_file=None):
+    """``evaluate_industrial`` on the configured data file.
+
+    ``data_file`` replaces the configured file, for example an acceptance input.
+    """
+    return evaluate_industrial(
+        read_csv(data_file or cfg["base_dir"] / cfg["industrial"]["data_file"]), cfg)
+
+
+def run_face(cfg, data_file=None):
+    """``evaluate_face`` on the configured data file.
+
+    ``data_file`` replaces the configured file, for example an acceptance input.
+    """
+    return evaluate_face(
+        read_csv(data_file or cfg["base_dir"] / cfg["face"]["data_file"],
+                 float_columns=["score"]), cfg)
 
 
 def export_acceptance(cfg, out_dir):

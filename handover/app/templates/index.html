@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INFER 평가 대시보드</title>
+{% include "_style.html" %}
+<style>
+  .kinds { display:flex; gap:12px; flex-wrap:wrap; margin: 4px 0 12px; }
+  .kinds label { flex:1 1 260px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; cursor:pointer; background:#fff; }
+  .kinds input { margin-right:6px; }
+  .kinds label:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px #dbe5fb; }
+  .settings { display:none; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  button, .button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:9px 18px; font-size:15px; font-weight:600; cursor:pointer; text-decoration:none; display:inline-block; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .button.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>INFER 평가 대시보드 <span class="note">프로토타입</span></h1>
+  <p class="sub">평가 유형과 CSV 파일을 고르고, 설정을 확인한 뒤 실행하세요. 결과는 이 화면에 표시되고 HTML 보고서로 저장할 수 있습니다.</p>
+
+  <form class="card no-print" method="post" action="/evaluate" enctype="multipart/form-data" id="form">
+    <h2 style="margin-top:0">1. 평가 유형</h2>
+    <div class="kinds">
+      <label><input type="radio" name="kind" value="industrial" {% if kind == "industrial" %}checked{% endif %}>
+        <strong>산업 AI · 두 모델 비교</strong><br><span class="note">같은 표본에서 모델 A와 B의 정확도·정밀도·재현율·F1과 그 차이</span></label>
+      <label><input type="radio" name="kind" value="face" {% if kind == "face" %}checked{% endif %}>
+        <strong>얼굴 인증 · 오류율</strong><br><span class="note">고정 임계값에서 FMR·FNMR과 사람 단위 신뢰구간</span></label>
+    </div>
+
+    <h2>2. CSV 파일</h2>
+    <div class="settings" data-kind="industrial">
+      <p class="note">열: <code>sample_id, y_true, pred_a, pred_b</code> · 값은 0 또는 1 (1 = 결함) · 최대 {{ max_rows }}행 · UTF-8</p>
+    </div>
+    <div class="settings" data-kind="face">
+      <p class="note">열: <code>pair_id, person_a_key, person_b_key, same_person, score</code> · same_person은 True/False · 최대 {{ max_rows }}쌍 · UTF-8 · 합성 데이터만</p>
+    </div>
+    <input type="file" name="file" accept=".csv,text/csv" required>
+
+    <h2>3. 설정 확인</h2>
+    {% set b = cfg.bootstrap %}
+    <dl class="kv">
+      <dt>신뢰구간</dt><dd>95% 부트스트랩 백분위수 · 재표본 {{ b.n_resamples }}회 · seed {{ b.seed }} · 유효 재표본 비율 {{ b.min_valid_ratio }} 미만이면 구간 미제시</dd>
+    </dl>
+    <dl class="kv settings" data-kind="industrial" style="margin-top:4px">
+      <dt>모델 A</dt><dd>{{ cfg.industrial.model_a }}</dd>
+      <dt>모델 B</dt><dd>{{ cfg.industrial.model_b }}</dd>
+      <dt>양성 클래스</dt><dd>{{ cfg.industrial.pos_label }} (결함)</dd>
+      <dt>지표</dt><dd>{% for m in cfg.industrial.metrics %}{{ metric_labels.get(m, m) }}{% if not loop.last %}, {% endif %}{% endfor %} · 차이는 B − A</dd>
+      <dt>재표본 단위</dt><dd>표본</dd>
+    </dl>
+    <dl class="kv settings" data-kind="face" style="margin-top:4px">
+      <dt>임계값</dt><dd><strong>{{ cfg.face.threshold }}</strong> (score ≥ 임계값이면 같은 사람)</dd>
+      <dt>오류율</dt><dd>FMR, FNMR</dd>
+      <dt>재표본 단위</dt><dd>사람</dd>
+    </dl>
+    <p class="note">설정은 config.yaml에서 고정됩니다. 표시: 소수점 넷째 자리, 계산할 수 없는 값은 “산출 불가”.</p>
+    {% if running_versions.infer_ci != expected_versions.infer_ci %}
+    <p class="note" style="color:var(--warn)">엔진 버전 {{ running_versions.infer_ci }} (기준 {{ expected_versions.infer_ci }})</p>
+    {% endif %}
+
+    <div class="row" style="margin-top:14px">
+      <button type="submit" id="run">평가 실행</button>
+      <span class="note" id="running" hidden>계산 중입니다…</span>
+    </div>
+  </form>
+
+  {% if validation and not validation.ok %}
+  <div class="error-box" role="alert">
+    <strong>파일을 처리할 수 없습니다{% if file_name %} ({{ file_name }}){% endif %}.</strong><br>
+    {{ validation.file_error }}
+    {% if validation.row_errors %}
+    <div class="scroll" style="margin-top:8px; background:#fff"><table>
+      <thead><tr><th>행</th><th>열</th><th>고칠 점</th></tr></thead>
+      <tbody>{% for e in validation.row_errors %}<tr><td>{{ e.line }}</td><td>{{ e.column or "—" }}</td><td>{{ e.message }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if record %}
+  <h2 id="results">결과 · {{ "산업 AI 두 모델 비교" if record.kind == "industrial" else "얼굴 인증 오류율" }}</h2>
+  <div class="row no-print">
+    <a class="button" href="/report/{{ run_id }}.html">HTML 보고서로 저장</a>
+    <span class="note">보고서는 이 화면과 같은 결과 기록에서 만들어집니다.</span>
+  </div>
+  {% include "_results.html" %}
+  {% include "_run_info.html" %}
+  {% endif %}
+</main>
+<script>
+  const form = document.getElementById("form");
+  function showKind() {
+    const kind = form.querySelector("input[name=kind]:checked").value;
+    document.querySelectorAll(".settings").forEach(el => {
+      el.style.display = el.dataset.kind === kind ? (el.tagName === "DL" ? "grid" : "block") : "none";
+    });
+  }
+  form.querySelectorAll("input[name=kind]").forEach(r => r.addEventListener("change", showKind));
+  form.addEventListener("submit", () => {
+    document.getElementById("run").disabled = true;
+    document.getElementById("running").hidden = false;
+  });
+  showKind();
+  {% if record %}document.getElementById("results").scrollIntoView();{% endif %}
+</script>
+</body>
+</html>

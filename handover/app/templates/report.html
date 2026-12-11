@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INFER 평가 보고서 · {{ "산업 AI 두 모델 비교" if record.kind == "industrial" else "얼굴 인증 오류율" }}</title>
+{% include "_style.html" %}
+</head>
+<body>
+<main>
+  <h1>INFER 평가 보고서 · {{ "산업 AI 두 모델 비교" if record.kind == "industrial" else "얼굴 인증 오류율" }}</h1>
+  <p class="sub">실행 시각 {{ record.created_at }} (UTC) · 결과 ID <code>{{ record.record_sha256[:16] }}</code> · 화면과 같은 결과 기록에서 생성</p>
+  {% include "_results.html" %}
+  {% include "_run_info.html" %}
+</main>
+<script type="application/json" id="result-record">{{ record_json|safe }}</script>
+</body>
+</html>
