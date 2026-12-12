@@ -1,8 +1,8 @@
 # Display rule of the prototype screen and HTML report (checklist: four decimals,
-# null shown as "산출 불가"). The calculation settings stay in ../config.yaml.
+# null shown as "unavailable"; in Korean "산출 불가"). The calculation settings stay in ../config.yaml.
 
 display:
   rounding: half_up        # 0.12345 -> 0.1235, -0.12345 -> -0.1235 (half away from zero)
   decimals: 4              # every metric, difference, FMR and FNMR, on the 0-1 scale
-  missing: "산출 불가"      # null (undefined) values, never 0
+  missing: "Unavailable"    # null (undefined) values, never 0
   keep_negative_sign: true # a negative value that rounds to zero shows as -0.0000

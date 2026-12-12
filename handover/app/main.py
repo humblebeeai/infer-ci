@@ -21,6 +21,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 
+import charts
 import evaluate as ev
 from validate import MAX_ROWS
 
@@ -34,15 +35,20 @@ with warnings.catch_warnings():
     CFG = ev.run_config.load_config(CONFIG_PATH)
 SETTINGS = ev.load_settings()
 
-app = FastAPI(title="INFER 평가 대시보드 (프로토타입)", docs_url=None, redoc_url=None)
+app = FastAPI(title="INFER evaluation dashboard (prototype)", docs_url=None, redoc_url=None)
 templates = Jinja2Templates(directory=APP_DIR / "templates")
+templates.env.globals["charts"] = charts.charts
+templates.env.globals["histogram"] = charts.histogram
+# "Use sample file": the supplied data files named in config.yaml
+SAMPLES = {kind: CFG["base_dir"] / CFG[kind]["data_file"] for kind in ("industrial", "face")}
 RUNS: "OrderedDict[str, dict]" = OrderedDict()  # run_id -> record, in memory only
 
 
 def _context(**extra):
     return {"cfg": CFG, "metric_labels": ev.METRIC_LABELS, "rate_labels": ev.RATE_LABELS,
             "expected_versions": CFG["versions"], "running_versions": ev.versions(),
-            "max_rows": MAX_ROWS, **extra}
+            "max_rows": MAX_ROWS, "missing_text": SETTINGS["display"]["missing"],
+            "sample_names": {k: p.name for k, p in SAMPLES.items()}, **extra}
 
 
 def _store(record):
@@ -61,13 +67,27 @@ def index(request: Request):
 
 @app.post("/evaluate", response_class=HTMLResponse)
 async def run_evaluation(request: Request, kind: str = Form(...),
-                         file: UploadFile = File(...)):
+                         file: UploadFile | None = File(None), threshold: str = Form(""),
+                         use_sample: str = Form("")):
     if kind not in ("industrial", "face"):
         raise HTTPException(400, "kind must be industrial or face")
-    content = await file.read()
-    name = Path(file.filename or "upload.csv").name
-    validation, record = ev.evaluate(content, kind, name, CFG, SETTINGS)
-    ctx = _context(kind=kind, validation=validation, file_name=name)
+    if use_sample:
+        content, name = SAMPLES[kind].read_bytes(), SAMPLES[kind].name
+    elif file is not None and file.filename:
+        content, name = await file.read(), Path(file.filename).name
+    else:
+        ctx = _context(kind=kind, threshold_text=threshold,
+                       form_error="Choose a CSV file, or tick “Use sample file”.")
+        return templates.TemplateResponse(request, "index.html", ctx, status_code=422)
+    value, threshold_error = ev.parse_threshold(threshold) if kind == "face" else (None, None)
+    if threshold_error:
+        ctx = _context(kind=kind, threshold_text=threshold, threshold_error=threshold_error,
+                       use_sample=bool(use_sample))
+        return templates.TemplateResponse(request, "index.html", ctx, status_code=422)
+    validation, record = ev.evaluate(content, kind, name, CFG, SETTINGS, threshold=value)
+    ctx = _context(kind=kind, validation=validation, file_name=name,
+                   threshold_text=threshold.strip() if kind == "face" else "",
+                   use_sample=bool(use_sample))
     if record is not None:
         ctx.update(record=record, run_id=_store(record),
                    warning_summary=ev.warning_summary(record))
@@ -79,7 +99,7 @@ async def run_evaluation(request: Request, kind: str = Form(...),
 def report(request: Request, run_id: str):
     record = RUNS.get(run_id)
     if record is None:
-        raise HTTPException(404, "결과를 찾을 수 없습니다. 평가를 다시 실행하세요.")
+        raise HTTPException(404, "Result not found. Run the evaluation again.")
     html = templates.get_template("report.html").render(_context(
         request=request, record=record, run_id=run_id, is_report=True,
         warning_summary=ev.warning_summary(record),

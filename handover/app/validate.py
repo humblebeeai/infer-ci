@@ -36,14 +36,14 @@ class RowError:
     line: int        # line number in the file, the header is line 1
     column: str      # column name, or "" for the whole row
     code: str
-    message: str     # Korean, for the screen and the report
+    message: str     # for the screen and the report
 
 
 @dataclass
 class Validation:
     kind: str
     data: pd.DataFrame | None = None       # valid rows, ready for run_config.evaluate_*
-    file_error: str | None = None          # Korean; set when the whole file is rejected
+    file_error: str | None = None          # set when the whole file is rejected
     file_error_code: str | None = None
     row_errors: list[RowError] = field(default_factory=list)
     n_rows: int = 0                        # data rows in the file
@@ -95,14 +95,14 @@ def _check_industrial(rows, errors):
     for line, r in rows:
         bad = False
         if not r["sample_id"].strip():
-            errors.append(RowError(line, "sample_id", "EMPTY_ID", "sample_id가 비어 있습니다"))
+            errors.append(RowError(line, "sample_id", "EMPTY_ID", "sample_id is empty"))
             bad = True
         values = {}
         for col in ("y_true", "pred_a", "pred_b"):
             v = _label(r[col])
             if v is None:
                 errors.append(RowError(line, col, "NOT_BINARY",
-                                       f"{col} 값 '{r[col]}'은(는) 0 또는 1이어야 합니다"))
+                                       f"{col} is '{r[col]}'; it must be 0 or 1"))
                 bad = True
             values[col] = v
         if not bad:
@@ -116,25 +116,25 @@ def _check_face(rows, errors):
         bad = False
         for col in ("pair_id", "person_a_key", "person_b_key"):
             if not r[col].strip():
-                errors.append(RowError(line, col, "EMPTY_ID", f"{col}가 비어 있습니다"))
+                errors.append(RowError(line, col, "EMPTY_ID", f"{col} is empty"))
                 bad = True
         same = _flag(r["same_person"])
         if same is None:
             errors.append(RowError(line, "same_person", "NOT_BOOLEAN",
-                                   f"same_person 값 '{r['same_person']}'은(는) "
-                                   "True 또는 False여야 합니다"))
+                                   f"same_person is '{r['same_person']}'; "
+                                   "it must be True or False"))
             bad = True
         score = _score(r["score"])
         if score is None:
             errors.append(RowError(line, "score", "BAD_SCORE",
-                                   f"score 값 '{r['score']}'은(는) 유한한 숫자여야 합니다"))
+                                   f"score is '{r['score']}'; it must be a finite number"))
             bad = True
         a, b = r["person_a_key"].strip(), r["person_b_key"].strip()
         if same is not None and a and b and same != (a == b):
             errors.append(RowError(
                 line, "same_person", "FLAG_CONFLICT",
-                f"same_person={same}이지만 두 사람 키가 "
-                f"{'같습니다' if a == b else '다릅니다'}"))  # keys are not repeated: no identifiers in outputs
+                f"same_person is {same}, but the two person keys are "
+                f"{'the same' if a == b else 'different'}"))  # keys are not repeated: no identifiers in outputs
             bad = True
         if not bad:
             out.append((line, {"pair_id": r["pair_id"].strip(), "person_a_key": a,
@@ -155,7 +155,7 @@ def _duplicate_ids(rows, id_col, errors):
         for line in where:
             others = ", ".join(str(x) for x in where if x != line)
             errors.append(RowError(line, id_col, "DUPLICATE_ID",
-                                   f"{id_col} '{key}'이(가) 다른 행에도 있습니다 (행 {others})"))
+                                   f"{id_col} '{key}' also appears on line {others}"))
     return set(dup)
 
 
@@ -169,45 +169,45 @@ def validate(content: bytes, kind: str) -> Validation:
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return _fail(result, "NOT_UTF8", "UTF-8 CSV 파일이 아닙니다")
+        return _fail(result, "NOT_UTF8", "The file is not a UTF-8 CSV file")
     if not text.strip():
-        return _fail(result, "EMPTY_FILE", "파일이 비어 있습니다")
+        return _fail(result, "EMPTY_FILE", "The file is empty")
 
     reader = csv.reader(io.StringIO(text, newline=""))
     try:
         header = [h.strip() for h in next(reader)]
         body = [(reader.line_num, row) for row in reader]
     except csv.Error as exc:
-        return _fail(result, "BAD_CSV", f"CSV 형식이 잘못되었습니다: {exc}")
+        return _fail(result, "BAD_CSV", f"The CSV format is invalid: {exc}")
 
     repeated = sorted({h for h in header if header.count(h) > 1})
     if repeated:
-        return _fail(result, "REPEATED_COLUMN", f"열 이름이 중복되었습니다: {', '.join(repeated)}")
+        return _fail(result, "REPEATED_COLUMN", f"Repeated column names: {', '.join(repeated)}")
     missing = [c for c in expected if c not in header]
     extra = [h for h in header if h not in expected]
     if missing or extra:
         parts = []
         if missing:
-            parts.append(f"없는 열: {', '.join(missing)}")
+            parts.append(f"missing: {', '.join(missing)}")
         if extra:
-            parts.append(f"알 수 없는 열: {', '.join(extra) or '(빈 이름)'}")
+            parts.append(f"unknown: {', '.join(extra) or '(empty name)'}")
         return _fail(result, "WRONG_COLUMNS",
-                     "열이 맞지 않습니다 (" + "; ".join(parts) + f"). 필요한 열: {', '.join(expected)}")
+                     "The columns are wrong (" + "; ".join(parts) + f"). Required columns: {', '.join(expected)}")
 
     body = [(line, row) for line, row in body if any(cell.strip() for cell in row)]
     result.n_rows = len(body)
     if not body:
-        return _fail(result, "NO_ROWS", "데이터 행이 없습니다")
+        return _fail(result, "NO_ROWS", "The file has no data rows")
     if len(body) > MAX_ROWS:
         return _fail(result, "TOO_MANY_ROWS",
-                     f"행이 너무 많습니다 ({len(body):,}행, 최대 {MAX_ROWS:,}행)")
+                     f"Too many rows ({len(body):,}; the maximum is {MAX_ROWS:,})")
 
     errors = result.row_errors
     rows = []
     for line, row in body:
         if len(row) != len(header):
             errors.append(RowError(line, "", "WRONG_FIELD_COUNT",
-                                   f"값이 {len(row)}개입니다 ({len(header)}개여야 합니다)"))
+                                   f"The row has {len(row)} values; it must have {len(header)}"))
             continue
         rows.append((line, dict(zip(header, row))))
 
@@ -215,7 +215,7 @@ def validate(content: bytes, kind: str) -> Validation:
     for line, r in rows:
         empty = [c for c in expected if not r[c].strip()]
         for c in empty:
-            errors.append(RowError(line, c, "EMPTY_VALUE", f"{c} 값이 비어 있습니다"))
+            errors.append(RowError(line, c, "EMPTY_VALUE", f"{c} is empty"))
         if not empty:
             checked.append((line, r))
     check = _check_industrial if kind == "industrial" else _check_face
@@ -225,7 +225,7 @@ def validate(content: bytes, kind: str) -> Validation:
     errors.sort(key=lambda e: (e.line, expected.index(e.column) if e.column in expected else -1))
 
     if not records:
-        return _fail(result, "NO_VALID_ROWS", "유효한 행이 하나도 없습니다")
+        return _fail(result, "NO_VALID_ROWS", "No valid rows are left")
     df = pd.DataFrame([rec for _, rec in records], columns=list(expected))
     if kind == "industrial":
         df[["y_true", "pred_a", "pred_b"]] = df[["y_true", "pred_a", "pred_b"]].astype("int64")

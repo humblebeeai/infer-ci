@@ -1,0 +1,27 @@
+{%- macro logo(size=32, icon=20) -%}
+<span class="logo-tile" style="width:{{ size }}px;height:{{ size }}px">
+  <svg viewBox="0 0 24 24" width="{{ icon }}" height="{{ icon }}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 21h18"/><path d="M3 21V3"/><path d="M3 21C6 21 8 5 12 5s6 16 9 16"/>
+  </svg>
+</span>
+{%- endmacro -%}
+
+{%- macro header(subtitle) -%}
+<nav class="topbar">
+  <div class="topbar-inner">
+    <a href="/" class="brand">{{ logo() }}<span>Infer</span></a>
+    <span class="topbar-sub">{{ subtitle }}</span>
+    <a class="topbar-link" href="https://humblebeeai.github.io/infer-ci/">Documentation</a>
+  </div>
+</nav>
+{%- endmacro -%}
+
+{%- macro footer() -%}
+<footer class="footbar">
+  <div class="footbar-inner">
+    <span class="brand small">{{ logo(24, 14) }}<span>Infer</span></span>
+    <span>Prototype evaluation dashboard · infer-ci {{ running_versions.infer_ci if running_versions else "" }}</span>
+    <span><a href="https://humblebeeai.github.io/infer-ci/">Documentation</a> · <a href="https://github.com/humblebeeai/infer-ci">GitHub</a></span>
+  </div>
+</footer>
+{%- endmacro -%}

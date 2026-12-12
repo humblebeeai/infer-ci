@@ -1,18 +1,28 @@
 <!doctype html>
-<html lang="ko">
+{% import "_brand.html" as brand with context %}
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>INFER 평가 보고서 · {{ "산업 AI 두 모델 비교" if record.kind == "industrial" else "얼굴 인증 오류율" }}</title>
+<title>Infer · Evaluation report · {{ "Industrial AI model comparison" if record.kind == "industrial" else "Face verification error rates" }}</title>
 {% include "_style.html" %}
+<style>.topbar { position: static; }</style>
 </head>
 <body>
+{{ brand.header("Evaluation report") }}
 <main>
-  <h1>INFER 평가 보고서 · {{ "산업 AI 두 모델 비교" if record.kind == "industrial" else "얼굴 인증 오류율" }}</h1>
-  <p class="sub">실행 시각 {{ record.created_at }} (UTC) · 결과 ID <code>{{ record.record_sha256[:16] }}</code> · 화면과 같은 결과 기록에서 생성</p>
-  {% include "_results.html" %}
-  {% include "_run_info.html" %}
+  <section class="card">
+    <h1>{{ "Industrial AI model comparison" if record.kind == "industrial" else "Face verification error rates" }}</h1>
+    <p class="sub">Run at {{ record.created_at }} (UTC) · Result ID <code>{{ record.record_sha256[:16] }}</code> · Generated from the same result record as the screen</p>
+    {% include "_results.html" %}
+    {% include "_run_info.html" %}
+  </section>
 </main>
+{{ brand.footer() }}
+<script>
+  // A report is read or printed as a whole: open every collapsed section.
+  document.querySelectorAll("details").forEach(d => { d.open = true; });
+</script>
 <script type="application/json" id="result-record">{{ record_json|safe }}</script>
 </body>
 </html>

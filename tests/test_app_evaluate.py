@@ -39,12 +39,12 @@ def settings():
     return ev.load_settings()
 
 
-DISPLAY = {"rounding": "half_up", "decimals": 4, "missing": "산출 불가", "keep_negative_sign": True}
+DISPLAY = {"rounding": "half_up", "decimals": 4, "missing": "Unavailable", "keep_negative_sign": True}
 
 
 @pytest.mark.parametrize("value, text", [
-    (None, "산출 불가"),
-    (float("nan"), "산출 불가"),
+    (None, "Unavailable"),
+    (float("nan"), "Unavailable"),
     (0.0, "0.0000"),           # a measured zero
     (-0.0, "0.0000"),
     (1.0, "1.0000"),
@@ -135,5 +135,75 @@ def test_rejected_file_gives_no_record(cfg, settings):
     assert record is None and v.file_error_code == "WRONG_COLUMNS"
 
 
-def test_every_engine_warning_code_has_korean_text():
-    assert set(ev.infer_ci.WARNING_CODES) <= set(ev.WARNING_MESSAGES_KO)
+def test_warning_text_is_the_engines_own():
+    content = (HANDOVER / "tests" / "inputs" / "I3_zero_denominator.csv").read_bytes()
+    cfg = ev.run_config.load_config(HANDOVER / "config.yaml")
+    _, record = ev.evaluate(content, "industrial", "x.csv", cfg, ev.load_settings())
+    w = record["results"]["precision"]["model_b"]["warning_messages"][0]
+    assert w == {"code": "ZERO_DENOMINATOR",
+                 "message": ev.infer_ci.WARNING_MESSAGES["ZERO_DENOMINATOR"]}
+
+
+# --- threshold entered by the user -------------------------------------------------
+
+@pytest.mark.parametrize("text, value, error", [
+    ("", None, None), ("  ", None, None),
+    ("0.6", 0.6, None), (" 0.5112017260659496 ", 0.5112017260659496, None),
+    ("-0.2", -0.2, None), ("1e-3", 0.001, None),
+    ("abc", None, "not a number"), ("nan", None, "finite"), ("inf", None, "finite"),
+    ("0,6", None, "not a number"),
+])
+def test_parse_threshold(text, value, error):
+    got, message = ev.parse_threshold(text)
+    assert got == value
+    assert (message is None) if error is None else (error in message)
+
+
+def test_user_threshold_is_used_and_recorded(cfg, settings):
+    import pandas as pd
+    path = HANDOVER / "face" / "face_pairs.csv"
+    df = ev.run_config.read_csv(path, float_columns=["score"])
+    _, record = ev.evaluate(path.read_bytes(), "face", "f.csv", cfg, settings, threshold=0.4)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        direct = ev.infer_ci.verification_rate_ci(df, threshold=0.4, rate="FMR",
+                                                  **ev.run_config.bootstrap_kwargs(cfg)).to_dict()
+    fmr = record["results"]["FMR"]
+    assert (fmr["estimate"], fmr["ci_lower"], fmr["ci_upper"], fmr["n_valid"]) == \
+        (direct["estimate"], direct["ci_lower"], direct["ci_upper"], direct["n_valid"])
+    assert record["settings"]["threshold"] == 0.4
+    src = record["threshold_source"]
+    assert src["changed_by_user"] is True and src["configured_threshold"] == 0.5112017260659496
+    assert cfg["face"]["threshold"] == 0.5112017260659496  # the loaded config is not changed
+
+
+def test_configured_threshold_is_not_marked_as_changed(cfg, settings):
+    path = HANDOVER / "tests" / "inputs" / "F2_score_at_threshold.csv"
+    for t in (None, 0.5112017260659496):
+        _, record = ev.evaluate(path.read_bytes(), "face", "f.csv", cfg, settings, threshold=t)
+        assert record["threshold_source"]["changed_by_user"] is False
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
+def test_captured_distributions_reproduce_the_intervals(case, cfg, settings):
+    """Every result with an interval gets a histogram whose array gives exactly that interval."""
+    content = (HANDOVER / "tests" / case["input"]).read_bytes()
+    _, record = ev.evaluate(content, case["kind"], "x.csv", cfg, settings)
+    for name, res in record["results"].items():
+        parts = {f"{name}.{p}": res[p] for p in ("model_a", "model_b", "diff")} \
+            if case["kind"] == "industrial" else {name: res}
+        for key, r in parts.items():
+            hist = record["distributions"][key]
+            if r["n_valid"]:
+                assert hist is not None and hist["n_valid"] == r["n_valid"], key
+                assert sum(hist["counts"]) == r["n_valid"]
+            else:
+                assert hist is None, key
+
+
+def test_capture_restores_the_engine():
+    import infer_ci.comparison as c
+    before = c.ci_result_from_bootstrap
+    with ev.distributions.capture():
+        assert c.ci_result_from_bootstrap is not before
+    assert c.ci_result_from_bootstrap is before

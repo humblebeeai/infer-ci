@@ -8,33 +8,38 @@
   <div class="ci">95% CI
     {%- if r.ci_lower is none and r.ci_upper is none %} {{ value(record.settings.display.missing) }}
     {%- else %} [{{ value(r.display.ci_lower) }}, {{ value(r.display.ci_upper) }}]{% endif %}</div>
-  <div class="nvalid">유효 재표본 n_valid: {% if r.n_valid is none %}{{ value(record.settings.display.missing) }}{% else %}{{ r.n_valid }} / {{ r.n_resamples }}{% endif %}</div>
+  <div class="nvalid">Valid resamples n_valid: {% if r.n_valid is none %}{{ value(record.settings.display.missing) }}{% else %}{{ r.n_valid }} / {{ r.n_resamples }}{% endif %}</div>
   {%- for w in r.warning_messages %}<span class="badge" title="{{ w.message }}">{{ w.code }}</span>{% endfor %}
 {%- endmacro %}
 
 {% set inp = record.input %}
 <!-- results:start -->
-<div class="card">
+<div class="card flat">
   <dl class="kv">
-    <dt>파일</dt><dd>{{ inp.file_name }}</dd>
-    <dt>사용한 행</dt><dd>{{ inp.n_used }} / {{ inp.n_rows }}
-      {%- if inp.n_rejected_rows %} · <strong style="color:var(--bad)">제외한 행 {{ inp.n_rejected_rows }}개</strong> (아래 목록){% endif %}</dd>
+    <dt>File</dt><dd>{{ inp.file_name }}</dd>
+    <dt>Rows used</dt><dd>{{ "{:,}".format(inp.n_used) }} / {{ "{:,}".format(inp.n_rows) }}
+      {%- if inp.n_rejected_rows %} · <strong style="color:var(--bad)">{{ inp.n_rejected_rows }} row{{ "s" if inp.n_rejected_rows != 1 }} left out</strong> (listed below){% endif %}</dd>
     {% if record.kind == "industrial" %}
-    <dt>모델 A</dt><dd>{{ record.models.model_a }}</dd>
-    <dt>모델 B</dt><dd>{{ record.models.model_b }}</dd>
-    <dt>양성 클래스</dt><dd>{{ record.settings.pos_label }} (결함)</dd>
+    <dt>Model A</dt><dd>{{ record.models.model_a }}</dd>
+    <dt>Model B</dt><dd>{{ record.models.model_b }}</dd>
+    <dt>Positive class</dt><dd>{{ record.settings.pos_label }} (defect)</dd>
     {% else %}
-    <dt>임계값</dt><dd><strong>{{ record.settings.threshold }}</strong> (score ≥ 임계값이면 같은 사람으로 판정)</dd>
+    <dt>Threshold</dt><dd><strong>{{ record.settings.threshold }}</strong> (a pair is a match when score ≥ threshold)
+      {%- if record.threshold_source.changed_by_user %} · <strong style="color:var(--warn)">changed by the user; the configured threshold is {{ record.threshold_source.configured_threshold }}</strong>{% endif %}</dd>
     {% endif %}
-    <dt>신뢰구간</dt><dd>95%, 부트스트랩 백분위수, 재표본 {{ record.settings.n_resamples }}회, seed {{ record.settings.seed }}
-      ({{ "표본 단위" if record.settings.resampling_unit == "row" else "사람 단위" }} 재표본)</dd>
+    <dt>Confidence interval</dt><dd>95%, bootstrap percentile, {{ record.settings.n_resamples }} resamples, seed {{ record.settings.seed }}
+      ({{ "samples" if record.settings.resampling_unit == "row" else "persons" }} resampled)</dd>
   </dl>
 </div>
 
+<div class="charts">
+{% for title, svg in charts(record) %}  <figure><figcaption>{{ title }}</figcaption>{{ svg }}</figure>
+{% endfor %}</div>
+
 {% if record.kind == "industrial" %}
-<h3>모델 A와 모델 B 비교 (같은 표본)</h3>
+<h3>Model A vs model B (same samples)</h3>
 <div class="table-wrap"><table>
-  <thead><tr><th>지표</th><th>모델 A · {{ record.models.model_a }}</th><th>모델 B · {{ record.models.model_b }}</th><th>차이 B − A</th></tr></thead>
+  <thead><tr><th>Metric</th><th>Model A · {{ record.models.model_a }}</th><th>Model B · {{ record.models.model_b }}</th><th>Difference B − A</th></tr></thead>
   <tbody>
   {% for name, res in record.results.items() %}
     <tr>
@@ -46,48 +51,72 @@
   {% endfor %}
   </tbody>
 </table></div>
-<p class="note">차이 B − A가 양수이면 모델 B가 더 높고, 음수이면 모델 A가 더 높습니다. 차이의 신뢰구간에 0이 포함되면 이 데이터로는 어느 모델이 더 나은지 말할 수 없습니다.</p>
+<p class="note">A positive B − A means model B is higher; a negative one means model A is higher. If the interval of the difference contains 0, this data cannot tell which model is better.</p>
 {% else %}
-<h3>얼굴 인증 오류율 (임계값 {{ record.settings.threshold }})</h3>
+<h3>Face verification error rates (threshold {{ record.settings.threshold }})</h3>
 <div class="table-wrap"><table>
-  <thead><tr><th>오류율</th><th>값 · 95% CI · n_valid</th><th>오류 / 쌍</th><th>사람 수</th></tr></thead>
+  <thead><tr><th>Error rate</th><th>Value · 95% CI · n_valid</th><th>Errors / pairs</th><th>Persons</th></tr></thead>
   <tbody>
   {% for name, r in record.results.items() %}
     <tr>
       <td><strong>{{ rate_labels.get(name, name) }}</strong></td>
       <td class="num">{{ cell(r) }}</td>
-      <td class="num">{{ r.n_errors }} / {{ r.n_pairs }}</td>
+      <td class="num">{{ "{:,}".format(r.n_errors) }} / {{ "{:,}".format(r.n_pairs) }}</td>
       <td class="num">{{ r.n_persons }}</td>
     </tr>
   {% endfor %}
   </tbody>
 </table></div>
-<p class="note">FMR은 다른 사람의 쌍(impostor)을 같은 사람으로 잘못 받아들인 비율, FNMR은 같은 사람의 쌍(genuine)을 다른 사람으로 잘못 거부한 비율입니다. 신뢰구간은 사람 단위로 재표본해 계산합니다.</p>
+<p class="note">FMR is the share of impostor pairs (two different people) wrongly accepted as the same person. FNMR is the share of genuine pairs (the same person) wrongly rejected. The intervals resample persons.</p>
 {% endif %}
-<p class="note">값은 0–1 척도, 소수점 넷째 자리(반올림)로 표시합니다. 계산할 수 없는 값은 0이 아니라 “{{ record.settings.display.missing }}”로 표시합니다.</p>
+<h3>Bootstrap distributions</h3>
+<p class="note">How the value varied over the {{ record.settings.n_resamples }} resamples that the confidence interval is taken from. Hover over a bar or a line for its value.</p>
+{% set dists = record.distributions %}
+{% if record.kind == "industrial" %}
+{% for name, res in record.results.items() %}
+<details class="dist"{% if loop.first %} open{% endif %}>
+  <summary>{{ metric_labels.get(name, name) }}</summary>
+  <div class="hists">
+  {% for part, label in (("model_a", "Model A · " ~ record.models.model_a), ("model_b", "Model B · " ~ record.models.model_b), ("diff", "Difference B − A")) %}
+    {% set h = histogram(dists[name ~ "." ~ part], res[part], metric_labels.get(name, name) ~ " · " ~ label) %}
+    {% if h %}{{ h }}{% else %}<div class="hist-card hist-none">{{ metric_labels.get(name, name) }} · {{ label }}<br><span class="note">No distribution: the interval is {{ record.settings.display.missing }}.</span></div>{% endif %}
+  {% endfor %}
+  </div>
+</details>
+{% endfor %}
+{% else %}
+<div class="hists two">
+{% for name, r in record.results.items() %}
+  {% set h = histogram(dists[name], r, name) %}
+  {% if h %}{{ h }}{% else %}<div class="hist-card hist-none">{{ name }}<br><span class="note">No distribution: the interval is {{ record.settings.display.missing }}.</span></div>{% endif %}
+{% endfor %}
+</div>
+{% endif %}
 
-<h3>경고 {{ warning_summary|length }}건</h3>
+<p class="note">Values are on the 0–1 scale, rounded half up to four decimals. A value that cannot be computed shows as “{{ record.settings.display.missing }}”, never as 0.</p>
+
+<h3>Warnings ({{ warning_summary|length }})</h3>
 {% if warning_summary %}
 <div class="warn-box"><div class="table-wrap"><table>
-  <thead><tr><th>결과</th><th>코드</th><th>의미</th></tr></thead>
+  <thead><tr><th>Result</th><th>Code</th><th>Meaning</th></tr></thead>
   <tbody>{% for where, code, message in warning_summary %}
     <tr><td>{{ where }}</td><td><span class="badge">{{ code }}</span></td><td>{{ message }}</td></tr>
   {% endfor %}</tbody>
 </table></div></div>
 {% else %}
-<p class="note">엔진이 반환한 경고가 없습니다.</p>
+<p class="note">The engine returned no warnings.</p>
 {% endif %}
 
-<h3>제외한 행 {{ inp.n_rejected_rows }}개</h3>
+<h3>Rows left out ({{ inp.n_rejected_rows }})</h3>
 {% if inp.row_errors %}
-<p class="note">아래 행은 계산에서 제외했습니다. 파일을 고친 뒤 다시 실행하면 포함됩니다.</p>
+<p class="note">These rows were left out of the calculation. Fix them in the file and run again to include them.</p>
 <div class="scroll"><table>
-  <thead><tr><th>행</th><th>열</th><th>사유</th></tr></thead>
+  <thead><tr><th>Line</th><th>Column</th><th>Reason</th></tr></thead>
   <tbody>{% for e in inp.row_errors %}
     <tr><td>{{ e.line }}</td><td>{{ e.column or "—" }}</td><td>{{ e.message }}</td></tr>
   {% endfor %}</tbody>
 </table></div>
 {% else %}
-<p class="note">모든 행을 계산에 사용했습니다.</p>
+<p class="note">Every row was used.</p>
 {% endif %}
 <!-- results:end -->

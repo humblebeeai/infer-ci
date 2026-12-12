@@ -8,7 +8,7 @@ The record is plain JSON data:
 - ``models`` / ``threshold_source``: what was compared or which threshold was used;
 - ``versions``: infer-ci, numpy, scipy, pandas, Python and the machine;
 - ``results``: ``to_dict()`` of every infer-ci result, unchanged, plus ``display``
-  (the text shown on both outputs) and ``warning_messages`` in Korean.
+  (the text shown on both outputs) and ``warning_messages``.
 
 The screen and the HTML report are rendered from this one record, so they show
 the same values.
@@ -38,27 +38,15 @@ if str(APP_DIR) not in sys.path:
 
 import infer_ci  # noqa: E402
 import run_config  # noqa: E402
+import distributions  # noqa: E402
 from validate import validate  # noqa: E402
 
 RECORD_VERSION = 1
 
-# Korean text for every infer-ci warning code (from infer_ci.WARNING_MESSAGES).
-WARNING_MESSAGES_KO = {
-    "ZERO_DENOMINATOR": "분모가 0이라 이 데이터에서는 지표가 정의되지 않습니다"
-                        "(예: 결함 예측이 하나도 없을 때의 정밀도). 0이 아니라 산출 불가로 표시합니다.",
-    "LOW_VALID_RESAMPLES": "값이 정의된 재표본이 너무 적어 신뢰구간을 제시하지 않습니다.",
-    "ZERO_ERRORS": "오류가 한 건도 관찰되지 않았습니다. [0, 0] 구간이 오류가 불가능하다는 뜻은 아닙니다.",
-    "ALL_ERRORS": "모든 시도가 오류였습니다. [1, 1] 구간이 오류가 확실하다는 뜻은 아니며, "
-                  "오류율 100%는 보통 임계값이나 라벨이 잘못되었음을 뜻합니다.",
-    "SINGLE_PERSON": "사용된 데이터에 사람(그룹)이 한 명뿐이라 사람 단위 신뢰구간을 계산할 수 없습니다.",
-    "SINGLE_CLASS": "정답 라벨에 한 클래스만 있어, 다른 클래스가 필요한 지표는 정의되지 않습니다. "
-                    "양성 클래스(1)가 라벨과 맞는지 확인하세요.",
-}
-
-METRIC_LABELS = {"accuracy": "정확도 (Accuracy)", "precision": "정밀도 (Precision)",
-                 "recall": "재현율 (Recall)", "f1": "F1"}
-RATE_LABELS = {"FMR": "오수락률 FMR (다른 사람을 같은 사람으로 판정)",
-               "FNMR": "오거부율 FNMR (같은 사람을 다른 사람으로 판정)"}
+METRIC_LABELS = {"accuracy": "Accuracy", "precision": "Precision", "recall": "Recall",
+                 "f1": "F1"}
+RATE_LABELS = {"FMR": "FMR · false match rate (different people accepted as the same person)",
+               "FNMR": "FNMR · false non-match rate (the same person rejected)"}
 
 
 def load_settings(path=APP_DIR / "settings.yaml"):
@@ -91,10 +79,9 @@ def format_number(value, display):
 def _add_display(result, display):
     result["display"] = {k: format_number(result[k], display)
                          for k in ("estimate", "ci_lower", "ci_upper")}
-    # to_dict() gives {"code", "message"} entries; add the Korean text beside them
-    result["warning_messages"] = [
-        {"code": w["code"], "message": WARNING_MESSAGES_KO.get(w["code"], w["message"])}
-        for w in result["warnings"]]
+    # to_dict() gives {"code", "message"} entries with infer-ci's own text
+    result["warning_messages"] = [{"code": w["code"], "message": w["message"]}
+                                  for w in result["warnings"]]
     return result
 
 
@@ -129,13 +116,34 @@ def settings_record(cfg, kind, display):
     return out
 
 
+def parse_threshold(text):
+    """The threshold typed by the user, parsed exactly with ``float()``.
+
+    Returns ``(value, None)``, or ``(None, message)`` when it is not a finite number.
+    Empty text means the configured threshold: ``(None, None)``.
+    """
+    text = (text or "").strip()
+    if not text:
+        return None, None
+    try:
+        value = float(text)
+    except ValueError:
+        return None, f"The threshold '{text}' is not a number"
+    if not math.isfinite(value):
+        return None, f"The threshold '{text}' must be a finite number"
+    return value, None
+
+
 def _row_errors(validation):
     return [{"line": e.line, "column": e.column, "code": e.code, "message": e.message}
             for e in validation.row_errors]
 
 
-def evaluate(content: bytes, kind: str, file_name: str, cfg, settings):
+def evaluate(content: bytes, kind: str, file_name: str, cfg, settings, threshold=None):
     """Check ``content`` and, if usable, run the evaluation.
+
+    ``threshold`` replaces the configured face threshold for this run; the record
+    keeps both values.
 
     Returns ``(validation, record)``; ``record`` is None when the whole file is
     rejected (``validation.file_error`` says why).
@@ -144,7 +152,10 @@ def evaluate(content: bytes, kind: str, file_name: str, cfg, settings):
     if not validation.ok:
         return validation, None
     display = settings["display"]
-    with warnings.catch_warnings():
+    configured_threshold = cfg["face"]["threshold"]
+    if kind == "face" and threshold is not None:
+        cfg = {**cfg, "face": {**cfg["face"], "threshold": float(threshold)}}
+    with warnings.catch_warnings(), distributions.capture() as captured:
         # the codes are recorded in each result; the printed warnings add nothing
         warnings.simplefilter("ignore", infer_ci.InferCIWarning)
         if kind == "industrial":
@@ -176,17 +187,20 @@ def evaluate(content: bytes, kind: str, file_name: str, cfg, settings):
     else:
         sec = cfg["face"]
         record["threshold_source"] = {"threshold_file": sec["threshold_file"],
-                                      "threshold_sha256": sec["threshold_sha256"]}
+                                      "threshold_sha256": sec["threshold_sha256"],
+                                      "configured_threshold": configured_threshold,
+                                      "changed_by_user": sec["threshold"] != configured_threshold}
+    distributions.attach(record, captured)
     record["record_sha256"] = _sha256(json.dumps(record, sort_keys=True,
                                                  ensure_ascii=False).encode("utf-8"))
     return validation, record
 
 
 def warning_summary(record):
-    """Every warning in the record as (where, code, Korean message), in result order."""
+    """Every warning in the record as (where, code, message), in result order."""
     out = []
     for name, res in record["results"].items():
-        parts = ([("model_a", "모델 A"), ("model_b", "모델 B"), ("diff", "B − A")]
+        parts = ([("model_a", "Model A"), ("model_b", "Model B"), ("diff", "B − A")]
                  if record["kind"] == "industrial" else [(None, None)])
         for key, label in parts:
             r = res[key] if key else res

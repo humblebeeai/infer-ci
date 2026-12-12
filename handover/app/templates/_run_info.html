@@ -1,21 +1,23 @@
 {#- What is needed to repeat the run. Screen and report. -#}
 {% set s = record.settings %}
-<details class="card"{% if is_report %} open{% endif %}>
-  <summary><strong>실행 기록 (재현용)</strong></summary>
+<details class="card flat"{% if is_report %} open{% endif %}>
+  <summary><strong>Run record (to repeat this run)</strong></summary>
   <dl class="kv" style="margin-top:10px">
-    <dt>실행 시각 (UTC)</dt><dd>{{ record.created_at }}</dd>
-    <dt>결과 ID</dt><dd><code>{{ record.record_sha256 }}</code></dd>
-    <dt>입력 파일 SHA-256</dt><dd><code>{{ record.input.sha256 }}</code></dd>
-    <dt>설정 파일 SHA-256</dt><dd><code>{{ s.config_sha256 }}</code> (config.yaml)</dd>
-    <dt>계산 방법</dt><dd>{{ s.method }}, quantile {{ s.quantile_method }}, 신뢰수준 {{ s.confidence }}, 재표본 {{ s.n_resamples }}회, seed {{ s.seed }}, min_valid_ratio {{ s.min_valid_ratio }}, 재표본 단위 {{ s.resampling_unit }}</dd>
+    <dt>Run at (UTC)</dt><dd>{{ record.created_at }}</dd>
+    <dt>Result ID</dt><dd><code>{{ record.record_sha256 }}</code></dd>
+    <dt>Input file SHA-256</dt><dd><code>{{ record.input.sha256 }}</code></dd>
+    <dt>Settings file SHA-256</dt><dd><code>{{ s.config_sha256 }}</code> (config.yaml)</dd>
+    <dt>Method</dt><dd>{{ s.method }}, quantile {{ s.quantile_method }}, confidence {{ s.confidence }}, {{ s.n_resamples }} resamples, seed {{ s.seed }}, min_valid_ratio {{ s.min_valid_ratio }}, resampling unit {{ s.resampling_unit }}</dd>
     {% if record.kind == "industrial" %}
-    <dt>지표</dt><dd>{{ s.metrics|join(", ") }} · 양성 클래스 {{ s.pos_label }} · 차이 {{ s.difference }}</dd>
-    <dt>모델</dt><dd>A {{ record.models.model_a }} · B {{ record.models.model_b }} ({{ record.models.models_file }}, SHA-256 <code>{{ record.models.models_sha256 }}</code>)</dd>
+    <dt>Metrics</dt><dd>{{ s.metrics|join(", ") }} · positive class {{ s.pos_label }} · difference {{ s.difference }}</dd>
+    <dt>Models</dt><dd>A {{ record.models.model_a }} · B {{ record.models.model_b }} ({{ record.models.models_file }}, SHA-256 <code>{{ record.models.models_sha256 }}</code>)</dd>
     {% else %}
-    <dt>임계값</dt><dd>{{ s.threshold }} ({{ s.match_rule }}; {{ record.threshold_source.threshold_file }}, SHA-256 <code>{{ record.threshold_source.threshold_sha256 }}</code>)</dd>
-    <dt>오류율</dt><dd>{{ s.rates|join(", ") }}</dd>
+    <dt>Threshold</dt><dd>{{ s.threshold }} ({{ s.match_rule }})
+      {%- if record.threshold_source.changed_by_user %}, entered by the user; configured {{ record.threshold_source.configured_threshold }}{% else %}, as configured{% endif %}
+      ({{ record.threshold_source.threshold_file }}, SHA-256 <code>{{ record.threshold_source.threshold_sha256 }}</code>)</dd>
+    <dt>Error rates</dt><dd>{{ s.rates|join(", ") }}</dd>
     {% endif %}
-    <dt>표시 규칙</dt><dd>{{ s.display.rounding }}, 소수점 {{ s.display.decimals }}자리, null → “{{ s.display.missing }}”</dd>
-    <dt>엔진 버전</dt><dd>{% for k, v in record.versions.items() %}{{ k }} {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+    <dt>Display rule</dt><dd>{{ s.display.rounding }}, {{ s.display.decimals }} decimals, null → “{{ s.display.missing }}”</dd>
+    <dt>Engine versions</dt><dd>{% for k, v in record.versions.items() %}{{ k }} {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>
   </dl>
 </details>

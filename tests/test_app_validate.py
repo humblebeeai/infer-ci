@@ -77,7 +77,7 @@ def test_file_errors(content, kind, code):
         assert not result.ok
         return
     assert not result.ok and result.file_error_code == code and result.data is None
-    assert result.file_error  # a Korean message for the screen
+    assert result.file_error  # a message for the screen
 
 
 def test_wrong_columns_message_names_them():
@@ -184,10 +184,10 @@ def test_face_scores_are_exact():
     assert v.validate(path.read_bytes(), "face").data["score"].tolist() == exact
 
 
-def test_messages_are_korean_and_name_the_value():
+def test_messages_name_the_value():
     result = check(FACE_HEADER + "F1,P1,P2,maybe,0.1\nF2,P1,P2,False,0.2\n", "face")
     (err,) = result.row_errors
-    assert "maybe" in err.message and "True 또는 False" in err.message
+    assert "maybe" in err.message and "True or False" in err.message
 
 
 def test_unknown_kind():
