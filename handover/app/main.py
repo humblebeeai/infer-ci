@@ -13,6 +13,7 @@ same template part, so they show the same values.
 
 import json
 import os
+import secrets
 import warnings
 from collections import OrderedDict
 from pathlib import Path
@@ -23,7 +24,7 @@ from fastapi.templating import Jinja2Templates
 
 import charts
 import evaluate as ev
-from validate import MAX_ROWS
+from validate import MAX_BYTES, MAX_ROWS
 
 APP_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.environ.get("HANDOVER_CONFIG", ev.HANDOVER_DIR / "config.yaml"))
@@ -39,9 +40,14 @@ app = FastAPI(title="INFER evaluation dashboard (prototype)", docs_url=None, red
 templates = Jinja2Templates(directory=APP_DIR / "templates")
 templates.env.globals["charts"] = charts.charts
 templates.env.globals["histogram"] = charts.histogram
+templates.env.globals["shared_range"] = charts.shared_range
 # "Use sample file": the supplied data files named in config.yaml
 SAMPLES = {kind: CFG["base_dir"] / CFG[kind]["data_file"] for kind in ("industrial", "face")}
 RUNS: "OrderedDict[str, dict]" = OrderedDict()  # run_id -> record, in memory only
+# upload_id -> (kind, file name, content): lets the user re-run the same file with another
+# threshold without choosing it again. In memory only, the last few uploads.
+UPLOADS: "OrderedDict[str, tuple]" = OrderedDict()
+MAX_STORED_UPLOADS = 10
 
 
 def _context(**extra):
@@ -60,21 +66,46 @@ def _store(record):
     return run_id
 
 
+def _keep_upload(kind, name, content):
+    upload_id = secrets.token_hex(8)
+    UPLOADS[upload_id] = (kind, name, content)
+    while len(UPLOADS) > MAX_STORED_UPLOADS:
+        UPLOADS.popitem(last=False)
+    return upload_id
+
+
+@app.middleware("http")
+async def limit_body(request: Request, call_next):
+    """Refuse oversized uploads before they are read (10,000 rows are well under 1 MB)."""
+    size = request.headers.get("content-length")
+    if request.method == "POST" and size and size.isdigit() and int(size) > MAX_BYTES + 64 * 1024:
+        return Response(f"The file is too large; up to {MAX_ROWS:,} rows are accepted.",
+                        status_code=413, media_type="text/plain; charset=utf-8")
+    return await call_next(request)
+
+
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
     return templates.TemplateResponse(request, "index.html", _context(kind="industrial"))
 
 
 @app.post("/evaluate", response_class=HTMLResponse)
-async def run_evaluation(request: Request, kind: str = Form(...),
-                         file: UploadFile | None = File(None), threshold: str = Form(""),
-                         use_sample: str = Form("")):
+def run_evaluation(request: Request, kind: str = Form(...),
+                   file: UploadFile | None = File(None), threshold: str = Form(""),
+                   use_sample: str = Form(""), upload_id: str = Form("")):
+    # A plain def: FastAPI runs it in a worker thread, so a slow upload or
+    # evaluation does not stop other requests from being served.
     if kind not in ("industrial", "face"):
         raise HTTPException(400, "kind must be industrial or face")
+    kept = None
     if use_sample:
         content, name = SAMPLES[kind].read_bytes(), SAMPLES[kind].name
     elif file is not None and file.filename:
-        content, name = await file.read(), Path(file.filename).name
+        content, name = file.file.read(MAX_BYTES + 1), Path(file.filename).name
+        kept = _keep_upload(kind, name, content)
+    elif upload_id in UPLOADS:  # any type: after a wrong-type error the user switches type
+        _, name, content = UPLOADS[upload_id]
+        kept = upload_id
     else:
         ctx = _context(kind=kind, threshold_text=threshold,
                        form_error="Choose a CSV file, or tick “Use sample file”.")
@@ -82,12 +113,14 @@ async def run_evaluation(request: Request, kind: str = Form(...),
     value, threshold_error = ev.parse_threshold(threshold) if kind == "face" else (None, None)
     if threshold_error:
         ctx = _context(kind=kind, threshold_text=threshold, threshold_error=threshold_error,
-                       use_sample=bool(use_sample))
+                       use_sample=bool(use_sample), upload_id=kept,
+                       kept_name=name if kept else None)
         return templates.TemplateResponse(request, "index.html", ctx, status_code=422)
     validation, record = ev.evaluate(content, kind, name, CFG, SETTINGS, threshold=value)
     ctx = _context(kind=kind, validation=validation, file_name=name,
                    threshold_text=threshold.strip() if kind == "face" else "",
-                   use_sample=bool(use_sample))
+                   use_sample=bool(use_sample), upload_id=kept,
+                   kept_name=name if kept else None)
     if record is not None:
         ctx.update(record=record, run_id=_store(record),
                    warning_summary=ev.warning_summary(record))

@@ -1,5 +1,3 @@
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono&display=swap">
 <style>
   :root { --ink:#171717; --muted:#6b7280; --line:#e5e7eb; --bg:#f9fafb; --card:#fff;
           --accent:#f59e0b; --accent-dark:#d97706; --accent-soft:#fef3c7;
@@ -7,7 +5,7 @@
           --dark:#18181b; --dark-line:#27272a; }
   * { box-sizing: border-box; }
   html, body { margin:0; }
-  body { font-family: Geist, Arial, Helvetica, sans-serif; color:var(--ink); background:var(--bg);
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", Arial, sans-serif; color:var(--ink); background:var(--bg);
          line-height:1.5; font-size:15px; min-height:100vh; display:flex; flex-direction:column; }
   a { color: var(--accent-dark); }
   .topbar { position: sticky; top:0; z-index:10; background: rgba(24,24,27,.96); border-bottom:1px solid var(--dark-line); }
@@ -65,7 +63,7 @@
   .hist-legend { font-size:12px; color:#71717a; }
   details.dist { border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin:8px 0; background:#fff; }
   details.dist summary { font-weight:600; }
-  code { font-family: "Geist Mono", ui-monospace, Menlo, monospace; font-size: 13px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
   details summary { cursor:pointer; }
   @media (max-width: 560px) { .charts { grid-template-columns: 1fr; } .card { padding:16px; } main { padding:16px 12px 40px; } .topbar-sub { display:none; } .topbar-inner, .footbar-inner { padding:0 16px; } .kv { grid-template-columns: 1fr; gap:0 0; } .kv dt { margin-top:6px; } .hist-title { padding-right:0; margin-top:22px; } }
   @media print { body { background:#fff; } .no-print { display:none; } .scroll { max-height:none; } .card { box-shadow:none; border:1px solid var(--line); } }

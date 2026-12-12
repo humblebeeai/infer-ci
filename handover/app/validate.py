@@ -17,11 +17,15 @@ agree with the two person keys.
 import csv
 import io
 import math
+import re
 from dataclasses import dataclass, field
 
 import pandas as pd
 
 MAX_ROWS = 10_000          # the real face file has exactly 10,000 pairs
+MAX_BYTES = 8 * 1024 * 1024  # 10,000 rows are well under 1 MB; refuse anything far larger
+# A plain decimal number: float() alone also accepts '1_0', 'inf' and non-ASCII digits.
+NUMBER = re.compile(r"[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?")
 
 INDUSTRIAL_COLUMNS = ("sample_id", "y_true", "pred_a", "pred_b")
 FACE_COLUMNS = ("pair_id", "person_a_key", "person_b_key", "same_person", "score")
@@ -68,8 +72,9 @@ def _fail(result, code, message):
 
 
 def _label(text):
+    """0 or 1; also 0.0 and 1.0, which spreadsheet and pandas exports often write."""
     text = text.strip()
-    return int(text) if text in ("0", "1") else None
+    return {"0": 0, "1": 1, "0.0": 0, "1.0": 1}.get(text)
 
 
 def _flag(text):
@@ -82,10 +87,10 @@ def _flag(text):
 
 
 def _score(text):
-    try:
-        value = float(text.strip())
-    except ValueError:
+    text = text.strip()
+    if not NUMBER.fullmatch(text):
         return None
+    value = float(text)  # exact for a plain decimal
     return value if math.isfinite(value) else None
 
 
@@ -102,7 +107,7 @@ def _check_industrial(rows, errors):
             v = _label(r[col])
             if v is None:
                 errors.append(RowError(line, col, "NOT_BINARY",
-                                       f"{col} is '{r[col]}'; it must be 0 or 1"))
+                                       f"{col} is '{r[col].strip()[:20]}'; it must be 0 or 1"))
                 bad = True
             values[col] = v
         if not bad:
@@ -121,13 +126,14 @@ def _check_face(rows, errors):
         same = _flag(r["same_person"])
         if same is None:
             errors.append(RowError(line, "same_person", "NOT_BOOLEAN",
-                                   f"same_person is '{r['same_person']}'; "
-                                   "it must be True or False"))
+                                   "same_person must be True or False (the value is not shown, "
+                                   "because a shifted row could put a person key there)"))
             bad = True
         score = _score(r["score"])
         if score is None:
             errors.append(RowError(line, "score", "BAD_SCORE",
-                                   f"score is '{r['score']}'; it must be a finite number"))
+                                   "score must be a plain finite number such as 0.42 (the value is "
+                                   "not shown, because a shifted row could put a person key there)"))
             bad = True
         a, b = r["person_a_key"].strip(), r["person_b_key"].strip()
         if same is not None and a and b and same != (a == b):
@@ -166,19 +172,39 @@ def validate(content: bytes, kind: str) -> Validation:
     result = Validation(kind)
     expected = COLUMNS[kind]
 
+    if len(content) > MAX_BYTES:
+        return _fail(result, "TOO_LARGE",
+                     f"The file is too large ({len(content) / 1e6:.1f} MB). "
+                     f"Up to {MAX_ROWS:,} rows are accepted")
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return _fail(result, "NOT_UTF8", "The file is not a UTF-8 CSV file")
+        return _fail(result, "NOT_UTF8",
+                     "The file is not UTF-8. In Excel, use Save As → “CSV UTF-8 (Comma delimited)”; "
+                     "Korean Excel saves plain CSV as CP949")
     if not text.strip():
         return _fail(result, "EMPTY_FILE", "The file is empty")
 
     reader = csv.reader(io.StringIO(text, newline=""))
     try:
         header = [h.strip() for h in next(reader)]
-        body = [(reader.line_num, row) for row in reader]
+        body = []
+        for row in reader:  # stop early: no need to read past the row limit
+            if any(cell.strip() for cell in row):
+                body.append((reader.line_num, row))
+                if len(body) > MAX_ROWS:
+                    break
     except csv.Error as exc:
         return _fail(result, "BAD_CSV", f"The CSV format is invalid: {exc}")
+
+    # Some exporters end every line with a comma: drop empty trailing columns.
+    width = len(header)
+    while width and not header[width - 1]:
+        width -= 1
+    if width < len(header):
+        header = header[:width]
+        body = [(line, row[:width] if not any(c.strip() for c in row[width:]) else row)
+                for line, row in body]
 
     repeated = sorted({h for h in header if header.count(h) > 1})
     if repeated:
@@ -191,16 +217,21 @@ def validate(content: bytes, kind: str) -> Validation:
             parts.append(f"missing: {', '.join(missing)}")
         if extra:
             parts.append(f"unknown: {', '.join(extra) or '(empty name)'}")
+        other = "face" if kind == "industrial" else "industrial"
+        if set(COLUMNS[other]) <= set(header):
+            label = "Face verification" if other == "face" else "Industrial AI"
+            return _fail(result, "WRONG_TYPE",
+                         f"These are the columns of a {label} file. Select “{label}” "
+                         "as the evaluation type and run again")
         return _fail(result, "WRONG_COLUMNS",
                      "The columns are wrong (" + "; ".join(parts) + f"). Required columns: {', '.join(expected)}")
 
-    body = [(line, row) for line, row in body if any(cell.strip() for cell in row)]
     result.n_rows = len(body)
     if not body:
         return _fail(result, "NO_ROWS", "The file has no data rows")
     if len(body) > MAX_ROWS:
         return _fail(result, "TOO_MANY_ROWS",
-                     f"Too many rows ({len(body):,}; the maximum is {MAX_ROWS:,})")
+                     f"Too many rows (more than {MAX_ROWS:,}; the maximum is {MAX_ROWS:,})")
 
     errors = result.row_errors
     rows = []

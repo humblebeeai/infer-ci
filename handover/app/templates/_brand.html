@@ -9,7 +9,7 @@
 {%- macro header(subtitle) -%}
 <nav class="topbar">
   <div class="topbar-inner">
-    <a href="/" class="brand">{{ logo() }}<span>Infer</span></a>
+    {% if is_report %}<span class="brand">{{ logo() }}<span>Infer</span></span>{% else %}<a href="/" class="brand">{{ logo() }}<span>Infer</span></a>{% endif %}
     <span class="topbar-sub">{{ subtitle }}</span>
     <a class="topbar-link" href="https://humblebeeai.github.io/infer-ci/">Documentation</a>
   </div>

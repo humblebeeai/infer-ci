@@ -7,7 +7,8 @@
 #   docker run --rm infer-dashboard check                  # acceptance check: 13 of 13
 #
 # Or: docker compose -f handover/app/compose.yaml up --build
-FROM python:3.13-slim
+# Base image pinned by digest (python:3.13-slim, multi-platform index, 2026-12-12).
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -15,7 +16,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     MPLBACKEND=Agg \
     MPLCONFIGDIR=/tmp/matplotlib
 
-ARG INFER_CI="infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.3.0rc1.tar.gz"
+# The #sha256 fragment makes pip check the tag tarball, like the hashes in the lock files.
+ARG INFER_CI="infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.3.0rc1.tar.gz#sha256=151075cbf6fbb0cec237f862932fae343baae80f9e5ec3bfc5ea37ab1e2e1ab9"
 
 WORKDIR /handover
 COPY requirements.lock ./requirements.lock

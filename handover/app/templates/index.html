@@ -59,6 +59,7 @@
       </div>
       <div class="file-row">
         <input type="file" id="file" name="file" accept=".csv,text/csv" hidden>
+        <input type="hidden" name="upload_id" id="upload-id" value="{{ upload_id or "" }}">
         <button type="button" class="pick" id="pick">Choose file</button>
         <span class="file-name" id="file-name">No file selected</span>
       </div>
@@ -136,18 +137,23 @@
   const fileName = document.getElementById("file-name");
   const run = document.getElementById("run");
   const SAMPLES = {{ sample_names|tojson }};
+  const KEPT = {{ {"name": kept_name, "kind": kind}|tojson if kept_name else "null" }};
+  const uploadId = document.getElementById("upload-id");
   const kindNow = () => form.querySelector("input[name=kind]:checked").value;
   function refresh() {
     const kind = kindNow();
     document.querySelectorAll(".settings").forEach(el => {
       el.style.display = el.dataset.kind === kind ? (el.tagName === "DL" ? "grid" : "block") : "none";
     });
+    const kept = !sample.checked && !fileInput.files.length && KEPT && uploadId.value;
     if (sample.checked) fileName.textContent = SAMPLES[kind] + " (sample)";
-    else fileName.textContent = fileInput.files.length ? fileInput.files[0].name : "No file selected";
-    run.disabled = !(sample.checked || fileInput.files.length);
+    else if (fileInput.files.length) fileName.textContent = fileInput.files[0].name;
+    else if (kept) fileName.textContent = KEPT.name + " (same file as the last run)";
+    else fileName.textContent = "No file selected";
+    run.disabled = !(sample.checked || fileInput.files.length || kept);
   }
   document.getElementById("pick").addEventListener("click", () => fileInput.click());
-  fileInput.addEventListener("change", () => { if (fileInput.files.length) sample.checked = false; refresh(); });
+  fileInput.addEventListener("change", () => { if (fileInput.files.length) { sample.checked = false; uploadId.value = ""; } refresh(); });
   sample.addEventListener("change", () => { if (sample.checked) fileInput.value = ""; refresh(); });
   form.querySelectorAll("input[name=kind]").forEach(r => r.addEventListener("change", refresh));
   document.getElementById("reset-threshold").addEventListener("click", () => {
@@ -156,7 +162,8 @@
   form.addEventListener("submit", () => { run.disabled = true; run.textContent = "Processing…"; });
   window.addEventListener("pageshow", () => { run.textContent = "Run evaluation"; refresh(); });
   refresh();
-  {% if record %}document.getElementById("results").scrollIntoView();{% endif %}
+  {% if record %}document.getElementById("results").scrollIntoView();
+  {% elif validation or threshold_error or form_error %}document.querySelector(".error-box").scrollIntoView({block: "center"});{% endif %}
 </script>
 </body>
 </html>

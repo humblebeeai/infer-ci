@@ -29,21 +29,23 @@ def _ticks(lo, hi):
     return out
 
 
-def _svg(title, rows, lo, hi, zero_line, fmt):
-    """rows: (label, estimate, ci_lower, ci_upper, color key); None values are skipped."""
+def _svg(title, rows, lo, hi, zero_line, fmt, direction=None):
+    """rows: (label, estimate, ci_lower, ci_upper, color key); None values are skipped.
+    ``direction``: (left text, right text) printed under the axis."""
     plot_w = WIDTH - LABEL_W - RIGHT_PAD
-    height = TOP + ROW_H * len(rows) + BOTTOM
+    plot_bottom = TOP + ROW_H * len(rows)
+    height = plot_bottom + BOTTOM + (20 if direction else 0)
     x = lambda v: LABEL_W + (v - lo) / (hi - lo) * plot_w  # noqa: E731
     out = [f'<svg class="chart" viewBox="0 0 {WIDTH} {height}" role="img" '
            f'aria-label="{escape(title)}" xmlns="http://www.w3.org/2000/svg">',
            f"<title>{escape(title)}</title>"]
     for t in _ticks(lo, hi):
-        out.append(f'<line x1="{x(t):.1f}" x2="{x(t):.1f}" y1="{TOP - 6}" y2="{height - BOTTOM + 4}" '
+        out.append(f'<line x1="{x(t):.1f}" x2="{x(t):.1f}" y1="{TOP - 6}" y2="{plot_bottom + 4}" '
                    f'stroke="#e5e7eb"/>')
-        out.append(f'<text x="{x(t):.1f}" y="{height - BOTTOM + 20}" text-anchor="middle" '
+        out.append(f'<text x="{x(t):.1f}" y="{plot_bottom + 20}" text-anchor="middle" '
                    f'font-size="12" fill="#6b7280">{fmt(t)}</text>')
     if zero_line and lo < 0 < hi:
-        out.append(f'<line x1="{x(0):.1f}" x2="{x(0):.1f}" y1="{TOP - 6}" y2="{height - BOTTOM + 4}" '
+        out.append(f'<line x1="{x(0):.1f}" x2="{x(0):.1f}" y1="{TOP - 6}" y2="{plot_bottom + 4}" '
                    f'stroke="#18181b" stroke-dasharray="4 3"/>')
     for i, (label, est, ci_lo, ci_hi, color) in enumerate(rows):
         y = TOP + ROW_H * i + ROW_H / 2
@@ -59,8 +61,18 @@ def _svg(title, rows, lo, hi, zero_line, fmt):
         else:
             out.append(f'<text x="{LABEL_W + 4}" y="{y + 4:.1f}" font-size="11" fill="#b42318">'
                        "not computable</text>")
+    if direction:
+        y = plot_bottom + 44
+        out.append(f'<text x="{LABEL_W}" y="{y}" font-size="12" fill="#6b7280">← {escape(direction[0])}</text>')
+        out.append(f'<text x="{WIDTH - RIGHT_PAD}" y="{y}" text-anchor="end" font-size="12" '
+                   f'fill="#6b7280">{escape(direction[1])} →</text>')
     out.append("</svg>")
     return "".join(out)
+
+
+def _rate_axis_top(values):
+    top = max(_finite(values) + [0.001]) * 1.15
+    return min(1.0, math.ceil(top / _nice_step(top)) * _nice_step(top))
 
 
 def _finite(values):
@@ -89,25 +101,45 @@ def charts(record):
                          metric_rows, 0.0, 1.0, False, lambda t: f"{t:.2f}"))),
             ("Difference B − A, 95% CI (dashed line = no difference)",
              Markup(_svg("Difference B minus A with 95% confidence intervals",
-                         diff_rows, -span, span, True, lambda t: "0" if t == 0 else f"{t:+.2g}"))),
+                         diff_rows, -span, span, True, lambda t: "0" if t == 0 else f"{t:+.2g}",
+                         direction=("model A higher", "model B higher")))),
         ]
-    rows = [(n, r["estimate"], r["ci_lower"], r["ci_upper"], "R") for n, r in res.items()]
-    top = max(_finite(v for _, *vals, _ in rows for v in vals) + [0.01]) * 1.1
-    top = min(1.0, math.ceil(top / _nice_step(top)) * _nice_step(top))
-    return [("Error rates, 95% CI",
-             Markup(_svg("FMR and FNMR with 95% confidence intervals", rows, 0.0, top, False,
-                         lambda t: f"{t:.3g}" if t else "0")))]
+    # One chart per rate, each on its own axis: FMR is often 100x smaller than
+    # FNMR, and on a shared axis its interval would shrink to a dot at 0.
+    out = []
+    for n, r in res.items():
+        row = [(n, r["estimate"], r["ci_lower"], r["ci_upper"], "R")]
+        top = _rate_axis_top([r["estimate"], r["ci_lower"], r["ci_upper"]])
+        out.append((f"{n}, 95% CI (axis 0 to {top:g})",
+                    Markup(_svg(f"{n} with 95% confidence interval", row, 0.0, top, False,
+                                lambda t: f"{t:.3g}" if t else "0"))))
+    return out
 
 
 # --- infer.web's bootstrap distribution chart (DistributionChart.tsx) ---------------
 
 H_W, H_H = 600, 350
-H_PAD = {"top": 60, "right": 30, "bottom": 40, "left": 60}
+H_PAD = {"top": 40, "right": 40, "bottom": 50, "left": 40}
 
 
-def histogram(hist, result, label):
+def shared_range(*hists):
+    """One x range for several histograms (model A and B of a metric), widened to
+    round tick values, so the charts can be compared by eye. None if no histogram."""
+    hs = [h for h in hists if h]
+    if not hs:
+        return None
+    lo, hi = min(h["bins"][0] for h in hs), max(h["bins"][-1] for h in hs)
+    if hi - lo <= 0:
+        lo, hi = lo - 0.01, hi + 0.01
+    step = _nice_step(hi - lo, 8)  # fine rounding: little empty axis
+    return (math.floor(lo / step + 1e-9) * step, math.ceil(hi / step - 1e-9) * step)
+
+
+def histogram(hist, result, label, x_range=None):
     """infer.web's histogram: amber bars, solid estimate line, dashed CI lines,
-    a double arrow between the bounds, and hover text (SVG titles)."""
+    a double arrow between the bounds, and hover text (SVG titles).
+
+    ``x_range`` puts several histograms on the same axis (see ``shared_range``)."""
     if hist is None:
         return None
     uid = "h" + hashlib.sha1(label.encode("utf-8")).hexdigest()[:10]  # same on screen and report
@@ -119,6 +151,8 @@ def histogram(hist, result, label):
         centre, half = (min_x + max_x) / 2, (max_x - min_x) / 2
         bins = [centre - half / 10, centre + half / 10]
         min_x, max_x = centre - half, centre + half
+    if x_range is not None:
+        min_x, max_x = x_range
     range_x = (max_x - min_x) or 1.0
     max_c = max(counts) or 1
     gx = lambda v: pad["left"] + (v - min_x) / range_x * gw  # noqa: E731
@@ -133,8 +167,10 @@ def histogram(hist, result, label):
     for p in (0, 0.25, 0.5, 0.75, 1):
         y = gy(p * max_c)
         o.append(f'<line x1="{pad["left"]}" y1="{y:.1f}" x2="{H_W - pad["right"]}" y2="{y:.1f}" stroke="#e4e4e7"/>')
-    for v in (min_x, (min_x + max_x) / 2, max_x):
-        o.append(f'<text x="{gx(v):.1f}" y="{H_H - 15}" text-anchor="middle" font-size="12" fill="#a1a1aa">{f4(v)}</text>')
+    ticks = _ticks(min_x, max_x) if x_range is not None else (min_x, (min_x + max_x) / 2, max_x)
+    tick_text = (lambda v: f"{v:.2f}".replace("-0.00", "0.00")) if x_range is not None else f4
+    for v in ticks:
+        o.append(f'<text x="{gx(v):.1f}" y="{H_H - 15}" text-anchor="middle" font-size="18" fill="#71717a">{tick_text(v)}</text>')
     total = sum(counts)
     for i, c in enumerate(counts):
         x1, x2 = gx(bins[i]), gx(bins[i + 1])
