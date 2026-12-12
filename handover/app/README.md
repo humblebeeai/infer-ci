@@ -123,6 +123,10 @@ docker compose -f handover/app/compose.yaml up -d
 | `main.py` | The page (`/`), the run (`POST /evaluate`) and the report download (`/report/<id>.html`). |
 | `templates/` | `_results.html` is used by both the page and the report, so both show the same values. |
 | `requirements.lock` | Web dependencies with linux/arm64 hashes, installed after `../requirements.lock`. |
+| `qa.py` | End-to-end check of a running dashboard: every acceptance case on the screen and in the report, and the invalid inputs. `docker exec app-dashboard-1 python app/qa.py` |
+| `docs/design.md` | Screen design: flow, layout of each screen, display rules (A-1) |
+| `docs/test-report.md` | Test result report (C-1) |
+| `samples/` | Sample HTML reports: industrial, face, and a case with warnings and Unavailable values (B-3) |
 
 Results are kept in memory only (the last 50 runs, and the last 10 uploads so a file can be run again with another threshold or type without choosing it again). Nothing is written to disk.
 
