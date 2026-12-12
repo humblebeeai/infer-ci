@@ -4,61 +4,117 @@ title: binary_metric_ci
 
 # binary_metric_ci
 
-A binary metric with a percentile bootstrap confidence interval. Pass `groups` when the same person, patient, machine or image appears in several rows: the interval then resamples **groups**, not rows.
+A binary metric (accuracy, precision, recall, F1, specificity, NPV, FPR or Jaccard) with a confidence interval:
 
-Rows from the same group are not independent. If you resample rows one by one, the interval comes out too narrow.
+- **without `groups`**: the Wilson interval, which treats every event as independent. Right for one day of data.
+- **with `groups`**: a person-level bootstrap, which resamples whole people. Right when the same people appear many times, for example over a week or a month.
 
 ```python
-import numpy as np
 from infer_ci import binary_metric_ci
 
-# 10 people, 20 observations each; the last 2 people are wrong every time.
-y_true = np.tile([0, 1], 100)
-y_pred = y_true.copy()
-y_pred[-40:] = 1 - y_true[-40:]
-people = np.repeat(np.arange(10), 20)
-
-rows = binary_metric_ci(y_true, y_pred, "accuracy", n_resamples=2000, seed=82)
-rows.estimate                      # 0.8
-rows.ci_lower, rows.ci_upper       # 0.745, 0.850: rows treated as independent
-rows.resampling_unit               # "row"
-
-by_person = binary_metric_ci(y_true, y_pred, "accuracy", groups=people,
-                             n_resamples=2000, seed=82)
-by_person.estimate                 # 0.8
-by_person.ci_lower, by_person.ci_upper  # 0.5, 1.0
-by_person.resampling_unit, by_person.n_groups  # "group", 10
+day = binary_metric_ci(y_true, y_pred, "jaccard")                          # Wilson
+week = binary_metric_ci(y_true, y_pred, "jaccard", groups=person_id, seed=7)  # person-level
 ```
 
-The estimate is the same. The interval with `groups` is much wider, because the errors come from 2 of only 10 people: a new sample of 10 people could hold none of them, or several.
+## Example: attendance accuracy
+
+Attendance accuracy as a Jaccard score is matches ÷ (matches + late + early + missed + extra). Code one row per expected or recorded event:
+
+| Status | `y_true` | `y_pred` | Counts as |
+|---|---|---|---|
+| match (right person, on time) | 1 | 1 | TP |
+| late, early or missed | 1 | 0 | FN |
+| extra (recorded, but not expected) | 0 | 1 | FP |
+
+Absent people produce no row. Jaccard is then the share of rows that are matches.
+
+The data below has 30 people with an entry and an exit each day for 5 days, plus one extra record a day. The camera never recognises 2 people, and records 3 people late every morning; everyone else is matched.
+
+```python
+import pandas as pd
+from infer_ci import binary_metric_ci
+
+CODING = {"match": (1, 1), "late": (1, 0), "early": (1, 0), "missed": (1, 0), "extra": (0, 1)}
+rows = []
+for day in range(1, 6):
+    for p in range(30):
+        for event in ("in", "out"):
+            if p < 2:
+                status = "missed"
+            elif p < 5:
+                status = "late" if event == "in" else "match"
+            else:
+                status = "match"
+            rows.append((day, f"P{p:02d}", event, status))
+    rows.append((day, "P10", "in", "extra"))
+df = pd.DataFrame(rows, columns=["day", "person_id", "event", "status"])
+df["y_true"], df["y_pred"] = zip(*df["status"].map(CODING))
+```
+
+**One day: Wilson.** Each person appears once or twice, so the events are close to independent.
+
+```python
+day1 = df[df["day"] == 1]
+r = binary_metric_ci(day1["y_true"], day1["y_pred"], "jaccard")
+r.method                      # "wilson"
+r.estimate                    # 0.869 (53 matches of 61 rows)
+r.ci_lower, r.ci_upper        # 0.762, 0.932
+```
+
+**A week: pass `groups`.** The same 30 people appear 10 times each, and the errors come from the same 5 people every day.
+
+```python
+w = binary_metric_ci(df["y_true"], df["y_pred"], "jaccard", groups=df["person_id"], seed=7)
+w.method                      # "bootstrap_percentile"
+w.estimate                    # 0.869
+w.ci_lower, w.ci_upper        # 0.762, 0.967
+w.resampling_unit, w.n_groups # "group", 30
+```
+
+Wilson on the whole week would report **[0.826, 0.902]**, as if the 305 rows were 305 independent people. That interval is too narrow: a different 30 people could have fewer or more people the camera can't recognise.
 
 ## Parameters
 
 | Parameter | Meaning |
 |---|---|
 | `y_true`, `y_pred` | True and predicted labels, one per row. |
-| `metric` | `"accuracy"`, `"precision"`, `"recall"`, `"f1"`, `"specificity"`, `"npv"` or `"fpr"`. |
-| `groups` | Optional. One group ID per row (for example a person ID). Without it, each row is resampled on its own. |
-| `n_resamples` | Number of bootstrap resamples. Default 9,999. |
-| `seed` | Seed for the resampling. The seed actually used is recorded in the result. |
+| `metric` | `"accuracy"`, `"precision"`, `"recall"`, `"f1"`, `"specificity"`, `"npv"`, `"fpr"` or `"jaccard"` (TP ÷ (TP + FP + FN)). |
+| `groups` | Optional. One group ID per row, for example the person. Each bootstrap draw samples whole groups with replacement. |
+| `method` | `"wilson"` or `"bootstrap_percentile"`. Default: Wilson without `groups`, the bootstrap with `groups` and for F1. |
+| `n_resamples` | Bootstrap resamples. Default 9,999. Not used by Wilson. |
+| `seed` | Seed for the bootstrap. The seed actually used is recorded in the result. |
 | `confidence` | Confidence level. Default 0.95. |
 | `min_valid_ratio` | If fewer than this share of resamples define the metric, the interval is not reported (`LOW_VALID_RESAMPLES`). Default 0.9. |
 | `pos_label` | The positive class. Default 1. |
 
+`groups` with `method="wilson"` gives the Wilson interval and ignores the groups, with the `GROUPS_IGNORED` warning. F1 with `method="wilson"` raises a `ValueError`, because F1 is not a share of events.
+
 ## Result
 
-A `CIResult` with `estimate`, `ci_lower`, `ci_upper`, `n`, `n_resamples`, `n_valid`, `seed` and `warnings`. It also records how it was resampled: `resampling_unit` is `"row"` or `"group"`, and `n_groups` is the number of groups (or `None` without `groups`). `to_dict()` includes both.
+A `CIResult` with `estimate`, `ci_lower`, `ci_upper`, `method`, `n` and `warnings`.
+
+- **Wilson:** `to_dict()` adds `successes` and `events` (for Jaccard: matches, and the rows that count). `n_resamples`, `n_valid` and `seed` are `None`.
+- **Bootstrap:** `n_resamples`, `n_valid` and `seed` are set. `resampling_unit` is `"row"` or `"group"`, and `n_groups` is the number of groups.
 
 | Situation | Result | Warning |
 |---|---|---|
-| Only one group | Estimate only; `ci_lower`, `ci_upper`, `n_resamples` and `n_valid` are `None` | `SINGLE_PERSON` |
+| No events (for Jaccard: no TP, FP or FN) | Estimate `None`, never 0 | `ZERO_DENOMINATOR` |
+| Only one group | Estimate only; interval, `n_resamples` and `n_valid` are `None` | `SINGLE_PERSON` |
 | Too few resamples define the metric | Estimate kept; interval `None` | `LOW_VALID_RESAMPLES` |
-| The metric is undefined on the data (for example precision with no positive predictions) | Estimate `None` | `ZERO_DENOMINATOR` |
-| Only one class in `y_true` | Computed as usual | `SINGLE_CLASS` |
+| Only one class in `y_true` (not for Jaccard, which never uses true negatives) | Computed as usual | `SINGLE_CLASS` |
+| `groups` with `method="wilson"` | Wilson interval; the groups are ignored | `GROUPS_IGNORED` |
 
 See [Warning codes](../getting-started/error-codes.md) for what to do in each case.
 
-## Notes
+## How well the intervals hold
 
-- **Report the number of groups next to the interval.** With few groups, the interval is wide, and even then it can be slightly too narrow: in our [coverage study](../research/benchmarks.md), a person-level interval with about 20 persons covered the true value in about 90% of runs, not 95%.
-- `compare_models(..., groups=...)` uses the same resampling for both models, so the B − A difference is paired by group.
+In a simulation of 30 people over 10 days (an entry and an exit each), where each person has their own match rate, the 95% intervals contained the true attendance accuracy in:
+
+| Interval | Share of 1,000 runs |
+|---|---|
+| Person-level (`groups`) | 94.3% |
+| Wilson | 85.7% |
+
+With fewer people, even the person-level interval can be slightly too narrow: with about 20 persons it covered about 90% in our [coverage study](../research/benchmarks.md). Report the number of people next to the interval.
+
+`compare_models(..., groups=...)` uses the same resampling for both models, so the B − A difference is paired by person.
