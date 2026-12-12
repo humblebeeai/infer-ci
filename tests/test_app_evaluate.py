@@ -135,10 +135,11 @@ def test_rejected_file_gives_no_record(cfg, settings):
     assert record is None and v.file_error_code == "WRONG_COLUMNS"
 
 
-def test_warning_text_is_the_engines_own():
+def test_warning_text_is_the_engines_own(cfg, settings):
+    # cfg loads without ConfigVersionWarning: under pytest-xdist a warning whose
+    # class lives in run_config cannot be sent back to the main process.
     content = (HANDOVER / "tests" / "inputs" / "I3_zero_denominator.csv").read_bytes()
-    cfg = ev.run_config.load_config(HANDOVER / "config.yaml")
-    _, record = ev.evaluate(content, "industrial", "x.csv", cfg, ev.load_settings())
+    _, record = ev.evaluate(content, "industrial", "x.csv", cfg, settings)
     w = record["results"]["precision"]["model_b"]["warning_messages"][0]
     assert w == {"code": "ZERO_DENOMINATOR",
                  "message": ev.infer_ci.WARNING_MESSAGES["ZERO_DENOMINATOR"]}
