@@ -2,6 +2,8 @@
 
 Everything the prototype needs from the infer-ci team: the data, the settings, and the code that turns settings into results.
 
+New to this package? Start with [OVERVIEW.md](OVERVIEW.md). What was built and how it was checked: [REPORT.md](REPORT.md).
+
 | Path | Content |
 |---|---|
 | `config.yaml` | The run settings: bootstrap, data files and their SHA-256, face threshold, display rounding, versions |
@@ -10,6 +12,8 @@ Everything the prototype needs from the infer-ci team: the data, the settings, a
 | `Dockerfile` | Reference linux/arm64 image that installs the lock file and infer-ci, then runs the acceptance check |
 | `industrial/` | Model A vs model B on SECOM (A2), see its README |
 | `face/` | Synthetic face verification pairs and threshold (A4), see its README |
+| `OVERVIEW.md` | Start here: what the package is for, what is inside, where to begin, the terms used |
+| `REPORT.md` | What was built and how it was checked |
 | `tests/` | Acceptance cases, expected results and the comparison script (A8), see [Acceptance tests](#acceptance-tests) |
 | `app/` | The evaluation dashboard: upload a CSV, see the results with intervals and charts, save an HTML report. See [Dashboard](#dashboard) |
 
