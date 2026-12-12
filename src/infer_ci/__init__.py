@@ -1,7 +1,8 @@
-from .__version__ import __version__
+﻿from .__version__ import __version__
 
 # Core unified interface for confidence interval metrics
 from .evaluator import MetricEvaluator, evaluate_metric, TaskType
+from .report import CIResult, CIReportList, report
 
 # Import utility modules
 from .methods import *
@@ -46,6 +47,9 @@ __all__ = [
     'MetricEvaluator',
     'evaluate_metric',
     'TaskType',
+    'CIResult',
+    'CIReportList',
+    'report',
 
     # Classification metrics
     'accuracy_score', 'ppv_score', 'npv_score', 'tpr_score',
@@ -63,3 +67,4 @@ __all__ = [
     # Utility modules
     'methods', 'utils'
 ]
+
