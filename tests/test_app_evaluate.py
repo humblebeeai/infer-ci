@@ -52,6 +52,7 @@ DISPLAY = {"rounding": "half_up", "decimals": 4, "missing": "Unavailable", "keep
     (-0.12345, "-0.1235"),     # half away from zero
     (0.00005, "0.0001"),
     (-0.00004, "-0.0000"),     # a negative difference keeps its sign
+    (-1e-17, "0.0000"),        # floating-point noise is not a negative difference
     (-0.06666666666666665, "-0.0667"),
     (0.0006, "0.0006"),
     (0.1355, "0.1355"),
@@ -152,7 +153,8 @@ def test_warning_text_is_the_engines_own(cfg, settings):
     ("0.6", 0.6, None), (" 0.5112017260659496 ", 0.5112017260659496, None),
     ("-0.2", -0.2, None), ("1e-3", 0.001, None),
     ("abc", None, "not a number"), ("nan", None, "finite"), ("inf", None, "finite"),
-    ("0,6", None, "not a number"),
+    ("0,6", None, "not a number"), ("1_000", None, "not a number"), ("\u0663", None, "not a number"),
+    ("-inf", None, "finite"),
 ])
 def test_parse_threshold(text, value, error):
     got, message = ev.parse_threshold(text)

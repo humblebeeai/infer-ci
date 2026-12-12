@@ -39,7 +39,7 @@ if str(APP_DIR) not in sys.path:
 import infer_ci  # noqa: E402
 import run_config  # noqa: E402
 import distributions  # noqa: E402
-from validate import validate  # noqa: E402
+from validate import NUMBER, validate  # noqa: E402
 
 RECORD_VERSION = 1
 
@@ -69,6 +69,8 @@ def format_number(value, display):
     if value is None or (isinstance(value, float) and not math.isfinite(value)):
         return display["missing"]
     places = display["decimals"]
+    if abs(value) < 1e-12:  # floating-point noise of a difference (B - A), not a measurement
+        value = 0.0
     number = Decimal(repr(float(value)))
     rounded = number.quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP)
     text = f"{abs(rounded):f}"
@@ -125,12 +127,13 @@ def parse_threshold(text):
     text = (text or "").strip()
     if not text:
         return None, None
-    try:
-        value = float(text)
-    except ValueError:
-        return None, f"The threshold '{text}' is not a number"
+    if text.lower().lstrip("+-") in ("inf", "infinity", "nan"):
+        return None, f"The threshold '{text[:30]}' must be a finite number"
+    if not NUMBER.fullmatch(text):
+        return None, f"The threshold '{text[:30]}' is not a number"
+    value = float(text)
     if not math.isfinite(value):
-        return None, f"The threshold '{text}' must be a finite number"
+        return None, f"The threshold '{text[:30]}' must be a finite number"
     return value, None
 
 

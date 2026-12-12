@@ -68,7 +68,7 @@ def test_real_files_pass():
     (b"sample_id,y_true,pred_a\nA,1,1\n", "industrial", "WRONG_COLUMNS"),
     (b"sample_id,y_true,pred_a,pred_b,extra\nA,1,1,1,x\n", "industrial", "WRONG_COLUMNS"),
     (b"sample_id,y_true,pred_a,pred_b,pred_b\nA,1,1,1,1\n", "industrial", "REPEATED_COLUMN"),
-    (IND_HEADER.encode(), "face", "WRONG_COLUMNS"),
+    (IND_HEADER.encode(), "face", "WRONG_TYPE"),
     (b'sample_id,y_true,pred_a,pred_b\n"A,1,1,1\n', "industrial", None),  # see below
 ])
 def test_file_errors(content, kind, code):
@@ -112,7 +112,7 @@ def test_industrial_row_errors():
     text = IND_HEADER + (
         "A,1,1,1\n"        # line 2: fine
         "B,2,1,1\n"        # line 3: y_true not 0/1
-        "C,1,1.0,-1\n"     # line 4: two bad values
+        "C,1,0.5,-1\n"     # line 4: two bad values
         ",0,0,0\n"         # line 5: empty id
         "D,1,1\n"          # line 6: wrong field count
         "E,0,0,0\n"        # line 7: fine
@@ -184,10 +184,56 @@ def test_face_scores_are_exact():
     assert v.validate(path.read_bytes(), "face").data["score"].tolist() == exact
 
 
-def test_messages_name_the_value():
-    result = check(FACE_HEADER + "F1,P1,P2,maybe,0.1\nF2,P1,P2,False,0.2\n", "face")
-    (err,) = result.row_errors
-    assert "maybe" in err.message and "True or False" in err.message
+def test_face_messages_never_echo_cell_values():
+    """A shifted row can put a person key in any column: never repeat face cell text."""
+    result = check(FACE_HEADER + "p1,Kim,Lee,Park Soyeon,Choi\nF2,P1,P2,False,0.2\n", "face")
+    assert {e.code for e in result.row_errors} == {"NOT_BOOLEAN", "BAD_SCORE", "FLAG_CONFLICT"} - {"FLAG_CONFLICT"}
+    text = " ".join(e.message for e in result.row_errors)
+    assert "True or False" in text and not any(k in text for k in ("Kim", "Lee", "Park", "Choi"))
+
+
+def test_industrial_message_names_the_value():
+    (err,) = check(IND_HEADER + "A,maybe,1,1\nB,0,0,0\n", "industrial").row_errors
+    assert "maybe" in err.message and "0 or 1" in err.message
+
+
+def test_labels_written_as_floats_are_accepted():
+    result = check(IND_HEADER + "A,1.0,0.0,1\nB,0,1,0.0\n", "industrial")
+    assert result.row_errors == [] and result.data[["y_true", "pred_a", "pred_b"]].values.tolist() == [[1, 0, 1], [0, 1, 0]]
+
+
+@pytest.mark.parametrize("score", ["1_0", "\u0663", "inf", "nan", "0x1p-2", "1e", "--1"])
+def test_only_plain_numbers_are_scores(score):
+    result = check(FACE_HEADER + f"F1,P1,P2,False,{score}\nF2,P1,P2,False,0.2\n", "face")
+    assert [e.code for e in result.row_errors] == ["BAD_SCORE"]
+
+
+@pytest.mark.parametrize("score, value", [("0.42", 0.42), ("-1", -1.0), ("1e-3", 0.001), (".5", 0.5), ("+2.", 2.0)])
+def test_plain_numbers_are_read_exactly(score, value):
+    result = check(FACE_HEADER + f"F1,P1,P2,False,{score}\n", "face")
+    assert result.data["score"].tolist() == [value]
+
+
+def test_too_large_file_is_refused_before_parsing():
+    result = v.validate(b"x" * (v.MAX_BYTES + 1), "industrial")
+    assert result.file_error_code == "TOO_LARGE"
+
+
+def test_wrong_type_is_named():
+    result = check(FACE_HEADER + "F1,P1,P2,False,0.1\n", "industrial")
+    assert result.file_error_code == "WRONG_TYPE" and "Face verification" in result.file_error
+    result = check(IND_HEADER + "A,1,1,1\n", "face")
+    assert result.file_error_code == "WRONG_TYPE" and "Industrial AI" in result.file_error
+
+
+def test_trailing_comma_columns_are_ignored():
+    result = check("sample_id,y_true,pred_a,pred_b,\nA,1,1,1,\nB,0,0,0,\n", "industrial")
+    assert result.ok and result.row_errors == [] and result.n_used == 2
+
+
+def test_cp949_message_says_how_to_fix():
+    result = v.validate("sample_id,y_true,pred_a,pred_b\n불량,1,1,1\n".encode("cp949"), "industrial")
+    assert "CSV UTF-8" in result.file_error
 
 
 def test_unknown_kind():

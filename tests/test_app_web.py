@@ -164,7 +164,7 @@ def test_branding_and_charts_on_screen_and_report():
     report = report_of(page)
     assert results_block(report) == block and 'class="topbar"' in report
     face = results_block(client.post("/evaluate", data={"kind": "face", "use_sample": "1"}).text)
-    assert face.count('<svg class="chart"') == 1
+    assert face.count('<svg class="chart"') == 2  # FMR and FNMR each on their own axis
 
 
 def test_charts_skip_missing_values():
@@ -186,3 +186,42 @@ def test_no_histogram_where_no_interval():
     content = (HANDOVER / "tests" / "inputs" / "F3_single_person.csv").read_bytes()
     block = results_block(upload("face", content).text)
     assert block.count('class="hist"') == 1 and "No distribution" in block
+
+
+def test_model_a_and_b_histograms_share_the_axis():
+    block = results_block(client.post("/evaluate", data={"kind": "industrial", "use_sample": "1"}).text)
+    acc = block[block.index("Accuracy · Model A"):block.index("Accuracy · Difference")]
+    a, b = acc.split("Accuracy · Model B", 1)
+    ticks = lambda part: re.findall(r'fill="#71717a">([-0-9.]+)<', part)  # noqa: E731
+    assert ticks(a) and ticks(a) == ticks(b)
+
+
+def test_rerun_with_the_same_file_and_another_threshold():
+    content = (HANDOVER / "face" / "face_pairs.csv").read_bytes()
+    first = client.post("/evaluate", data={"kind": "face"},
+                        files={"file": ("pairs.csv", content, "text/csv")}).text
+    upload_id = re.search(r'name="upload_id" id="upload-id" value="([0-9a-f]+)"', first).group(1)
+    again = client.post("/evaluate", data={"kind": "face", "upload_id": upload_id, "threshold": "0.45"})
+    assert again.status_code == 200 and "pairs.csv" in again.text and "<strong>0.45</strong>" in again.text
+    assert "same file as the last run" in again.text  # the page offers it again
+    # the kept file can be re-run under the other type, e.g. after a wrong-type error
+    other = client.post("/evaluate", data={"kind": "industrial", "upload_id": upload_id})
+    assert other.status_code == 422 and "Select “Face verification”" in other.text
+    assert "same file as the last run" in other.text
+
+
+def test_oversized_request_is_refused():
+    big = b"sample_id,y_true,pred_a,pred_b\n" + b"S,1,0,1\n" * 1_200_000
+    resp = client.post("/evaluate", data={"kind": "industrial"}, files={"file": ("big.csv", big, "text/csv")})
+    assert resp.status_code == 413
+
+
+def test_report_is_standalone():
+    page = client.post("/evaluate", data={"kind": "industrial", "use_sample": "1"}).text
+    report = report_of(page)
+    assert "fonts.googleapis" not in report and 'href="/"' not in report
+
+
+def test_difference_chart_shows_the_direction():
+    block = results_block(client.post("/evaluate", data={"kind": "industrial", "use_sample": "1"}).text)
+    assert "model A higher" in block and "model B higher" in block

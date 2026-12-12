@@ -29,7 +29,11 @@ docker run --rm infer-dashboard check
 | `templates/` | `_results.html` is used by both the page and the report, so both show the same values. |
 | `requirements.lock` | Web dependencies with linux/arm64 hashes, installed after `../requirements.lock`. |
 
-Results are kept in memory only (the last 50 runs) and nothing is written to disk.
+Results are kept in memory only (the last 50 runs, and the last 10 uploads so a file can be run again with another threshold or type without choosing it again). Nothing is written to disk.
+
+Uploads over 8 MB are refused before they are read; 10,000 rows are well under 1 MB. Labels may be written `0`/`1` or `0.0`/`1.0`; scores must be plain decimal numbers. Messages about face rows never repeat the cell value, because a shifted row could put a person key in any column.
+
+The page shows four decimals on the 0–1 scale (`settings.yaml`), as the prototype checklist asks. `../config.yaml` still holds the handover's own display rule (three decimals, rates in percent), which `run_config.format_value` and the acceptance export use; the calculations are the same.
 
 ## Interim demo
 

@@ -70,15 +70,16 @@
 <p class="note">FMR is the share of impostor pairs (two different people) wrongly accepted as the same person. FNMR is the share of genuine pairs (the same person) wrongly rejected. The intervals resample persons.</p>
 {% endif %}
 <h3>Bootstrap distributions</h3>
-<p class="note">How the value varied over the {{ record.settings.n_resamples }} resamples that the confidence interval is taken from. Hover over a bar or a line for its value.</p>
+<p class="note">How the value varied over the {{ record.settings.n_resamples }} resamples that the confidence interval is taken from. Model A and model B share one axis per metric, so their positions can be compared directly. Hover over a bar or a line for its value.</p>
 {% set dists = record.distributions %}
 {% if record.kind == "industrial" %}
 {% for name, res in record.results.items() %}
 <details class="dist"{% if loop.first %} open{% endif %}>
   <summary>{{ metric_labels.get(name, name) }}</summary>
   <div class="hists">
+  {% set ab_range = shared_range(dists[name ~ ".model_a"], dists[name ~ ".model_b"]) %}
   {% for part, label in (("model_a", "Model A · " ~ record.models.model_a), ("model_b", "Model B · " ~ record.models.model_b), ("diff", "Difference B − A")) %}
-    {% set h = histogram(dists[name ~ "." ~ part], res[part], metric_labels.get(name, name) ~ " · " ~ label) %}
+    {% set h = histogram(dists[name ~ "." ~ part], res[part], metric_labels.get(name, name) ~ " · " ~ label, ab_range if part != "diff" else none) %}
     {% if h %}{{ h }}{% else %}<div class="hist-card hist-none">{{ metric_labels.get(name, name) }} · {{ label }}<br><span class="note">No distribution: the interval is {{ record.settings.display.missing }}.</span></div>{% endif %}
   {% endfor %}
   </div>
