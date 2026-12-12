@@ -11,6 +11,17 @@ Everything the prototype needs from the infer-ci team: the data, the settings, a
 | `industrial/` | Model A vs model B on SECOM (A2), see its README |
 | `face/` | Synthetic face verification pairs and threshold (A4), see its README |
 | `tests/` | Acceptance cases, expected results and the comparison script (A8), see [Acceptance tests](#acceptance-tests) |
+| `app/` | The evaluation dashboard: upload a CSV, see the results with intervals and charts, save an HTML report. See [Dashboard](#dashboard) |
+
+## Dashboard
+
+`app/` is a web page built on this package: choose the evaluation type and a CSV file, run it with the settings in `config.yaml`, see the results, and save them as an HTML report. It runs in Docker on linux/arm64:
+
+```bash
+docker compose -f handover/app/compose.yaml up --build     # open http://localhost:8000
+```
+
+The page shows null as “Unavailable” and every value with four decimals (`app/settings.yaml`); the display rule below is the one `run_config.py` exports. See [app/README.md](app/README.md) for the files, the checks on uploads and the demo steps.
 
 ## Install
 
