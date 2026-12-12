@@ -1,0 +1,122 @@
+{#- Results of one record. Used by the screen and by the HTML report, so both show the same. -#}
+{% macro value(text) -%}
+  {%- if text == record.settings.display.missing -%}<span class="missing">{{ text }}</span>{%- else -%}{{ text }}{%- endif -%}
+{%- endmacro %}
+
+{% macro cell(r) -%}
+  <div class="est">{{ value(r.display.estimate) }}</div>
+  <div class="ci">95% CI
+    {%- if r.ci_lower is none and r.ci_upper is none %} {{ value(record.settings.display.missing) }}
+    {%- else %} [{{ value(r.display.ci_lower) }}, {{ value(r.display.ci_upper) }}]{% endif %}</div>
+  <div class="nvalid">Valid resamples n_valid: {% if r.n_valid is none %}{{ value(record.settings.display.missing) }}{% else %}{{ r.n_valid }} / {{ r.n_resamples }}{% endif %}</div>
+  {%- for w in r.warning_messages %}<span class="badge" title="{{ w.message }}">{{ w.code }}</span>{% endfor %}
+{%- endmacro %}
+
+{% set inp = record.input %}
+<!-- results:start -->
+<div class="card flat">
+  <dl class="kv">
+    <dt>File</dt><dd>{{ inp.file_name }}</dd>
+    <dt>Rows used</dt><dd>{{ "{:,}".format(inp.n_used) }} / {{ "{:,}".format(inp.n_rows) }}
+      {%- if inp.n_rejected_rows %} · <strong style="color:var(--bad)">{{ inp.n_rejected_rows }} row{{ "s" if inp.n_rejected_rows != 1 }} left out</strong> (listed below){% endif %}</dd>
+    {% if record.kind == "industrial" %}
+    <dt>Model A</dt><dd>{{ record.models.model_a }}</dd>
+    <dt>Model B</dt><dd>{{ record.models.model_b }}</dd>
+    <dt>Positive class</dt><dd>{{ record.settings.pos_label }} (defect)</dd>
+    {% else %}
+    <dt>Threshold</dt><dd><strong>{{ record.settings.threshold }}</strong> (a pair is a match when score ≥ threshold)
+      {%- if record.threshold_source.changed_by_user %} · <strong style="color:var(--warn)">changed by the user; the configured threshold is {{ record.threshold_source.configured_threshold }}</strong>{% endif %}</dd>
+    {% endif %}
+    <dt>Confidence interval</dt><dd>95%, bootstrap percentile, {{ record.settings.n_resamples }} resamples, seed {{ record.settings.seed }}
+      ({{ "samples" if record.settings.resampling_unit == "row" else "persons" }} resampled)</dd>
+  </dl>
+</div>
+
+<div class="charts">
+{% for title, svg in charts(record) %}  <figure><figcaption>{{ title }}</figcaption>{{ svg }}</figure>
+{% endfor %}</div>
+
+{% if record.kind == "industrial" %}
+<h3>Model A vs model B (same samples)</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Metric</th><th>Model A · {{ record.models.model_a }}</th><th>Model B · {{ record.models.model_b }}</th><th>Difference B − A</th></tr></thead>
+  <tbody>
+  {% for name, res in record.results.items() %}
+    <tr>
+      <td><strong>{{ metric_labels.get(name, name) }}</strong></td>
+      <td class="num">{{ cell(res.model_a) }}</td>
+      <td class="num">{{ cell(res.model_b) }}</td>
+      <td class="num">{{ cell(res.diff) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="note">A positive B − A means model B is higher; a negative one means model A is higher. If the interval of the difference contains 0, this data cannot tell which model is better.</p>
+{% else %}
+<h3>Face verification error rates (threshold {{ record.settings.threshold }})</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Error rate</th><th>Value · 95% CI · n_valid</th><th>Errors / pairs</th><th>Persons</th></tr></thead>
+  <tbody>
+  {% for name, r in record.results.items() %}
+    <tr>
+      <td><strong>{{ rate_labels.get(name, name) }}</strong></td>
+      <td class="num">{{ cell(r) }}</td>
+      <td class="num">{{ "{:,}".format(r.n_errors) }} / {{ "{:,}".format(r.n_pairs) }}</td>
+      <td class="num">{{ r.n_persons }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="note">FMR is the share of impostor pairs (two different people) wrongly accepted as the same person. FNMR is the share of genuine pairs (the same person) wrongly rejected. The intervals resample persons.</p>
+{% endif %}
+<h3>Bootstrap distributions</h3>
+<p class="note">How the value varied over the {{ record.settings.n_resamples }} resamples that the confidence interval is taken from. Hover over a bar or a line for its value.</p>
+{% set dists = record.distributions %}
+{% if record.kind == "industrial" %}
+{% for name, res in record.results.items() %}
+<details class="dist"{% if loop.first %} open{% endif %}>
+  <summary>{{ metric_labels.get(name, name) }}</summary>
+  <div class="hists">
+  {% for part, label in (("model_a", "Model A · " ~ record.models.model_a), ("model_b", "Model B · " ~ record.models.model_b), ("diff", "Difference B − A")) %}
+    {% set h = histogram(dists[name ~ "." ~ part], res[part], metric_labels.get(name, name) ~ " · " ~ label) %}
+    {% if h %}{{ h }}{% else %}<div class="hist-card hist-none">{{ metric_labels.get(name, name) }} · {{ label }}<br><span class="note">No distribution: the interval is {{ record.settings.display.missing }}.</span></div>{% endif %}
+  {% endfor %}
+  </div>
+</details>
+{% endfor %}
+{% else %}
+<div class="hists two">
+{% for name, r in record.results.items() %}
+  {% set h = histogram(dists[name], r, name) %}
+  {% if h %}{{ h }}{% else %}<div class="hist-card hist-none">{{ name }}<br><span class="note">No distribution: the interval is {{ record.settings.display.missing }}.</span></div>{% endif %}
+{% endfor %}
+</div>
+{% endif %}
+
+<p class="note">Values are on the 0–1 scale, rounded half up to four decimals. A value that cannot be computed shows as “{{ record.settings.display.missing }}”, never as 0.</p>
+
+<h3>Warnings ({{ warning_summary|length }})</h3>
+{% if warning_summary %}
+<div class="warn-box"><div class="table-wrap"><table>
+  <thead><tr><th>Result</th><th>Code</th><th>Meaning</th></tr></thead>
+  <tbody>{% for where, code, message in warning_summary %}
+    <tr><td>{{ where }}</td><td><span class="badge">{{ code }}</span></td><td>{{ message }}</td></tr>
+  {% endfor %}</tbody>
+</table></div></div>
+{% else %}
+<p class="note">The engine returned no warnings.</p>
+{% endif %}
+
+<h3>Rows left out ({{ inp.n_rejected_rows }})</h3>
+{% if inp.row_errors %}
+<p class="note">These rows were left out of the calculation. Fix them in the file and run again to include them.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Line</th><th>Column</th><th>Reason</th></tr></thead>
+  <tbody>{% for e in inp.row_errors %}
+    <tr><td>{{ e.line }}</td><td>{{ e.column or "—" }}</td><td>{{ e.message }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}
+<p class="note">Every row was used.</p>
+{% endif %}
+<!-- results:end -->

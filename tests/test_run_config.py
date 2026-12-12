@@ -135,6 +135,18 @@ def test_runs_one_face_calculation(fast_cfg):
     assert (fmr["n_pairs"], fmr["n_persons"]) == (8000, 200) and fmr["seed"] == 42
 
 
+
+def test_evaluators_take_dataframes_and_match_the_file_runs(fast_cfg):
+    """The app passes uploaded data as a DataFrame; results must equal the file run."""
+    ind = {**fast_cfg, "industrial": {**fast_cfg["industrial"], "metrics": ["precision"]}}
+    face = {**fast_cfg, "face": {**fast_cfg["face"], "rates": ["FNMR"]}}
+    ind_df = rc.read_csv(HANDOVER / ind["industrial"]["data_file"])
+    face_df = rc.read_csv(HANDOVER / face["face"]["data_file"], float_columns=["score"])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        assert rc.evaluate_industrial(ind_df, ind) == rc.run_industrial(ind)
+        assert rc.evaluate_face(face_df, face) == rc.run_face(face)
+
 def exact_scores():
     import csv
     with open(HANDOVER / "face" / "face_pairs.csv", newline="") as f:

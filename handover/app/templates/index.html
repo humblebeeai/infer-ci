@@ -1,0 +1,162 @@
+<!doctype html>
+{% import "_brand.html" as brand with context %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infer · Evaluation Dashboard</title>
+{% include "_style.html" %}
+<style>
+  .form-card { max-width: 720px; margin: 0 auto; }
+  .form-card h1 { text-align:center; margin-bottom:24px; }
+  .field { margin-bottom: 18px; }
+  .field > label, .field-label { display:block; font-size:14px; font-weight:500; color:#374151; margin-bottom:6px; }
+  .kinds { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+  .kinds label { border:1px solid #d1d5db; border-radius:8px; padding:10px 12px; cursor:pointer; background:#fff; font-size:14px; }
+  .kinds input { accent-color: var(--accent); margin-right:6px; }
+  .kinds label:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .settings { display:none; }
+  .file-row { display:flex; align-items:center; gap:12px; border:1px solid #d1d5db; border-radius:8px; padding:8px 12px; }
+  .file-row .pick { flex-shrink:0; padding:7px 14px; border-radius:6px; border:1px solid #d1d5db; background:#f9fafb; font:inherit; font-size:14px; font-weight:500; color:#374151; cursor:pointer; }
+  .file-row .pick:hover { background:#f3f4f6; }
+  .file-name { font-size:14px; color:#4b5563; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .label-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .sample { font-size:12px; font-weight:500; color:var(--accent-dark); display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .sample input { accent-color: var(--accent); }
+  .settings-box { background:#f9fafb; border:1px solid var(--line); border-radius:10px; padding:12px 14px; font-size:14px; }
+  .threshold-input { width:22ch; font:inherit; padding:5px 9px; border:1px solid #d1d5db; border-radius:6px; }
+  .threshold-input:focus, .pick:focus, .submit:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  button.link { background:none; border:0; color:var(--accent-dark); padding:4px 6px; font:inherit; font-size:13px; font-weight:500; cursor:pointer; }
+  .submit { width:100%; background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 16px; font:inherit; font-weight:600; cursor:pointer; transition: background .15s; }
+  .submit:hover { background:var(--accent-dark); }
+  .submit:disabled { opacity:.5; cursor:not-allowed; }
+  .button { background:var(--accent); color:#fff; border-radius:8px; padding:9px 18px; font-weight:600; text-decoration:none; display:inline-block; }
+  .button:hover { background:var(--accent-dark); }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  @media (max-width: 560px) { .kinds { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+{{ brand.header("Evaluation dashboard · prototype") }}
+<main>
+  <form class="card form-card no-print" method="post" action="/evaluate" enctype="multipart/form-data" id="form">
+    <h1>Evaluate</h1>
+
+    <div class="field">
+      <span class="field-label">Evaluation type</span>
+      <div class="kinds">
+        <label><input type="radio" name="kind" value="industrial" {% if kind == "industrial" %}checked{% endif %}>
+          <strong>Industrial AI</strong> · compare two models<br><span class="note">Accuracy, precision, recall and F1 of models A and B on the same samples</span></label>
+        <label><input type="radio" name="kind" value="face" {% if kind == "face" %}checked{% endif %}>
+          <strong>Face verification</strong> · error rates<br><span class="note">FMR and FNMR at a threshold, with person-level intervals</span></label>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="label-row">
+        <label class="field-label" for="file" style="margin:0">Upload CSV file</label>
+        <label class="sample"><input type="checkbox" name="use_sample" value="1" id="use-sample" {% if use_sample %}checked{% endif %}> Use sample file</label>
+      </div>
+      <div class="file-row">
+        <input type="file" id="file" name="file" accept=".csv,text/csv" hidden>
+        <button type="button" class="pick" id="pick">Choose file</button>
+        <span class="file-name" id="file-name">No file selected</span>
+      </div>
+      <p class="note settings" data-kind="industrial" style="margin:6px 0 0">Columns <code>sample_id, y_true, pred_a, pred_b</code> · values 0 or 1 (1 = defect) · up to {{ "{:,}".format(max_rows) }} rows · UTF-8</p>
+      <p class="note settings" data-kind="face" style="margin:6px 0 0">Columns <code>pair_id, person_a_key, person_b_key, same_person, score</code> · same_person True/False · up to {{ "{:,}".format(max_rows) }} pairs · UTF-8 · synthetic data only</p>
+    </div>
+
+    <div class="field">
+      <span class="field-label">Settings</span>
+      <div class="settings-box">
+        {% set b = cfg.bootstrap %}
+        <dl class="kv">
+          <dt>Confidence interval</dt><dd>95% bootstrap percentile · {{ b.n_resamples }} resamples · seed {{ b.seed }}</dd>
+        </dl>
+        <dl class="kv settings" data-kind="industrial" style="margin-top:6px">
+          <dt>Model A</dt><dd>{{ cfg.industrial.model_a }}</dd>
+          <dt>Model B</dt><dd>{{ cfg.industrial.model_b }}</dd>
+          <dt>Positive class</dt><dd>{{ cfg.industrial.pos_label }} (defect)</dd>
+          <dt>Metrics</dt><dd>{% for m in cfg.industrial.metrics %}{{ metric_labels.get(m, m) }}{% if not loop.last %}, {% endif %}{% endfor %} · difference B − A</dd>
+          <dt>Resampling unit</dt><dd>sample</dd>
+        </dl>
+        <dl class="kv settings" data-kind="face" style="margin-top:6px">
+          <dt><label for="threshold">Threshold</label></dt>
+          <dd><input type="text" inputmode="decimal" id="threshold" name="threshold" class="threshold-input" autocomplete="off"
+                     value="{{ threshold_text or cfg.face.threshold }}">
+            <button type="button" id="reset-threshold" class="link">Reset to {{ cfg.face.threshold }}</button>
+            <div class="note">A pair is a match when score ≥ threshold. The configured threshold gives FMR 0.001 on the calibration pairs.</div></dd>
+          <dt>Error rates</dt><dd>FMR, FNMR</dd>
+          <dt>Resampling unit</dt><dd>person</dd>
+        </dl>
+        <p class="note" style="margin:8px 0 0">Other settings are fixed in config.yaml. Values show four decimals; a value that cannot be computed shows as “{{ missing_text }}”.
+        {%- if running_versions.infer_ci != expected_versions.infer_ci %} <span style="color:var(--warn)">Engine {{ running_versions.infer_ci }} (expected {{ expected_versions.infer_ci }}).</span>{% endif %}</p>
+      </div>
+    </div>
+
+    <button type="submit" class="submit" id="run">Run evaluation</button>
+  </form>
+
+  {% if threshold_error %}
+  <div class="error-box form-card" role="alert"><strong>Error:</strong> {{ threshold_error }}. Enter a number such as {{ cfg.face.threshold }}.</div>
+  {% endif %}
+  {% if form_error %}
+  <div class="error-box form-card" role="alert"><strong>Error:</strong> {{ form_error }}</div>
+  {% endif %}
+
+  {% if validation and not validation.ok %}
+  <div class="error-box form-card" role="alert">
+    <strong>Error:</strong> the file cannot be used{% if file_name %} ({{ file_name }}){% endif %}.<br>
+    <span style="font-size:14px"><strong>Details:</strong> {{ validation.file_error }}</span>
+    {% if validation.row_errors %}
+    <div class="scroll" style="margin-top:8px"><table>
+      <thead><tr><th>Line</th><th>Column</th><th>What to fix</th></tr></thead>
+      <tbody>{% for e in validation.row_errors %}<tr><td>{{ e.line }}</td><td>{{ e.column or "—" }}</td><td>{{ e.message }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if record %}
+  <section class="card" id="results">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Results · {{ "Industrial AI model comparison" if record.kind == "industrial" else "Face verification error rates" }}</h2>
+      <a class="button no-print" href="/report/{{ run_id }}.html">Save as HTML report</a>
+    </div>
+    {% include "_results.html" %}
+    {% include "_run_info.html" %}
+  </section>
+  {% endif %}
+</main>
+{{ brand.footer() }}
+<script>
+  const form = document.getElementById("form");
+  const fileInput = document.getElementById("file");
+  const sample = document.getElementById("use-sample");
+  const fileName = document.getElementById("file-name");
+  const run = document.getElementById("run");
+  const SAMPLES = {{ sample_names|tojson }};
+  const kindNow = () => form.querySelector("input[name=kind]:checked").value;
+  function refresh() {
+    const kind = kindNow();
+    document.querySelectorAll(".settings").forEach(el => {
+      el.style.display = el.dataset.kind === kind ? (el.tagName === "DL" ? "grid" : "block") : "none";
+    });
+    if (sample.checked) fileName.textContent = SAMPLES[kind] + " (sample)";
+    else fileName.textContent = fileInput.files.length ? fileInput.files[0].name : "No file selected";
+    run.disabled = !(sample.checked || fileInput.files.length);
+  }
+  document.getElementById("pick").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", () => { if (fileInput.files.length) sample.checked = false; refresh(); });
+  sample.addEventListener("change", () => { if (sample.checked) fileInput.value = ""; refresh(); });
+  form.querySelectorAll("input[name=kind]").forEach(r => r.addEventListener("change", refresh));
+  document.getElementById("reset-threshold").addEventListener("click", () => {
+    document.getElementById("threshold").value = "{{ cfg.face.threshold }}";
+  });
+  form.addEventListener("submit", () => { run.disabled = true; run.textContent = "Processing…"; });
+  window.addEventListener("pageshow", () => { run.textContent = "Run evaluation"; refresh(); });
+  refresh();
+  {% if record %}document.getElementById("results").scrollIntoView();{% endif %}
+</script>
+</body>
+</html>
