@@ -68,3 +68,20 @@ __all__ = [
     'methods', 'utils'
 ]
 
+
+from .integrations import (
+    CIScorer,
+    log_ci_result_mlflow,
+    log_ci_result_wandb,
+    make_ci_scorer,
+)
+
+__all__ = [
+    item for item in __all__
+    if item not in {"CIScorer", "make_ci_scorer", "log_ci_result_mlflow", "log_ci_result_wandb"}
+] + [
+    "CIScorer",
+    "make_ci_scorer",
+    "log_ci_result_mlflow",
+    "log_ci_result_wandb",
+]

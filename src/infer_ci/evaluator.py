@@ -1,4 +1,4 @@
-"""
+﻿"""
 Unified evaluator for classification and regression metrics with confidence intervals.
 
 This module provides a single interface for computing metrics with confidence intervals
@@ -185,6 +185,7 @@ class MetricEvaluator:
         """
         task_str = task.value if isinstance(task, TaskType) else task.lower()
 
+
         if task_str == 'classification':
             return list(self.classification_metrics.keys())
         elif task_str == 'regression':
@@ -208,6 +209,7 @@ class MetricEvaluator:
         List[str]: List of available method names
         """
         task_str = task.value if isinstance(task, TaskType) else task.lower()
+
 
         if task_str == 'classification':
             return self.classification_methods
@@ -298,6 +300,7 @@ class MetricEvaluator:
 
         # Validate and normalize task type
         task_str = task.value if isinstance(task, TaskType) else task.lower()
+
         if task_str not in ['classification', 'regression', 'detection']:
             raise ValueError(f"Unknown task type: {task}. Use 'classification', 'regression', or 'detection'")
 
@@ -359,6 +362,19 @@ class MetricEvaluator:
             if method not in self.regression_methods:
                 available = ', '.join(self.regression_methods)
                 raise ValueError(f"Unknown regression method: {method}. Available: {available}")
+
+        kwargs.pop("pred_col", None)
+        import pandas as pd
+        from .integrations import extract_xy_from_dataframe
+        if isinstance(y_true, pd.DataFrame):
+            df_input = y_true
+            if isinstance(y_pred, str) and y_pred in df_input.columns:
+                true_col = y_pred
+                pred_col = "pred" if "pred" in df_input.columns else [c for c in df_input.columns if c != true_col][0]
+            else:
+                true_col = "label" if "label" in df_input.columns else df_input.columns[0]
+                pred_col = "pred" if "pred" in df_input.columns else df_input.columns[-1]
+            y_true, y_pred = extract_xy_from_dataframe(df_input, y_true=true_col, y_pred=pred_col)
 
         # Set default kwargs for different methods
         if method.startswith('bootstrap') and 'n_resamples' not in kwargs:
