@@ -55,3 +55,6 @@ Documentation = "https://infer.humblebee.ai"
 Repository = "https://github.com/humblebeeai/infer-ci.git"
 Issues = "https://github.com/humblebeeai/infer-ci/issues"
 Changelog = "https://github.com/humblebeeai/infer-ci/blob/main/CHANGELOG.md"
+
+[project.scripts]
+infer-ci = "infer_ci.cli:main"
