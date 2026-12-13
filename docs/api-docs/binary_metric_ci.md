@@ -118,3 +118,7 @@ In a simulation of 30 people over 10 days (an entry and an exit each), where eac
 With fewer people, even the person-level interval can be slightly too narrow: with about 20 persons it covered about 90% in our [coverage study](../research/benchmarks.md). Report the number of people next to the interval.
 
 `compare_models(..., groups=...)` uses the same resampling for both models, so the B − A difference is paired by person.
+
+## Jaccard rows without groups
+
+The row-level bootstrap here (`method="bootstrap_percentile"` without `groups`) resamples every row, also true negatives (0, 0). `jaccard_score` with a bootstrap method resamples only the rows that count (TP, FP, FN). With true-negative rows the two intervals can differ: the estimate is the same, but each resample here has a different number of rows that count. Attendance rows have no true negatives (absent people produce no row), so both give the same interval there, up to the random draws.
