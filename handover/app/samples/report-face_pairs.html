@@ -1,0 +1,488 @@
+<!doctype html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infer · Evaluation report · Face verification error rates</title>
+<style>
+  :root { --ink:#171717; --muted:#6b7280; --line:#e5e7eb; --bg:#f9fafb; --card:#fff;
+          --accent:#f59e0b; --accent-dark:#d97706; --accent-soft:#fef3c7;
+          --bad:#b42318; --bad-bg:#fef2f2; --warn:#a16207; --warn-bg:#fefce8; --warn-line:#fde68a;
+          --dark:#18181b; --dark-line:#27272a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", Arial, sans-serif; color:var(--ink); background:var(--bg);
+         line-height:1.5; font-size:15px; min-height:100vh; display:flex; flex-direction:column; }
+  a { color: var(--accent-dark); }
+  .topbar { position: sticky; top:0; z-index:10; background: rgba(24,24,27,.96); border-bottom:1px solid var(--dark-line); }
+  .topbar-inner, .footbar-inner { max-width:1120px; margin:0 auto; padding:0 24px; display:flex; align-items:center; gap:16px; }
+  .topbar-inner { height:64px; }
+  .brand { display:flex; align-items:center; gap:8px; color:#fff; text-decoration:none; font-weight:700; font-size:20px; letter-spacing:-.01em; }
+  .brand.small { font-size:17px; }
+  .logo-tile { background:var(--accent); border-radius:8px; display:inline-flex; align-items:center; justify-content:center; }
+  .topbar-sub { color:#d4d4d8; font-size:14px; font-weight:500; }
+  .topbar-link { margin-left:auto; color:#d4d4d8; font-size:14px; font-weight:500; text-decoration:none; }
+  .topbar-link:hover, .footbar a:hover { color: var(--accent); }
+  .footbar { margin-top:auto; background:var(--dark); border-top:1px solid var(--dark-line); color:#a1a1aa; font-size:14px; padding:28px 0; }
+  .footbar-inner { justify-content:space-between; flex-wrap:wrap; }
+  .footbar a { color:#a1a1aa; text-decoration:none; }
+  main { width:100%; max-width:1120px; margin:0 auto; padding:32px 16px 64px; }
+  h1 { font-size:28px; font-weight:700; margin:0 0 6px; color:#1f2937; letter-spacing:-.01em; }
+  h2 { font-size:18px; margin:28px 0 10px; color:#1f2937; }
+  h3 { font-size:15px; margin:20px 0 8px; color:#1f2937; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border-radius:16px; box-shadow: 0 20px 25px -5px rgba(0,0,0,.08), 0 8px 10px -6px rgba(0,0,0,.06);
+          padding: 24px 28px; margin: 16px 0; }
+  .card.flat { box-shadow:none; border:1px solid var(--line); padding:16px 18px; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; vertical-align: top; }
+  th { background: #f3f4f6; font-weight: 600; font-size: 13px; color: #374151; }
+  td.num { white-space: nowrap; }
+  .est { font-size: 17px; font-weight: 600; }
+  .nvalid { color: var(--muted); font-size: 13px; }
+  .missing { color: var(--bad); font-weight: 600; }
+  .badge { display:inline-block; font-size:12px; font-weight:600; padding:1px 8px; border-radius:999px;
+           background: var(--accent-soft); color: #92400e; border:1px solid var(--warn-line); margin: 4px 4px 0 0; }
+  .error-box { background: var(--warn-bg); border: 1px solid var(--warn-line); color: #854d0e; border-radius: 10px; padding: 14px 16px; margin: 16px 0; }
+  .warn-box { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px; padding: 12px 16px; margin: 12px 0; }
+  .kv { display:grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; word-break: break-word; }
+  .scroll { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background:#fff; }
+  .note { color: var(--muted); font-size: 13px; }
+  .table-wrap { overflow-x: auto; }
+  .chart { width:100%; height:auto; display:block; }
+  .charts { display:grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap:12px 24px; }
+  .charts figure { margin:0; max-width:640px; min-width:0; }
+  .card, .table-wrap, .hists > *, details.dist { min-width:0; max-width:100%; }
+  .charts figcaption { font-size:13px; font-weight:600; color:#374151; margin-bottom:4px; }
+  .hists { display:grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap:12px; margin:10px 0 4px; }
+  .hist-card { position:relative; background:#fff; border:1px solid #e4e4e7; border-radius:12px; box-shadow:0 1px 2px rgba(0,0,0,.05); padding:14px; }
+  .hist-none { color:#3f3f46; font-weight:600; font-size:14px; min-height:120px; }
+  .hist-pill { position:absolute; top:12px; right:12px; background:#fffbeb; color:#b45309; border:1px solid #fef3c7; border-radius:999px; padding:2px 10px; font-size:11px; font-weight:500; }
+  .hist-title { font-size:13px; font-weight:600; color:#3f3f46; padding-right:150px; min-height:20px; }
+  .hist { width:100%; height:auto; display:block; user-select:none; }
+  .hist .bar { fill:#fbbf24; transition: fill .2s; cursor:help; }
+  .hist .bar:hover { fill:#d97706; }
+  .hist .mark { cursor:help; }
+  .hist .mark:hover line { stroke-width:3; stroke:#b45309; }
+  .hist-legend { font-size:12px; color:#71717a; }
+  details.dist { border:1px solid var(--line); border-radius:10px; padding:8px 12px; margin:8px 0; background:#fff; }
+  details.dist summary { font-weight:600; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+  details summary { cursor:pointer; }
+  @media (max-width: 560px) { .charts { grid-template-columns: 1fr; } .card { padding:16px; } main { padding:16px 12px 40px; } .topbar-sub { display:none; } .topbar-inner, .footbar-inner { padding:0 16px; } .kv { grid-template-columns: 1fr; gap:0 0; } .kv dt { margin-top:6px; } .hist-title { padding-right:0; margin-top:22px; } }
+  @media print { body { background:#fff; } .no-print { display:none; } .scroll { max-height:none; } .card { box-shadow:none; border:1px solid var(--line); } }
+</style>
+<style>.topbar { position: static; }</style>
+</head>
+<body>
+<nav class="topbar">
+  <div class="topbar-inner">
+    <span class="brand"><span class="logo-tile" style="width:32px;height:32px">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 21h18"/><path d="M3 21V3"/><path d="M3 21C6 21 8 5 12 5s6 16 9 16"/>
+  </svg>
+</span><span>Infer</span></span>
+    <span class="topbar-sub">Evaluation report</span>
+    <a class="topbar-link" href="https://humblebeeai.github.io/infer-ci/">Documentation</a>
+  </div>
+</nav>
+<main>
+  <section class="card">
+    <h1>Face verification error rates</h1>
+    <p class="sub">Run at 2026-12-12T06:16:57+00:00 (UTC) · Result ID <code>a23247b99c517691</code> · Generated from the same result record as the screen</p>
+    
+
+
+
+
+<!-- results:start -->
+<div class="card flat">
+  <dl class="kv">
+    <dt>File</dt><dd>face_pairs.csv</dd>
+    <dt>Rows used</dt><dd>10,000 / 10,000</dd>
+    
+    <dt>Threshold</dt><dd><strong>0.5112017260659496</strong> (a pair is a match when score ≥ threshold)</dd>
+    
+    <dt>Confidence interval</dt><dd>95%, bootstrap percentile, 9999 resamples, seed 42
+      (persons resampled)</dd>
+  </dl>
+</div>
+
+<div class="charts">
+  <figure><figcaption>FMR, 95% CI (axis 0 to 0.003)</figcaption><svg class="chart" viewBox="0 0 560 76" role="img" aria-label="FMR with 95% confidence interval" xmlns="http://www.w3.org/2000/svg"><title>FMR with 95% confidence interval</title><line x1="130.0" x2="130.0" y1="8" y2="46" stroke="#e5e7eb"/><text x="130.0" y="62" text-anchor="middle" font-size="12" fill="#6b7280">0</text><line x1="265.3" x2="265.3" y1="8" y2="46" stroke="#e5e7eb"/><text x="265.3" y="62" text-anchor="middle" font-size="12" fill="#6b7280">0.001</text><line x1="400.7" x2="400.7" y1="8" y2="46" stroke="#e5e7eb"/><text x="400.7" y="62" text-anchor="middle" font-size="12" fill="#6b7280">0.002</text><line x1="536.0" x2="536.0" y1="8" y2="46" stroke="#e5e7eb"/><text x="536.0" y="62" text-anchor="middle" font-size="12" fill="#6b7280">0.003</text><text x="120" y="32.0" text-anchor="end" font-size="13" fill="#374151">FMR</text><line x1="130.0" x2="384.5" y1="28.0" y2="28.0" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/><circle cx="214.6" cy="28.0" r="5" fill="#f59e0b" stroke="#fff" stroke-width="1.5"/></svg></figure>
+  <figure><figcaption>FNMR, 95% CI (axis 0 to 0.2)</figcaption><svg class="chart" viewBox="0 0 560 76" role="img" aria-label="FNMR with 95% confidence interval" xmlns="http://www.w3.org/2000/svg"><title>FNMR with 95% confidence interval</title><line x1="130.0" x2="130.0" y1="8" y2="46" stroke="#e5e7eb"/><text x="130.0" y="62" text-anchor="middle" font-size="12" fill="#6b7280">0</text><line x1="231.5" x2="231.5" y1="8" y2="46" stroke="#e5e7eb"/><text x="231.5" y="62" text-anchor="middle" font-size="12" fill="#6b7280">0.05</text><line x1="333.0" x2="333.0" y1="8" y2="46" stroke="#e5e7eb"/><text x="333.0" y="62" text-anchor="middle" font-size="12" fill="#6b7280">0.1</text><line x1="434.5" x2="434.5" y1="8" y2="46" stroke="#e5e7eb"/><text x="434.5" y="62" text-anchor="middle" font-size="12" fill="#6b7280">0.15</text><line x1="536.0" x2="536.0" y1="8" y2="46" stroke="#e5e7eb"/><text x="536.0" y="62" text-anchor="middle" font-size="12" fill="#6b7280">0.2</text><text x="120" y="32.0" text-anchor="end" font-size="13" fill="#374151">FNMR</text><line x1="353.3" x2="460.9" y1="28.0" y2="28.0" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/><circle cx="405.1" cy="28.0" r="5" fill="#f59e0b" stroke="#fff" stroke-width="1.5"/></svg></figure>
+</div>
+
+
+<h3>Face verification error rates (threshold 0.5112017260659496)</h3>
+<div class="table-wrap"><table>
+  <thead><tr><th>Error rate</th><th>Value · 95% CI · n_valid</th><th>Errors / pairs</th><th>Persons</th></tr></thead>
+  <tbody>
+  
+    <tr>
+      <td><strong>FMR · false match rate (different people accepted as the same person)</strong></td>
+      <td class="num"><div class="est">0.0006</div>
+  <div class="ci">95% CI [0.0000, 0.0019]</div>
+  <div class="nvalid">Valid resamples n_valid: 9999 / 9999</div></td>
+      <td class="num">5 / 8,000</td>
+      <td class="num">200</td>
+    </tr>
+  
+    <tr>
+      <td><strong>FNMR · false non-match rate (the same person rejected)</strong></td>
+      <td class="num"><div class="est">0.1355</div>
+  <div class="ci">95% CI [0.1100, 0.1630]</div>
+  <div class="nvalid">Valid resamples n_valid: 9999 / 9999</div></td>
+      <td class="num">271 / 2,000</td>
+      <td class="num">200</td>
+    </tr>
+  
+  </tbody>
+</table></div>
+<p class="note">FMR is the share of impostor pairs (two different people) wrongly accepted as the same person. FNMR is the share of genuine pairs (the same person) wrongly rejected. The intervals resample persons.</p>
+
+<h3>Bootstrap distributions</h3>
+<p class="note">How the value varied over the 9999 resamples that the confidence interval is taken from. Model A and model B share one axis per metric, so their positions can be compared directly. Hover over a bar or a line for its value.</p>
+
+
+<div class="hists two">
+
+  
+  <div class="hist-card"><span class="hist-pill">Bootstrap distribution</span><div class="hist-title">FMR</div><svg class="hist" viewBox="0 0 600 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bootstrap distribution of FMR"><defs><marker id="h604a06c2e6l" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8" fill="none" stroke="#d97706"/></marker><marker id="h604a06c2e6r" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="none" stroke="#d97706"/></marker></defs><line x1="40" y1="300.0" x2="560" y2="300.0" stroke="#e4e4e7"/><line x1="40" y1="235.0" x2="560" y2="235.0" stroke="#e4e4e7"/><line x1="40" y1="170.0" x2="560" y2="170.0" stroke="#e4e4e7"/><line x1="40" y1="105.0" x2="560" y2="105.0" stroke="#e4e4e7"/><line x1="40" y1="40.0" x2="560" y2="40.0" stroke="#e4e4e7"/><text x="40.0" y="335" text-anchor="middle" font-size="18" fill="#71717a">0.0000</text><text x="300.0" y="335" text-anchor="middle" font-size="18" fill="#71717a">0.0021</text><text x="560.0" y="335" text-anchor="middle" font-size="18" fill="#71717a">0.0043</text><rect class="bar" x="40.00" y="111.68" width="12.00" height="188.32" rx="1"><title>Range 0.0000 – 0.0001: 938 of 9999 resamples</title></rect><rect class="bar" x="53.00" y="120.11" width="12.00" height="179.89" rx="1"><title>Range 0.0001 – 0.0002: 896 of 9999 resamples</title></rect><rect class="bar" x="66.00" y="40.00" width="12.00" height="260.00" rx="1"><title>Range 0.0002 – 0.0003: 1295 of 9999 resamples</title></rect><rect class="bar" x="79.00" y="77.14" width="12.00" height="222.86" rx="1"><title>Range 0.0003 – 0.0004: 1110 of 9999 resamples</title></rect><rect class="bar" x="92.00" y="65.50" width="12.00" height="234.50" rx="1"><title>Range 0.0004 – 0.0005: 1168 of 9999 resamples</title></rect><rect class="bar" x="105.00" y="146.41" width="12.00" height="153.59" rx="1"><title>Range 0.0005 – 0.0006: 765 of 9999 resamples</title></rect><rect class="bar" x="118.00" y="205.44" width="12.00" height="94.56" rx="1"><title>Range 0.0006 – 0.0007: 471 of 9999 resamples</title></rect><rect class="bar" x="131.00" y="178.73" width="12.00" height="121.27" rx="1"><title>Range 0.0007 – 0.0009: 604 of 9999 resamples</title></rect><rect class="bar" x="144.00" y="194.19" width="12.00" height="105.81" rx="1"><title>Range 0.0009 – 0.0010: 527 of 9999 resamples</title></rect><rect class="bar" x="157.00" y="192.79" width="12.00" height="107.21" rx="1"><title>Range 0.0010 – 0.0011: 534 of 9999 resamples</title></rect><rect class="bar" x="170.00" y="219.49" width="12.00" height="80.51" rx="1"><title>Range 0.0011 – 0.0012: 401 of 9999 resamples</title></rect><rect class="bar" x="183.00" y="236.15" width="12.00" height="63.85" rx="1"><title>Range 0.0012 – 0.0013: 318 of 9999 resamples</title></rect><rect class="bar" x="196.00" y="266.67" width="12.00" height="33.33" rx="1"><title>Range 0.0013 – 0.0014: 166 of 9999 resamples</title></rect><rect class="bar" x="209.00" y="272.09" width="12.00" height="27.91" rx="1"><title>Range 0.0014 – 0.0015: 139 of 9999 resamples</title></rect><rect class="bar" x="222.00" y="267.27" width="12.00" height="32.73" rx="1"><title>Range 0.0015 – 0.0016: 163 of 9999 resamples</title></rect><rect class="bar" x="235.00" y="279.12" width="12.00" height="20.88" rx="1"><title>Range 0.0016 – 0.0017: 104 of 9999 resamples</title></rect><rect class="bar" x="248.00" y="279.72" width="12.00" height="20.28" rx="1"><title>Range 0.0017 – 0.0018: 101 of 9999 resamples</title></rect><rect class="bar" x="261.00" y="283.54" width="12.00" height="16.46" rx="1"><title>Range 0.0018 – 0.0019: 82 of 9999 resamples</title></rect><rect class="bar" x="274.00" y="287.55" width="12.00" height="12.45" rx="1"><title>Range 0.0019 – 0.0020: 62 of 9999 resamples</title></rect><rect class="bar" x="287.00" y="294.38" width="12.00" height="5.62" rx="1"><title>Range 0.0020 – 0.0021: 28 of 9999 resamples</title></rect><rect class="bar" x="300.00" y="292.77" width="12.00" height="7.23" rx="1"><title>Range 0.0021 – 0.0022: 36 of 9999 resamples</title></rect><rect class="bar" x="313.00" y="294.38" width="12.00" height="5.62" rx="1"><title>Range 0.0022 – 0.0024: 28 of 9999 resamples</title></rect><rect class="bar" x="326.00" y="296.79" width="12.00" height="3.21" rx="1"><title>Range 0.0024 – 0.0025: 16 of 9999 resamples</title></rect><rect class="bar" x="339.00" y="296.99" width="12.00" height="3.01" rx="1"><title>Range 0.0025 – 0.0026: 15 of 9999 resamples</title></rect><rect class="bar" x="352.00" y="298.39" width="12.00" height="1.61" rx="1"><title>Range 0.0026 – 0.0027: 8 of 9999 resamples</title></rect><rect class="bar" x="365.00" y="299.20" width="12.00" height="0.80" rx="1"><title>Range 0.0027 – 0.0028: 4 of 9999 resamples</title></rect><rect class="bar" x="378.00" y="299.00" width="12.00" height="1.00" rx="1"><title>Range 0.0028 – 0.0029: 5 of 9999 resamples</title></rect><rect class="bar" x="391.00" y="299.40" width="12.00" height="0.60" rx="1"><title>Range 0.0029 – 0.0030: 3 of 9999 resamples</title></rect><rect class="bar" x="404.00" y="299.60" width="12.00" height="0.40" rx="1"><title>Range 0.0030 – 0.0031: 2 of 9999 resamples</title></rect><rect class="bar" x="417.00" y="299.40" width="12.00" height="0.60" rx="1"><title>Range 0.0031 – 0.0032: 3 of 9999 resamples</title></rect><rect class="bar" x="430.00" y="299.60" width="12.00" height="0.40" rx="1"><title>Range 0.0032 – 0.0033: 2 of 9999 resamples</title></rect><rect class="bar" x="443.00" y="299.60" width="12.00" height="0.40" rx="1"><title>Range 0.0033 – 0.0034: 2 of 9999 resamples</title></rect><rect class="bar" x="456.00" y="300.00" width="12.00" height="0.00" rx="1"><title>Range 0.0034 – 0.0035: 0 of 9999 resamples</title></rect><rect class="bar" x="469.00" y="300.00" width="12.00" height="0.00" rx="1"><title>Range 0.0035 – 0.0036: 0 of 9999 resamples</title></rect><rect class="bar" x="482.00" y="299.80" width="12.00" height="0.20" rx="1"><title>Range 0.0036 – 0.0037: 1 of 9999 resamples</title></rect><rect class="bar" x="495.00" y="299.80" width="12.00" height="0.20" rx="1"><title>Range 0.0037 – 0.0039: 1 of 9999 resamples</title></rect><rect class="bar" x="508.00" y="300.00" width="12.00" height="0.00" rx="1"><title>Range 0.0039 – 0.0040: 0 of 9999 resamples</title></rect><rect class="bar" x="521.00" y="300.00" width="12.00" height="0.00" rx="1"><title>Range 0.0040 – 0.0041: 0 of 9999 resamples</title></rect><rect class="bar" x="534.00" y="300.00" width="12.00" height="0.00" rx="1"><title>Range 0.0041 – 0.0042: 0 of 9999 resamples</title></rect><rect class="bar" x="547.00" y="299.80" width="12.00" height="0.20" rx="1"><title>Range 0.0042 – 0.0043: 1 of 9999 resamples</title></rect><line x1="40.0" y1="310" x2="268.3" y2="310" stroke="#d97706" stroke-width="2" marker-start="url(#h604a06c2e6l)" marker-end="url(#h604a06c2e6r)" opacity="0.5"/><g class="mark"><rect x="35.0" y="40" width="10" height="260" fill="transparent"/><line x1="40.0" y1="300" x2="40.0" y2="40" stroke="#d97706" stroke-width="2" stroke-dasharray="4,4"/><title>Lower bound · LCB: 0.0000</title></g><g class="mark"><rect x="263.3" y="40" width="10" height="260" fill="transparent"/><line x1="268.3" y1="300" x2="268.3" y2="40" stroke="#d97706" stroke-width="2" stroke-dasharray="4,4"/><title>Upper bound · UCB: 0.0019</title></g><g class="mark"><rect x="110.9" y="40" width="10" height="260" fill="transparent"/><line x1="115.9" y1="300" x2="115.9" y2="40" stroke="#d97706" stroke-width="2"/><title>Estimated metric · 0.0006</title></g></svg><div class="hist-legend">Estimate 0.0006 (solid) · 95% CI [0.0000, 0.0019] (dashed) · 9999 valid resamples</div></div>
+
+  
+  <div class="hist-card"><span class="hist-pill">Bootstrap distribution</span><div class="hist-title">FNMR</div><svg class="hist" viewBox="0 0 600 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bootstrap distribution of FNMR"><defs><marker id="he0a07dd4f5l" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8" fill="none" stroke="#d97706"/></marker><marker id="he0a07dd4f5r" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="none" stroke="#d97706"/></marker></defs><line x1="40" y1="300.0" x2="560" y2="300.0" stroke="#e4e4e7"/><line x1="40" y1="235.0" x2="560" y2="235.0" stroke="#e4e4e7"/><line x1="40" y1="170.0" x2="560" y2="170.0" stroke="#e4e4e7"/><line x1="40" y1="105.0" x2="560" y2="105.0" stroke="#e4e4e7"/><line x1="40" y1="40.0" x2="560" y2="40.0" stroke="#e4e4e7"/><text x="40.0" y="335" text-anchor="middle" font-size="18" fill="#71717a">0.0873</text><text x="300.0" y="335" text-anchor="middle" font-size="18" fill="#71717a">0.1382</text><text x="560.0" y="335" text-anchor="middle" font-size="18" fill="#71717a">0.1892</text><rect class="bar" x="40.00" y="299.42" width="14.29" height="0.58" rx="1"><title>Range 0.0873 – 0.0902: 2 of 9999 resamples</title></rect><rect class="bar" x="55.29" y="300.00" width="14.29" height="0.00" rx="1"><title>Range 0.0902 – 0.0932: 0 of 9999 resamples</title></rect><rect class="bar" x="70.59" y="296.79" width="14.29" height="3.21" rx="1"><title>Range 0.0932 – 0.0962: 11 of 9999 resamples</title></rect><rect class="bar" x="85.88" y="296.79" width="14.29" height="3.21" rx="1"><title>Range 0.0962 – 0.0992: 11 of 9999 resamples</title></rect><rect class="bar" x="101.18" y="293.00" width="14.29" height="7.00" rx="1"><title>Range 0.0992 – 0.1022: 24 of 9999 resamples</title></rect><rect class="bar" x="116.47" y="287.76" width="14.29" height="12.24" rx="1"><title>Range 0.1022 – 0.1052: 42 of 9999 resamples</title></rect><rect class="bar" x="131.76" y="274.93" width="14.29" height="25.07" rx="1"><title>Range 0.1052 – 0.1082: 86 of 9999 resamples</title></rect><rect class="bar" x="147.06" y="261.23" width="14.29" height="38.77" rx="1"><title>Range 0.1082 – 0.1112: 133 of 9999 resamples</title></rect><rect class="bar" x="162.35" y="241.12" width="14.29" height="58.88" rx="1"><title>Range 0.1112 – 0.1142: 202 of 9999 resamples</title></rect><rect class="bar" x="177.65" y="213.72" width="14.29" height="86.28" rx="1"><title>Range 0.1142 – 0.1172: 296 of 9999 resamples</title></rect><rect class="bar" x="192.94" y="174.37" width="14.29" height="125.63" rx="1"><title>Range 0.1172 – 0.1202: 431 of 9999 resamples</title></rect><rect class="bar" x="208.24" y="151.35" width="14.29" height="148.65" rx="1"><title>Range 0.1202 – 0.1232: 510 of 9999 resamples</title></rect><rect class="bar" x="223.53" y="114.91" width="14.29" height="185.09" rx="1"><title>Range 0.1232 – 0.1262: 635 of 9999 resamples</title></rect><rect class="bar" x="238.82" y="73.52" width="14.29" height="226.48" rx="1"><title>Range 0.1262 – 0.1292: 777 of 9999 resamples</title></rect><rect class="bar" x="254.12" y="55.74" width="14.29" height="244.26" rx="1"><title>Range 0.1292 – 0.1322: 838 of 9999 resamples</title></rect><rect class="bar" x="269.41" y="45.25" width="14.29" height="254.75" rx="1"><title>Range 0.1322 – 0.1352: 874 of 9999 resamples</title></rect><rect class="bar" x="284.71" y="40.00" width="14.29" height="260.00" rx="1"><title>Range 0.1352 – 0.1382: 892 of 9999 resamples</title></rect><rect class="bar" x="300.00" y="52.53" width="14.29" height="247.47" rx="1"><title>Range 0.1382 – 0.1412: 849 of 9999 resamples</title></rect><rect class="bar" x="315.29" y="73.52" width="14.29" height="226.48" rx="1"><title>Range 0.1412 – 0.1442: 777 of 9999 resamples</title></rect><rect class="bar" x="330.59" y="120.16" width="14.29" height="179.84" rx="1"><title>Range 0.1442 – 0.1472: 617 of 9999 resamples</title></rect><rect class="bar" x="345.88" y="136.77" width="14.29" height="163.23" rx="1"><title>Range 0.1472 – 0.1502: 560 of 9999 resamples</title></rect><rect class="bar" x="361.18" y="169.42" width="14.29" height="130.58" rx="1"><title>Range 0.1502 – 0.1532: 448 of 9999 resamples</title></rect><rect class="bar" x="376.47" y="208.77" width="14.29" height="91.23" rx="1"><title>Range 0.1532 – 0.1562: 313 of 9999 resamples</title></rect><rect class="bar" x="391.76" y="227.13" width="14.29" height="72.87" rx="1"><title>Range 0.1562 – 0.1592: 250 of 9999 resamples</title></rect><rect class="bar" x="407.06" y="258.03" width="14.29" height="41.97" rx="1"><title>Range 0.1592 – 0.1622: 144 of 9999 resamples</title></rect><rect class="bar" x="422.35" y="267.35" width="14.29" height="32.65" rx="1"><title>Range 0.1622 – 0.1652: 112 of 9999 resamples</title></rect><rect class="bar" x="437.65" y="280.76" width="14.29" height="19.24" rx="1"><title>Range 0.1652 – 0.1682: 66 of 9999 resamples</title></rect><rect class="bar" x="452.94" y="285.43" width="14.29" height="14.57" rx="1"><title>Range 0.1682 – 0.1712: 50 of 9999 resamples</title></rect><rect class="bar" x="468.24" y="293.88" width="14.29" height="6.12" rx="1"><title>Range 0.1712 – 0.1742: 21 of 9999 resamples</title></rect><rect class="bar" x="483.53" y="295.04" width="14.29" height="4.96" rx="1"><title>Range 0.1742 – 0.1772: 17 of 9999 resamples</title></rect><rect class="bar" x="498.82" y="297.96" width="14.29" height="2.04" rx="1"><title>Range 0.1772 – 0.1802: 7 of 9999 resamples</title></rect><rect class="bar" x="514.12" y="299.13" width="14.29" height="0.87" rx="1"><title>Range 0.1802 – 0.1832: 3 of 9999 resamples</title></rect><rect class="bar" x="529.41" y="300.00" width="14.29" height="0.00" rx="1"><title>Range 0.1832 – 0.1862: 0 of 9999 resamples</title></rect><rect class="bar" x="544.71" y="299.71" width="14.29" height="0.29" rx="1"><title>Range 0.1862 – 0.1892: 1 of 9999 resamples</title></rect><line x1="156.0" y1="310" x2="426.2" y2="310" stroke="#d97706" stroke-width="2" marker-start="url(#he0a07dd4f5l)" marker-end="url(#he0a07dd4f5r)" opacity="0.5"/><g class="mark"><rect x="151.0" y="40" width="10" height="260" fill="transparent"/><line x1="156.0" y1="300" x2="156.0" y2="40" stroke="#d97706" stroke-width="2" stroke-dasharray="4,4"/><title>Lower bound · LCB: 0.1100</title></g><g class="mark"><rect x="421.2" y="40" width="10" height="260" fill="transparent"/><line x1="426.2" y1="300" x2="426.2" y2="40" stroke="#d97706" stroke-width="2" stroke-dasharray="4,4"/><title>Upper bound · UCB: 0.1630</title></g><g class="mark"><rect x="281.0" y="40" width="10" height="260" fill="transparent"/><line x1="286.0" y1="300" x2="286.0" y2="40" stroke="#d97706" stroke-width="2"/><title>Estimated metric · 0.1355</title></g></svg><div class="hist-legend">Estimate 0.1355 (solid) · 95% CI [0.1100, 0.1630] (dashed) · 9999 valid resamples</div></div>
+
+</div>
+
+
+<p class="note">Values are on the 0–1 scale, rounded half up to four decimals. A value that cannot be computed shows as “Unavailable”, never as 0.</p>
+
+<h3>Warnings (0)</h3>
+
+<p class="note">The engine returned no warnings.</p>
+
+
+<h3>Rows left out (0)</h3>
+
+<p class="note">Every row was used.</p>
+
+<!-- results:end -->
+    
+<details class="card flat" open>
+  <summary><strong>Run record (to repeat this run)</strong></summary>
+  <dl class="kv" style="margin-top:10px">
+    <dt>Run at (UTC)</dt><dd>2026-12-12T06:16:57+00:00</dd>
+    <dt>Result ID</dt><dd><code>a23247b99c5176914b5836a351a7b0b51d29b02d456c1ac255b26b5834d1e746</code></dd>
+    <dt>Input file SHA-256</dt><dd><code>5d425a2093a9821e90f2a1c575618068ab47fed8f709c5ae1328bf4856c15f09</code></dd>
+    <dt>Settings file SHA-256</dt><dd><code>61f880775787701fe8184a5155bd2b91611b7f9c9971b3b95cae674023be014f</code> (config.yaml)</dd>
+    <dt>Method</dt><dd>bootstrap_percentile, quantile linear, confidence 0.95, 9999 resamples, seed 42, min_valid_ratio 0.9, resampling unit person</dd>
+    
+    <dt>Threshold</dt><dd>0.5112017260659496 (score &gt;= threshold), as configured
+      (face/face_threshold.json, SHA-256 <code>7f8cd80008147af3f1a7f91ec75e1f643fa7c56275e0c6caf0f519c748555b19</code>)</dd>
+    <dt>Error rates</dt><dd>FMR, FNMR</dd>
+    
+    <dt>Display rule</dt><dd>half_up, 4 decimals, null → “Unavailable”</dd>
+    <dt>Engine versions</dt><dd>infer_ci 0.3.0rc1 · numpy 2.5.4 · scipy 1.18.1 · pandas 2.3.3 · python 3.13.18 · platform Linux aarch64</dd>
+  </dl>
+</details>
+  </section>
+</main>
+<footer class="footbar">
+  <div class="footbar-inner">
+    <span class="brand small"><span class="logo-tile" style="width:24px;height:24px">
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 21h18"/><path d="M3 21V3"/><path d="M3 21C6 21 8 5 12 5s6 16 9 16"/>
+  </svg>
+</span><span>Infer</span></span>
+    <span>Prototype evaluation dashboard · infer-ci 0.3.0rc1</span>
+    <span><a href="https://humblebeeai.github.io/infer-ci/">Documentation</a> · <a href="https://github.com/humblebeeai/infer-ci">GitHub</a></span>
+  </div>
+</footer>
+<script>
+  // A report is read or printed as a whole: open every collapsed section.
+  document.querySelectorAll("details").forEach(d => { d.open = true; });
+</script>
+<script type="application/json" id="result-record">{
+ "record_version": 1,
+ "kind": "face",
+ "created_at": "2026-12-12T06:16:57+00:00",
+ "input": {
+  "file_name": "face_pairs.csv",
+  "sha256": "5d425a2093a9821e90f2a1c575618068ab47fed8f709c5ae1328bf4856c15f09",
+  "n_rows": 10000,
+  "n_used": 10000,
+  "n_rejected_rows": 0,
+  "row_errors": []
+ },
+ "settings": {
+  "method": "bootstrap_percentile",
+  "quantile_method": "linear",
+  "n_resamples": 9999,
+  "seed": 42,
+  "confidence": 0.95,
+  "min_valid_ratio": 0.9,
+  "display": {
+   "rounding": "half_up",
+   "decimals": 4,
+   "missing": "Unavailable",
+   "keep_negative_sign": true
+  },
+  "config_sha256": "61f880775787701fe8184a5155bd2b91611b7f9c9971b3b95cae674023be014f",
+  "threshold": 0.5112017260659496,
+  "rates": [
+   "FMR",
+   "FNMR"
+  ],
+  "resampling_unit": "person",
+  "match_rule": "score >= threshold"
+ },
+ "versions": {
+  "infer_ci": "0.3.0rc1",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "pandas": "2.3.3",
+  "python": "3.13.18",
+  "platform": "Linux aarch64"
+ },
+ "results": {
+  "FMR": {
+   "metric": "FMR",
+   "estimate": 0.000625,
+   "ci_lower": 0.0,
+   "ci_upper": 0.0018801822537363232,
+   "confidence": 0.95,
+   "method": "bootstrap_percentile",
+   "quantile_method": "linear",
+   "n": 8000,
+   "n_resamples": 9999,
+   "n_valid": 9999,
+   "seed": 42,
+   "warnings": [],
+   "versions": {
+    "infer_ci": "0.3.0rc1",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "python": "3.13.18"
+   },
+   "threshold": 0.5112017260659496,
+   "n_pairs": 8000,
+   "n_errors": 5,
+   "n_persons": 200,
+   "display": {
+    "estimate": "0.0006",
+    "ci_lower": "0.0000",
+    "ci_upper": "0.0019"
+   },
+   "warning_messages": []
+  },
+  "FNMR": {
+   "metric": "FNMR",
+   "estimate": 0.1355,
+   "ci_lower": 0.11,
+   "ci_upper": 0.163,
+   "confidence": 0.95,
+   "method": "bootstrap_percentile",
+   "quantile_method": "linear",
+   "n": 2000,
+   "n_resamples": 9999,
+   "n_valid": 9999,
+   "seed": 42,
+   "warnings": [],
+   "versions": {
+    "infer_ci": "0.3.0rc1",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "python": "3.13.18"
+   },
+   "threshold": 0.5112017260659496,
+   "n_pairs": 2000,
+   "n_errors": 271,
+   "n_persons": 200,
+   "display": {
+    "estimate": "0.1355",
+    "ci_lower": "0.1100",
+    "ci_upper": "0.1630"
+   },
+   "warning_messages": []
+  }
+ },
+ "threshold_source": {
+  "threshold_file": "face/face_threshold.json",
+  "threshold_sha256": "7f8cd80008147af3f1a7f91ec75e1f643fa7c56275e0c6caf0f519c748555b19",
+  "configured_threshold": 0.5112017260659496,
+  "changed_by_user": false
+ },
+ "distributions": {
+  "FMR": {
+   "bins": [
+    0.0,
+    0.0001070798689846309,
+    0.0002141597379692618,
+    0.0003212396069538927,
+    0.0004283194759385236,
+    0.0005353993449231545,
+    0.0006424792139077854,
+    0.0007495590828924162,
+    0.0008566389518770472,
+    0.0009637188208616781,
+    0.001070798689846309,
+    0.00117787855883094,
+    0.0012849584278155708,
+    0.0013920382968002018,
+    0.0014991181657848325,
+    0.0016061980347694634,
+    0.0017132779037540944,
+    0.0018203577727387253,
+    0.0019274376417233563,
+    0.002034517510707987,
+    0.002141597379692618,
+    0.002248677248677249,
+    0.00235575711766188,
+    0.0024628369866465105,
+    0.0025699168556311417,
+    0.0026769967246157724,
+    0.0027840765936004036,
+    0.0028911564625850343,
+    0.002998236331569665,
+    0.003105316200554296,
+    0.003212396069538927,
+    0.003319475938523558,
+    0.0034265558075081888,
+    0.0035336356764928195,
+    0.0036407155454774506,
+    0.0037477954144620814,
+    0.0038548752834467125,
+    0.003961955152431343,
+    0.004069035021415974,
+    0.004176114890400605,
+    0.004283194759385236
+   ],
+   "counts": [
+    938,
+    896,
+    1295,
+    1110,
+    1168,
+    765,
+    471,
+    604,
+    527,
+    534,
+    401,
+    318,
+    166,
+    139,
+    163,
+    104,
+    101,
+    82,
+    62,
+    28,
+    36,
+    28,
+    16,
+    15,
+    8,
+    4,
+    5,
+    3,
+    2,
+    3,
+    2,
+    2,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "n_valid": 9999
+  },
+  "FNMR": {
+   "bins": [
+    0.08725000000000001,
+    0.09024999999999984,
+    0.09324999999999968,
+    0.09624999999999952,
+    0.09924999999999935,
+    0.10224999999999919,
+    0.10524999999999902,
+    0.10824999999999886,
+    0.1112499999999987,
+    0.11424999999999853,
+    0.11724999999999837,
+    0.1202499999999982,
+    0.12324999999999804,
+    0.12624999999999786,
+    0.1292499999999977,
+    0.13224999999999754,
+    0.13524999999999737,
+    0.1382499999999972,
+    0.14124999999999704,
+    0.14424999999999688,
+    0.14724999999999672,
+    0.15024999999999655,
+    0.1532499999999964,
+    0.15624999999999623,
+    0.15924999999999606,
+    0.1622499999999959,
+    0.16524999999999573,
+    0.16824999999999557,
+    0.1712499999999954,
+    0.17424999999999524,
+    0.17724999999999508,
+    0.18024999999999491,
+    0.18324999999999475,
+    0.1862499999999946,
+    0.18924999999999442
+   ],
+   "counts": [
+    2,
+    0,
+    11,
+    11,
+    24,
+    42,
+    86,
+    133,
+    202,
+    296,
+    431,
+    510,
+    635,
+    777,
+    838,
+    874,
+    892,
+    849,
+    777,
+    617,
+    560,
+    448,
+    313,
+    250,
+    144,
+    112,
+    66,
+    50,
+    21,
+    17,
+    7,
+    3,
+    0,
+    1
+   ],
+   "n_valid": 9999
+  }
+ },
+ "record_sha256": "a23247b99c5176914b5836a351a7b0b51d29b02d456c1ac255b26b5834d1e746"
+}</script>
+</body>
+</html>

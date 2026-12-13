@@ -12,6 +12,8 @@ on:
 jobs:
   test:
     name: 2.1. Test
+    # After "1. Bump Version", run only if the bump succeeded.
+    if: github.event_name == 'push' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -35,13 +37,26 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      TEST_PYPI_API_TOKEN: ${{ secrets.TEST_PYPI_API_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      # A tag push builds exactly the tagged commit; release candidates are tagged
+      # on dev, which has diverged from main, so pulling main here failed (v0.3.0rc1).
+      # After "1. Bump Version", get the bump commit from main as before.
       - name: Get latest version
+        if: github.event_name == 'workflow_run'
+        run: git pull --ff-only origin main
+      - name: Check version
         run: |
-          git pull origin main
-          echo "Current version: v$(./scripts/get-version.sh)"
+          version="$(./scripts/get-version.sh)"
+          echo "Current version: v${version}"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match __version__ ${version}"
+            exit 1
+          fi
+          echo "VERSION=${version}" >> "${GITHUB_ENV}"
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -52,9 +67,14 @@ jobs:
           python -m pip install -r ./requirements/requirements.build.txt
       - name: Build and publish package
         run: |
-          echo -e "[testpypi]\nusername = __token__\npassword = ${{ secrets.TEST_PYPI_API_TOKEN }}" > ~/.pypirc
-          ./scripts/build.sh -c -u
-          rm -rfv ~/.pypirc
+          if [ -n "${TEST_PYPI_API_TOKEN}" ]; then
+            echo -e "[testpypi]\nusername = __token__\npassword = ${TEST_PYPI_API_TOKEN}" > ~/.pypirc
+            ./scripts/build.sh -c -u
+            rm -rfv ~/.pypirc
+          else
+            echo "::warning::TEST_PYPI_API_TOKEN is not set: building without uploading to TestPyPI"
+            ./scripts/build.sh -c
+          fi
       #   run: |
       #     echo -e "[pypi]\nusername = __token__\npassword = ${{ secrets.PYPI_API_TOKEN }}" > ~/.pypirc
       #     ./scripts/build.sh -c -u -p
@@ -62,7 +82,17 @@ jobs:
       # - name: Build the package
       #   run: |
       #     ./scripts/build.sh -c
+      # Create the release, or add the files to it if it was created by hand.
+      # Versions such as 0.3.0rc2, 0.3.0b1 or 0.3.0a1 are marked as pre-releases.
       - name: Create release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./scripts/release.sh
+        run: |
+          tag="v${VERSION}"
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            gh release upload "${tag}" ./dist/* --clobber
+          elif [[ "${VERSION}" =~ (a|b|rc)[0-9]+$ ]]; then
+            gh release create "${tag}" ./dist/* --generate-notes --prerelease --verify-tag
+          else
+            ./scripts/release.sh
+          fi
