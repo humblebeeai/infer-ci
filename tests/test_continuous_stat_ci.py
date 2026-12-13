@@ -155,6 +155,11 @@ def test_one_row_without_groups_gives_a_point():
     ([1.0, np.nan], "missing or infinite"),
     ([1.0, np.inf], "missing or infinite"),
     (["a", "b"], "must be numbers"),
+    (["1", "2"], "must be numbers"),
+    ([True, False], "must be numbers"),
+    ([1.0, True], "must be numbers"),
+    (np.array([True, False]), "must be numbers"),
+    (pd.Series(["5", "3"]), "must be numbers"),
     ([[1.0, 2.0]], "one-dimensional"),
 ])
 def test_bad_values_are_errors(values, message):
@@ -180,6 +185,12 @@ def test_seed_makes_the_interval_reproducible():
     a = quiet(x, "p95_abs", groups=g, seed=42)
     b = quiet(x, "p95_abs", groups=g, seed=42)
     assert (a.ci_lower, a.ci_upper) == (b.ci_lower, b.ci_upper) and a.seed == 42
+
+
+def test_numeric_inputs_are_accepted():
+    for v in ([1, 2, 3], np.array([1, 2, 3], dtype=np.int32), pd.Series([1.5, 2, 3]),
+              pd.Series([1, 2, 3], dtype="Int64"), np.array([1, 2.5, 3], dtype=object)):
+        assert quiet(v, "mean", seed=1).estimate == pytest.approx(np.mean(np.asarray(v, dtype=float)))
 
 
 def test_result_record_and_input_types():

@@ -27,8 +27,16 @@ STATISTICS = {
 
 
 def _values(values) -> np.ndarray:
+    raw = np.asarray(values)
+    # True/False or text are not numbers here: float(True) would silently be 1.0.
+    # A list like [1.0, True] already becomes float64 in numpy, so check its items.
+    items = raw.ravel() if raw.dtype.kind == "O" else (
+        values if isinstance(values, (list, tuple)) else ())
+    if raw.dtype.kind in "bUSa" or any(
+            isinstance(v, (bool, np.bool_, str, bytes)) for v in items):
+        raise ValueError("values must be numbers, not booleans or text")
     try:
-        x = np.asarray(values, dtype=np.float64)
+        x = raw.astype(np.float64)
     except (TypeError, ValueError):
         raise ValueError("values must be numbers") from None
     if x.ndim != 1:

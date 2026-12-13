@@ -67,13 +67,14 @@ continuous_stat_ci(day1.gap, "mean_abs", seed=7)    # 4.90 [0.20, 10.00]
 
 | Parameter | Meaning |
 |---|---|
-| `values` | One number per row. Missing or infinite values raise a `ValueError`. |
+| `values` | One number per row. Missing or infinite values, booleans and text raise a `ValueError`. |
 | `statistic` | `"mean"`, `"mean_abs"`, `"median"`, `"median_abs"` or `"p95_abs"` (see below). Default `"mean"`. |
 | `groups` | Optional. One group ID per row, for example the person. Each bootstrap draw samples whole groups with replacement. |
 | `n_resamples` | Bootstrap resamples. Default 9,999. |
 | `seed` | Seed for the bootstrap. The seed actually used is recorded in the result. |
 | `confidence` | Confidence level. Default 0.95. |
 | `min_valid_ratio` | If fewer than this share of resamples give a value, the interval is not reported (`LOW_VALID_RESAMPLES`). Default 0.9. |
+| `chunk_size` | How many resamples are computed at once. Smaller uses less memory; the result is the same. Default: chosen from the data size. |
 
 | `statistic` | Value | Timing-error name |
 |---|---|---|
@@ -84,6 +85,8 @@ continuous_stat_ci(day1.gap, "mean_abs", seed=7)    # 4.90 [0.20, 10.00]
 | `"p95_abs"` | 95th percentile of the absolute values: 95% of the values are this close to 0 or closer | |
 
 The quantiles use numpy's `"linear"` method.
+
+**Large data.** `"mean"` and `"mean_abs"` are fast at any size. `"median"`, `"median_abs"` and `"p95_abs"` work on every row of every resample, so they take longer: on 200,000 rows with the default 9,999 resamples, about 30 seconds (the mean takes 0.1 s). A month of attendance (a few thousand rows) takes well under a second. On large data, try `n_resamples=999` first (ten times faster), and use the default for the final numbers.
 
 ## Result
 
