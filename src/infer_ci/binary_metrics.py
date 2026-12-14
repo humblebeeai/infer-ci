@@ -604,23 +604,33 @@ def jaccard_score_bootstrap(y_true: List[int],
                             n_resamples: int = 9999,
                             random_state: Optional[np.random.RandomState] = None,
                             plot: bool = False) -> Tuple[float, Tuple[float, float]]:
-    """Compute the Jaccard score confidence interval using the bootstrap method."""
+    """Compute the Jaccard score confidence interval using the bootstrap method.
+
+    Only the rows that count for Jaccard (TP, FP and FN) are resampled: TN rows
+    never change the score, and the Wilson interval likewise treats
+    n = TP + FP + FN as fixed. So no resample has TP + FP + FN = 0. (Before,
+    such resamples scored 0, which pulled the lower bound to 0 when positives
+    were rare.)
+    """
     _check_jaccard_inputs(y_true, y_pred)
+    yt_all, yp_all = np.asarray(y_true), np.asarray(y_pred)
+    counts = (yt_all == 1) | (yp_all == 1)
+    if counts.sum() < 2:
+        warnings.warn(
+            "Only one row is TP, FP or FN, so the Jaccard score has no bootstrap "
+            "interval; the interval is NaN. Use method='wilson', or more data.",
+            UserWarning, stacklevel=3)
+        return float(np.sum(yt_all[counts] == 1) / counts.sum()), (float("nan"), float("nan"))
 
     def jaccard_no_ci(yt, yp):
-        # With few positives, some resamples have TP + FP + FN = 0. They score
-        # 0.0 instead of raising, so one resample cannot stop the bootstrap.
         yt_arr = np.asarray(yt)
         yp_arr = np.asarray(yp)
         tp = np.sum((yt_arr == 1) & (yp_arr == 1))
-        fp = np.sum((yt_arr == 0) & (yp_arr == 1))
-        fn = np.sum((yt_arr == 1) & (yp_arr == 0))
-        denom = tp + fp + fn
-        return float(tp / denom) if denom > 0 else 0.0
+        return float(tp / len(yt_arr))  # every resampled row is TP, FP or FN
 
     return bootstrap_with_plot(
-        y_true=y_true,
-        y_pred=y_pred,
+        y_true=yt_all[counts],
+        y_pred=yp_all[counts],
         metric_func=jaccard_no_ci,
         metric_name="jaccard",
         confidence_level=confidence_level,

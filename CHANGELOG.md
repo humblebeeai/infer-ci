@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `jaccard` in the bootstrap engine, and a "Repeated people: use groups" docs page.
+
+### Changed
+- `binary_metric_ci(y_true, y_pred, metric, groups=None, method=None)`: a binary metric (accuracy, precision, recall, F1, specificity, NPV, FPR or Jaccard) with a confidence interval. Without `groups` the default is the Wilson interval from the event counts; with `groups` (for example a person ID per row) it is a percentile bootstrap that resamples whole groups, so repeated observations of the same person no longer make the interval too narrow. `groups` with `method="wilson"` gives the Wilson interval with the new `GROUPS_IGNORED` warning; F1 with Wilson raises a `ValueError`. `compare_models()` also takes `groups`. Results record `resampling_unit` (`"row"` or `"group"`) and `n_groups`. With one group, the interval, `n_resamples` and `n_valid` are `None` with `SINGLE_PERSON`; with no events, the estimate is `None` with `ZERO_DENOMINATOR` (A6, K4a, INF-97).
+
+### Fixed
+- `jaccard_score` with a bootstrap method resamples only the rows that count (TP, FP, FN). Before, resamples without such rows scored 0, so with rare positives the interval went down to 0 (for example [0, 1] for 3 TP, 1 FP and 1 FN among 40 rows; the basic method even gave [1, 2]). With only one such row, the interval is NaN with a warning.
+
 ## [0.3.0rc2] - 2026-12-12
 
 Second release candidate. Install it from the GitHub tag: `pip install "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.3.0rc2.tar.gz"`. PyPI 0.3.0 follows (INF-56).

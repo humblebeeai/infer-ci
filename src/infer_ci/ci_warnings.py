@@ -17,6 +17,7 @@ ZERO_ERRORS = "ZERO_ERRORS"
 ALL_ERRORS = "ALL_ERRORS"
 SINGLE_PERSON = "SINGLE_PERSON"
 SINGLE_CLASS = "SINGLE_CLASS"
+GROUPS_IGNORED = "GROUPS_IGNORED"
 
 #: Code -> one-sentence message.
 WARNING_MESSAGES: Dict[str, str] = {
@@ -46,6 +47,11 @@ WARNING_MESSAGES: Dict[str, str] = {
     SINGLE_CLASS: (
         "Only one class appears in the true labels, so metrics that need the other "
         "class are undefined; check that pos_label matches your labels."
+    ),
+    GROUPS_IGNORED: (
+        "groups was given with method='wilson', which treats every row as "
+        "independent and ignores the groups; if the same people repeat, the "
+        "interval can be too narrow."
     ),
 }
 
