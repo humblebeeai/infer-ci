@@ -2,6 +2,8 @@
 
 Compute precision (positive predictive value) with a confidence interval.
 
+[한국어](precision_score.ko.md)
+
 ::: infer_ci.takahashi_methods.precision_score
     options:
       show_root_heading: true

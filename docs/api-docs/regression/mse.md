@@ -2,6 +2,8 @@
 
 Compute the mean squared error (MSE) with a bootstrap confidence interval.
 
+[한국어](mse.ko.md)
+
 ::: infer_ci.regression_metrics.mse
     options:
       show_root_heading: true

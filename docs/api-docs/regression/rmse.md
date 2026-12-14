@@ -2,6 +2,8 @@
 
 Compute the root mean squared error (RMSE) with a bootstrap confidence interval.
 
+[한국어](rmse.ko.md)
+
 ::: infer_ci.regression_metrics.rmse
     options:
       show_root_heading: true

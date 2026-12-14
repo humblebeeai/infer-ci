@@ -2,6 +2,8 @@
 
 Compute recall (sensitivity, true positive rate) with a confidence interval.
 
+[한국어](recall_score.ko.md)
+
 ::: infer_ci.takahashi_methods.recall_score
     options:
       show_root_heading: true
