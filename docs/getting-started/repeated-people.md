@@ -36,3 +36,13 @@ The interval resamples groups, so it needs several of them:
 - **Fewer than about 20–30 groups:** the interval is wide, and it can still be slightly too narrow (about 90% coverage with 20 persons in our [coverage study](../research/benchmarks.md)).
 
 Always report the number of groups (`n_groups` in the result) next to the interval.
+
+## Numbers per row: `continuous_stat_ci`
+
+The same applies to a number per row, such as the timing error of each attendance event in minutes. [`continuous_stat_ci`](../api-docs/continuous_stat_ci.md) gives the mean, the mean of absolute values, the median or the 95th percentile, and resamples whole people with `groups`:
+
+```python
+from infer_ci import continuous_stat_ci
+
+continuous_stat_ci(gap_minutes, "mean_abs", groups=person_id, seed=7)
+```
