@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0rc3] - 2026-12-14
+
+Third release candidate. Install it from the GitHub tag: `pip install "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.3.0rc3.tar.gz"`. PyPI 0.3.0 follows (INF-56).
+
 ### Added
 - `jaccard` in the bootstrap engine, and a "Repeated people: use groups" docs page.
 - `continuous_stat_ci(values, statistic, groups=None)`: the mean, mean of absolute values, median, median of absolute values or 95th percentile of absolute values of one number per row, with a percentile bootstrap interval. With `groups`, whole groups (for example persons) are resampled, so repeated values of the same person no longer make the interval too narrow; for example the average difference and average offset of attendance timing errors over a week or a month. Results record `resampling_unit` and `n_groups`; one group gives the estimate only with `SINGLE_PERSON`.
@@ -224,7 +228,8 @@ All functionality remains the same - only the import path has changed.
 - [Documentation](https://infer.humblebee.ai)
 - [Issue Tracker](https://github.com/humblebeeai/infer-ci/issues)
 
-[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc2...HEAD
+[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc3...HEAD
+[0.3.0rc3]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc2...v0.3.0rc3
 [0.3.0rc2]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc1...v0.3.0rc2
 [0.3.0rc1]: https://github.com/humblebeeai/infer-ci/releases/tag/v0.3.0rc1
 [0.2.0]: https://github.com/humblebeeai/infer-ci/compare/v0.1.5...v0.2.0
