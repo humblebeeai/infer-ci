@@ -19,20 +19,24 @@ RMSE = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i-\hat{y}_i)^2}
 ```python
 from infer_ci import rmse
 
-y_true = [3.0, -0.5, 2.0, 7.0]
-y_pred = [2.5, 0.0, 2.0, 8.0]
+y_true = [3.0, -0.5, 2.0, 7.0, 4.2, 1.1, 5.5, 6.3, 2.8, 3.9,
+          0.4, 4.8, 5.1, 2.2, 6.9, 3.3, 1.7, 4.4, 5.9, 2.6]
+y_pred = [2.5, 0.0, 2.0, 8.0, 4.0, 1.5, 5.0, 6.8, 3.1, 3.5,
+          0.9, 4.6, 5.6, 2.0, 6.2, 3.6, 1.2, 4.9, 5.4, 2.9]
 
-result = rmse(y_true, y_pred, compute_ci=False)
-print(result)
+value, ci = rmse(y_true, y_pred, n_resamples=2000, random_state=42)
+print(f"RMSE: {value:.3f}")
+print(f"95% CI: [{ci[0]:.3f}, {ci[1]:.3f}]")
 ```
 
 실행 결과:
 
 ```text
-0.6123724356957945
+RMSE: 0.472
+95% CI: [0.397, 0.606]
 ```
 
-RMSE는 0 이상의 값을 가지며, 값이 작을수록 예측값이 실제값에 가깝다는 의미입니다.
+예측값은 실제값과 평균적으로 약 0.47만큼 차이가 납니다(데이터와 같은 단위).
 
 ## 주요 매개변수
 
@@ -41,6 +45,8 @@ RMSE는 0 이상의 값을 가지며, 값이 작을수록 예측값이 실제값
 - `confidence_level`: 신뢰구간의 신뢰 수준 (기본값: 0.95)
 - `method`: 신뢰구간 계산 방법 (기본값: `bootstrap_bca`)
 - `compute_ci`: 신뢰구간 계산 여부
+- `n_resamples`: 부트스트랩 반복 횟수 (기본값: 9999)
+- `random_state`: 같은 데이터에서 같은 구간을 얻기 위한 시드
 - `plot`: 결과 시각화 여부
 
 ## API Reference

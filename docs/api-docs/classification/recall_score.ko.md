@@ -18,20 +18,23 @@ Recall = \frac{TP}{TP + FN}
 ```python
 from infer_ci import recall_score
 
-y_true = [1, 1, 0, 1, 0, 1, 0, 0]
-y_pred = [1, 0, 0, 1, 0, 1, 1, 0]
+# 11 real positives: 8 found, 3 missed. 9 real negatives: 2 false alarms.
+y_true = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+y_pred = [1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0]
 
-result = recall_score(y_true, y_pred, compute_ci=False)
-print(result)
+recall, ci = recall_score(y_true, y_pred)
+print(f"Recall: {recall:.3f}")
+print(f"95% CI: [{ci[0]:.3f}, {ci[1]:.3f}]")
 ```
 
 실행 결과:
 
 ```text
-0.7499999812500004
+Recall: 0.727
+95% CI: [0.434, 0.903]
 ```
 
-이 결과는 실제 양성 데이터의 약 75%를 모델이 양성으로 찾아냈다는 의미입니다.
+실제 양성 11개 중 8개를 찾았으므로 재현율은 0.727입니다. 실제 양성이 11개뿐이라 95% 신뢰구간이 넓습니다.
 
 ## 주요 매개변수
 
@@ -41,6 +44,7 @@ print(result)
 - `average`: 평가 방식 (`binary`, `micro`, `macro`)
 - `method`: 신뢰구간 계산 방법
 - `compute_ci`: 신뢰구간 계산 여부
+- `n_resamples`, `random_state`: 부트스트랩 방법에서 반복 횟수와 시드
 
 ## API Reference
 
