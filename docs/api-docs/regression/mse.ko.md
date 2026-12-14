@@ -19,20 +19,24 @@ MSE = \frac{1}{n}\sum_{i=1}^{n}(y_i-\hat{y}_i)^2
 ```python
 from infer_ci import mse
 
-y_true = [3.0, -0.5, 2.0, 7.0]
-y_pred = [2.5, 0.0, 2.0, 8.0]
+y_true = [3.0, -0.5, 2.0, 7.0, 4.2, 1.1, 5.5, 6.3, 2.8, 3.9,
+          0.4, 4.8, 5.1, 2.2, 6.9, 3.3, 1.7, 4.4, 5.9, 2.6]
+y_pred = [2.5, 0.0, 2.0, 8.0, 4.0, 1.5, 5.0, 6.8, 3.1, 3.5,
+          0.9, 4.6, 5.6, 2.0, 6.2, 3.6, 1.2, 4.9, 5.4, 2.9]
 
-result = mse(y_true, y_pred, compute_ci=False)
-print(result)
+value, ci = mse(y_true, y_pred, n_resamples=2000, random_state=42)
+print(f"MSE: {value:.3f}")
+print(f"95% CI: [{ci[0]:.3f}, {ci[1]:.3f}]")
 ```
 
 실행 결과:
 
 ```text
-0.375
+MSE: 0.223
+95% CI: [0.158, 0.367]
 ```
 
-MSE는 0 이상의 값을 가지며, 0에 가까울수록 예측 오차가 작다는 의미입니다.
+평균 제곱 오차는 0.223입니다. `random_state`를 지정했으므로 다시 실행해도 같은 신뢰구간이 나옵니다.
 
 ## 주요 매개변수
 
@@ -41,6 +45,8 @@ MSE는 0 이상의 값을 가지며, 0에 가까울수록 예측 오차가 작�
 - `confidence_level`: 신뢰구간의 신뢰 수준 (기본값: 0.95)
 - `method`: 신뢰구간 계산 방법 (기본값: `bootstrap_bca`)
 - `compute_ci`: 신뢰구간 계산 여부
+- `n_resamples`: 부트스트랩 반복 횟수 (기본값: 9999)
+- `random_state`: 같은 데이터에서 같은 구간을 얻기 위한 시드
 - `plot`: 결과 시각화 여부
 
 ## API Reference

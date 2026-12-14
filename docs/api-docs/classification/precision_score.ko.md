@@ -18,21 +18,23 @@ Precision = \frac{TP}{TP + FP}
 ```python
 from infer_ci import precision_score
 
-y_true = [1, 1, 0, 1, 0, 1, 0, 0]
-y_pred = [1, 0, 0, 1, 0, 1, 1, 0]
+# 11 real positives: 8 found, 3 missed. 9 real negatives: 2 false alarms.
+y_true = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+y_pred = [1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0]
 
-result = precision_score(y_true, y_pred, compute_ci=False)
-print(result)
-
+precision, ci = precision_score(y_true, y_pred)
+print(f"Precision: {precision:.3f}")
+print(f"95% CI: [{ci[0]:.3f}, {ci[1]:.3f}]")
 ```
 
 실행 결과:
 
 ```text
-0.7499999812500004
+Precision: 0.800
+95% CI: [0.490, 0.943]
 ```
 
-이 결과는 양성으로 예측한 데이터의 약 75%가 실제 양성이었다는 의미입니다.
+양성으로 예측한 10개 중 8개가 실제 양성이므로 정밀도는 0.800입니다. 양성 예측이 10개뿐이라 95% 신뢰구간이 넓습니다.
 
 ## 주요 매개변수
 
@@ -42,6 +44,7 @@ print(result)
 - `average`: 평가 방식 (`binary`, `micro`, `macro`)
 - `method`: 신뢰구간 계산 방법
 - `compute_ci`: 신뢰구간 계산 여부
+- `n_resamples`, `random_state`: 부트스트랩 방법에서 반복 횟수와 시드
 
 ## API Reference
 
