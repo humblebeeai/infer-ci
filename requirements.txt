@@ -1,12 +1,8 @@
-python-dotenv>=1.0.1,<2.0.0
 numpy>=2.2
 scipy>=1.15
 scikit-learn>=1.7
 statsmodels>=0.14.5
 pandas>=2.3
-matplotlib>=3.10
-seaborn>=0.13
-xgboost>=3.0
 pillow>=10
 tqdm>=4.67
 PyYAML>=6.0

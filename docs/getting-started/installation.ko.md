@@ -66,6 +66,17 @@ pip install -U infer-ci
 pip install git+https://github.com/humblebeeai/infer-ci.git
 ```
 
+**선택 설치 항목(extras).** 기본 설치만으로 지표와 신뢰구간을 모두 계산할 수 있습니다. 더 필요한 기능이 있으면 대괄호 안에 extra를 추가합니다.
+
+| Extra | 추가되는 패키지 | 필요한 경우 |
+|---|---|---|
+| `plot` | matplotlib | `plot=True` (부트스트랩 히스토그램) |
+| `examples` | matplotlib, seaborn, xgboost, jupyter | `notebooks/`의 노트북 |
+
+```sh
+pip install -U "infer-ci[plot]"
+```
+
 ## 3. ✅ 설치 확인
 
 ```sh
@@ -74,7 +85,7 @@ python -c "import infer_ci; print(infer_ci.__version__)"
 
 설치가 정상적으로 완료되면 설치된 버전(예: `0.2.1`)이 출력됩니다. 패키지 이름은 `infer-ci`(하이픈)이지만, Python에서 불러올 때는 `infer_ci`(밑줄)를 사용합니다.
 
-[NOTE] 처음 불러올 때 Matplotlib이 글꼴 캐시를 만드느라 몇 초 걸릴 수 있습니다. 이 과정은 한 번만 진행됩니다.
+[NOTE] `plot` extra를 설치한 경우, 처음 그래프를 그릴 때 Matplotlib이 글꼴 캐시를 만드느라 몇 초 걸릴 수 있습니다. 이 과정은 한 번만 진행됩니다.
 
 다음으로 [빠른 시작](quickstart.ko.md)을 따라 해 보세요.
 

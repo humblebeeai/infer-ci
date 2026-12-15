@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `pip install infer-ci` installs only what the metrics need: numpy, scipy, scikit-learn, statsmodels, pandas, pillow (image sizes for detection), tqdm and PyYAML. matplotlib moved to the `plot` extra (`pip install "infer-ci[plot]"`), and is imported only when a plot is drawn; `plot=True` without it raises an `ImportError` that names the extra. seaborn and xgboost moved to the `examples` extra, for the notebooks. python-dotenv was removed; nothing used it (INF-64).
+
 ### Added
 - Method Selection docs page (`docs/research/method-selection.md`): the default confidence-interval method of each metric, taken from the code; when to use Wilson, Clopper-Pearson, Takahashi, DeLong and bootstrap; worked examples for small samples, class imbalance and repeated observations (`groups=`), checked by `tests/test_method_selection_examples.py`; limitations, including the INF-86 coverage result; and the warning codes (K1).
 

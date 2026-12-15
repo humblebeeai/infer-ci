@@ -1,11 +1,22 @@
 """Visualization utilities for confidence interval evaluation."""
 
 import os
-import matplotlib.pyplot as plt
 import numpy as np
 from datetime import datetime
 from typing import Tuple, Union, List, Optional, Callable
 from .methods import bootstrap_ci
+
+
+def _pyplot():
+    """Import matplotlib only when a plot is drawn, so it is an optional dependency."""
+    try:
+        import matplotlib.pyplot as plt
+    except ImportError as error:
+        raise ImportError(
+            "plot=True needs matplotlib, which is not installed. "
+            'Install it with: pip install "infer-ci[plot]"'
+        ) from error
+    return plt
 
 
 def create_bootstrap_histogram_plot(bootstrap_samples: np.ndarray,
@@ -71,6 +82,7 @@ def create_bootstrap_histogram_plot(bootstrap_samples: np.ndarray,
         title_suffix = f" ({plot_type.title()})"
 
     # Create the plot
+    plt = _pyplot()
     plt.figure(figsize=(10, 6))
     plt.hist(bootstrap_samples, bins=bins, alpha=alpha, density=density, color=color,
              edgecolor='black', label='Bootstrap Distribution')
