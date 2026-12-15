@@ -9,7 +9,6 @@ from typing import List, Union, Tuple, Optional, Dict, Any
 import numpy as np
 from enum import Enum
 import os
-import matplotlib.pyplot as plt
 from datetime import datetime
 
 # Import classification metrics

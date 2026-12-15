@@ -8,7 +8,6 @@ from functools import partial
 import numpy as np
 import os
 import warnings
-import matplotlib.pyplot as plt
 from datetime import datetime
 from .utils import get_positive_negative_counts, binarize_labels
 from .methods import bootstrap_ci, bootstrap_methods, BootstrapParams

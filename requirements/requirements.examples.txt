@@ -1,0 +1,5 @@
+# Packages the example notebooks in notebooks/ use, on top of infer-ci[plot].
+matplotlib>=3.10
+seaborn>=0.13
+xgboost>=3.0
+jupyter>=1.0
