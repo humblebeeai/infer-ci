@@ -33,7 +33,8 @@ uses one default for every metric; the metric functions each have their own.
 | ROC AUC | `roc_auc_score` | `delong` | bootstrap |
 | All regression metrics | `mae`, `rmse`, `r2_score`, … | `bootstrap_bca` | `bootstrap_percentile`, `bootstrap_basic`, `jackknife` |
 | Detection (mAP, mAP50, precision, recall) | `map`, `map50`, `precision`, `recall` | `bootstrap_percentile` | other bootstrap methods |
-| Binary metrics with `groups=` | `binary_metric_ci` | percentile bootstrap (only) | — |
+| Binary metrics (accuracy, precision, recall, F1, specificity, NPV, FPR, Jaccard), with or without `groups=` | `binary_metric_ci` | `wilson` without `groups`; `bootstrap_percentile` with `groups` and for F1 | the other of the two (F1 has no Wilson interval) |
+| Mean, median or p95 of a number per row | `continuous_stat_ci` | percentile bootstrap (only); person-level with `groups` | — |
 | Difference between two models | `compare_models` | paired percentile bootstrap (only) | — |
 | FMR / FNMR | `verification_rate_ci` | person-level percentile bootstrap (only) | — |
 
