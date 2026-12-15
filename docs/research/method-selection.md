@@ -160,7 +160,7 @@ print(result.estimate, result.ci_lower, result.ci_upper, result.warnings)
 ```
 
 ```text
-None None None ['ZERO_DENOMINATOR', 'LOW_VALID_RESAMPLES']
+None None None ['ZERO_DENOMINATOR']
 ```
 
 Tests: `test_class_imbalance` and `test_never_positive_precision_is_undefined` in

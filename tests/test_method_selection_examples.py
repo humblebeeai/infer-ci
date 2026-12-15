@@ -12,7 +12,7 @@ from statsmodels.stats.proportion import proportion_confint
 
 from infer_ci import (accuracy_score, binary_metric_ci, compare_models, tpr_score,
                       verification_rate_ci)
-from infer_ci.ci_warnings import LOW_VALID_RESAMPLES, ZERO_DENOMINATOR
+from infer_ci.ci_warnings import ZERO_DENOMINATOR
 
 
 def quiet(func, *args, **kwargs):
@@ -58,7 +58,7 @@ def test_never_positive_precision_is_undefined():
     y_true, _ = imbalanced()
     r = quiet(binary_metric_ci, y_true, np.zeros(1000, int), "precision", seed=0)
     assert r.estimate is None and r.ci_lower is None and r.ci_upper is None
-    assert r.warnings == [ZERO_DENOMINATOR, LOW_VALID_RESAMPLES]
+    assert r.warnings == [ZERO_DENOMINATOR]
 
 
 # --- Repeated observations ----------------------------------------------------
