@@ -13,7 +13,7 @@ The `MetricEvaluator` class provides a unified interface for computing all metri
 
 ## Overview
 
-`MetricEvaluator` is the recommended way to compute metrics in infer-ci. It provides a consistent interface across all metric types (classification, regression, detection) and handles method selection automatically.
+`MetricEvaluator` is the recommended way to compute metrics in infer-ci. It provides a consistent interface across all metric types (classification, regression, detection). It does not choose the CI method from your data: `evaluate()` uses `method='bootstrap_bca'` unless you pass another `method`. See [Method Selection](../research/method-selection.md) for the defaults and when to use each method.
 
 ## Basic Usage
 
@@ -129,12 +129,12 @@ Check which methods are available for each task:
 methods = evaluator.get_available_methods('classification')
 print(methods)
 # ['wilson', 'normal', 'agresti_coull', 'beta', 'jeffreys', 'binom_test',
-#  'bootstrap_bca', 'bootstrap_percentile', 'jackknife']
+#  'bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic']
 
 # Regression methods
 methods = evaluator.get_available_methods('regression')
 print(methods)
-# ['bootstrap_bca', 'bootstrap_percentile', 'jackknife']
+# ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic', 'jackknife']
 ```
 
 ## Advanced Usage
@@ -273,7 +273,7 @@ Labels such as `{1, 2}` also need `pos_label`, so that two labels are never trea
 - **metric** (*str*): Name of the metric to compute
 - **method** (*str, optional*): CI calculation method (default: 'bootstrap_bca')
 - **confidence_interval** (*float, optional*): Confidence level (default: 0.95)
-- **n_resamples** (*int, optional*): Bootstrap resamples (default: 2000)
+- **n_resamples** (*int, optional*): Bootstrap resamples (default: 9999)
 - **random_state** (*int, optional*): Random seed for reproducibility
 - **plot** (*bool, optional*): Generate visualization (default: False)
 - **pos_label** (*optional*): The positive class for binary classification metrics (precision, recall, specificity, npv, fpr, jaccard, f1, precision_takahashi, recall_takahashi). By default (`None`) the labels must be 0 and 1 and class 1 is positive. Pass it for other labels, for example `pos_label="yes"` or `pos_label=0`. Accuracy does not depend on it; auc, regression and detection raise a `ValueError`.
@@ -335,4 +335,4 @@ except ValueError as e:
 - [Classification Metrics](classification/accuracy_score.md)
 - [Regression Metrics](regression/mae.md)
 - [Detection Metrics](detection/map.md)
-- [CI Methods Guide](utilities/ci_methods.md)
+- [CI Methods Guide](../research/method-selection.md)

@@ -113,8 +113,8 @@ This is why confidence intervals need to be metric aware, data aware, and produc
 Infer is built on a simple insight: **metrics without uncertainty quantification create statistical and business risk**.
 Naive bootstrapping or default statistical methods often break silently when datasets are small, imbalanced, or when metrics violate their assumptions. Infer abstracts this complexity away.
 
-* **Automatic CI-method selection**:
-  Infer selects confidence-interval methods that match each metric’s statistical properties, handling edge cases such as small samples, class imbalance, and zero-division safely.
+* **Documented CI-method defaults**:
+  Each metric has a fixed default confidence-interval method (for example Wilson for proportions, DeLong for ROC AUC, bootstrap for regression), and you can choose another with the `method` argument. Infer does not pick a method from your data: the [method-selection guide](research/method-selection.md) explains which method fits small samples, class imbalance and repeated observations, and which warning codes flag undefined results such as a zero denominator.
 
 * **Metric-aware statistical assumptions**:
   Different metrics require different uncertainty models. Infer encodes these distinctions so practitioners do not need to reason about statistical validity metric by metric.

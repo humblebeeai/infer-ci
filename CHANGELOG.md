@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Method Selection docs page (`docs/research/method-selection.md`): the default confidence-interval method of each metric, taken from the code; when to use Wilson, Clopper-Pearson, Takahashi, DeLong and bootstrap; worked examples for small samples, class imbalance and repeated observations (`groups=`), checked by `tests/test_method_selection_examples.py`; limitations, including the INF-86 coverage result; and the warning codes (K1).
+
+### Fixed
+- The docs no longer claim that infer-ci selects the CI method automatically (`general_blog.md`, `blog.md`, `MetricEvaluator.md`); it uses a fixed default per function. `MetricEvaluator.md` now lists the methods `evaluate()` accepts and the `n_resamples` default of 9999 (K1).
+
 ## [0.3.0rc3] - 2026-12-14
 
 Third release candidate. Install it from the GitHub tag: `pip install "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.3.0rc3.tar.gz"`. PyPI 0.3.0 follows (INF-56).
@@ -28,7 +34,6 @@ Second release candidate. Install it from the GitHub tag: `pip install "infer-ci
 ### Added
 - `binary_metric_ci(y_true, y_pred, metric, groups=None)`: a binary metric (accuracy, precision, recall, F1, specificity, NPV or FPR) with a percentile bootstrap interval. With `groups`, whole groups (for example persons) are resampled instead of rows, so repeated observations of the same person no longer make the interval too narrow. `compare_models()` also takes `groups`. Results record `resampling_unit` (`"row"` or `"group"`) and `n_groups`. With one group, the interval, `n_resamples` and `n_valid` are `None` with `SINGLE_PERSON` (A6, K4a).
 - `pos_label` for the binary metrics `ppv_score`, `npv_score`, `tpr_score`, `fpr_score`, `tnr_score` and `jaccard_score`, and for `MetricEvaluator.evaluate()`. Labels can be strings, booleans or any two values, for example `ppv_score(y_true, y_pred, pos_label="yes")` or `pos_label=0`. More than two labels, or two labels without `pos_label` among them, raise a `ValueError`. In `evaluate()`, `f1`, `precision_takahashi` and `recall_takahashi` have their labels mapped to 0/1 first; `accuracy` ignores `pos_label`; `auc`, regression and detection raise. The default (`None`) keeps the current behaviour: only 0/1 labels, with class 1 positive. Other labels such as strings or `{1, 2}` need an explicit `pos_label`, so they are never treated as binary by accident; before, string labels gave a misleading `TP + FP is 0` error in `ppv_score` (K1, K8).
-
 ### Deprecated
 - `npv_score`, `fpr_score` and `tnr_score` (and `evaluate(metric='npv' / 'fpr' / 'specificity')`) return 0.0 with a NaN interval when the denominator is 0 (TN + FN for npv, the negative labels for fpr and specificity). They now emit a `FutureWarning`; in the next minor release they will return `None` with a `ZERO_DENOMINATOR` warning. `ppv_score` and `tpr_score` already raise a `ValueError` in this case (#60) (K8).
 - The `1e-7` added to the denominators of `ppv`, `npv`, `tpr`, `fpr` and `tnr` (so that, for example, 25/25 gives 0.999999996) will be removed together with the zero-denominator change. The values do not change in this release (K8).

@@ -47,7 +47,7 @@ At its core, Infer supports:
 - Classification metrics like **Accuracy, Precision, Recall, F1-score, ROC-AUC**
 - Regression metrics like **MAE, RMSE, MAPE**
 - Multiple CI estimation methods including analytical and bootstrap-based approaches
-- Automatic method selection based on metric and data characteristics
+- A documented default method per metric, with a [guide to choosing another](research/method-selection.md)
 - Visual outputs that make uncertainty visible, not abstract
 
 This design is rooted in the observation that CI computation has not been standardized across ML tooling, even though robust statistical methods are well-known and widely studied.

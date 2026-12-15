@@ -1,5 +1,6 @@
 nav:
   - Reports: reports.md
+  - Method Selection: method-selection.md
   - Benchmarks: benchmarks.md
   - References: references.md
   # - "*"
