@@ -137,6 +137,15 @@ print(methods)
 # ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic', 'jackknife']
 ```
 
+Some classification metrics take other methods too:
+
+| Metric | Methods |
+|---|---|
+| `f1`, `precision_takahashi`, `recall_takahashi` | the classification methods above, plus `takahashi` |
+| `auc` | `delong` and the bootstrap methods only |
+
+`plot=True` draws a bootstrap histogram for the proportion metrics and, with 0/1 labels, for `precision_takahashi` and `recall_takahashi`. For `f1`, `auc`, and `precision_takahashi` or `recall_takahashi` with three or more classes, it gives a warning and draws nothing.
+
 ## Advanced Usage
 
 ### Comparing Different CI Methods

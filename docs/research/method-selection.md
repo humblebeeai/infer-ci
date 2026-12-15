@@ -20,10 +20,10 @@ uses one default for every metric; the metric functions each have their own.
     `n_resamples=9999` for every classification and regression metric, unless you
     pass `method`. It does not switch to Wilson, Takahashi or DeLong on its own.
 
-    `evaluate()` also accepts only the proportion methods and the bootstrap methods
-    for classification. `method='takahashi'` and `method='delong'` raise a
-    `ValueError` there. To get a Takahashi or DeLong interval, call the metric
-    function directly (table below).
+    For classification, `evaluate()` accepts the proportion methods and the
+    bootstrap methods, plus `method='takahashi'` for `f1`, `precision_takahashi`
+    and `recall_takahashi`, and `method='delong'` for `auc`. `auc` accepts only
+    `delong` and the bootstrap methods.
 
 | Metric | Function | Default `method` | Other choices |
 |---|---|---|---|
