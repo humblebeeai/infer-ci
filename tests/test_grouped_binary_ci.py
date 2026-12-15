@@ -11,7 +11,8 @@ def test_grouped_binary_interval_reflects_repeated_observations():
     predictions[-40:] = 1 - truth[-40:]
     groups = np.repeat(np.arange(10), 20)
 
-    rows = binary_metric_ci(truth, predictions, "accuracy", n_resamples=2000, seed=82)
+    rows = binary_metric_ci(truth, predictions, "accuracy", method="bootstrap_percentile",
+                            n_resamples=2000, seed=82)
     grouped = binary_metric_ci(truth, predictions, "accuracy", groups=groups,
                                n_resamples=2000, seed=82)
     assert rows.estimate == grouped.estimate == 0.8

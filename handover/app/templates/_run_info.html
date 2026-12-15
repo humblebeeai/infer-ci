@@ -1,0 +1,23 @@
+{#- What is needed to repeat the run. Screen and report. -#}
+{% set s = record.settings %}
+<details class="card flat"{% if is_report %} open{% endif %}>
+  <summary><strong>Run record (to repeat this run)</strong></summary>
+  <dl class="kv" style="margin-top:10px">
+    <dt>Run at (UTC)</dt><dd>{{ record.created_at }}</dd>
+    <dt>Result ID</dt><dd><code>{{ record.record_sha256 }}</code></dd>
+    <dt>Input file SHA-256</dt><dd><code>{{ record.input.sha256 }}</code></dd>
+    <dt>Settings file SHA-256</dt><dd><code>{{ s.config_sha256 }}</code> (config.yaml)</dd>
+    <dt>Method</dt><dd>{{ s.method }}, quantile {{ s.quantile_method }}, confidence {{ s.confidence }}, {{ s.n_resamples }} resamples, seed {{ s.seed }}, min_valid_ratio {{ s.min_valid_ratio }}, resampling unit {{ s.resampling_unit }}</dd>
+    {% if record.kind == "industrial" %}
+    <dt>Metrics</dt><dd>{{ s.metrics|join(", ") }} · positive class {{ s.pos_label }} · difference {{ s.difference }}</dd>
+    <dt>Models</dt><dd>A {{ record.models.model_a }} · B {{ record.models.model_b }} ({{ record.models.models_file }}, SHA-256 <code>{{ record.models.models_sha256 }}</code>)</dd>
+    {% else %}
+    <dt>Threshold</dt><dd>{{ s.threshold }} ({{ s.match_rule }})
+      {%- if record.threshold_source.changed_by_user %}, entered by the user; configured {{ record.threshold_source.configured_threshold }}{% else %}, as configured{% endif %}
+      ({{ record.threshold_source.threshold_file }}, SHA-256 <code>{{ record.threshold_source.threshold_sha256 }}</code>)</dd>
+    <dt>Error rates</dt><dd>{{ s.rates|join(", ") }}</dd>
+    {% endif %}
+    <dt>Display rule</dt><dd>{{ s.display.rounding }}, {{ s.display.decimals }} decimals, null → “{{ s.display.missing }}”</dd>
+    <dt>Engine versions</dt><dd>{% for k, v in record.versions.items() %}{{ k }} {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+  </dl>
+</details>

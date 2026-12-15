@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0rc3] - 2026-12-14
+
+Third release candidate. Install it from the GitHub tag: `pip install "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.3.0rc3.tar.gz"`. PyPI 0.3.0 follows (INF-56).
+
+### Added
+- `jaccard` in the bootstrap engine, and a "Repeated people: use groups" docs page.
+- `continuous_stat_ci(values, statistic, groups=None)`: the mean, mean of absolute values, median, median of absolute values or 95th percentile of absolute values of one number per row, with a percentile bootstrap interval. With `groups`, whole groups (for example persons) are resampled, so repeated values of the same person no longer make the interval too narrow; for example the average difference and average offset of attendance timing errors over a week or a month. Results record `resampling_unit` and `n_groups`; one group gives the estimate only with `SINGLE_PERSON`.
+
+### Changed
+- `binary_metric_ci(y_true, y_pred, metric, groups=None, method=None)`: a binary metric (accuracy, precision, recall, F1, specificity, NPV, FPR or Jaccard) with a confidence interval. Without `groups` the default is the Wilson interval from the event counts; with `groups` (for example a person ID per row) it is a percentile bootstrap that resamples whole groups, so repeated observations of the same person no longer make the interval too narrow. `groups` with `method="wilson"` gives the Wilson interval with the new `GROUPS_IGNORED` warning; F1 with Wilson raises a `ValueError`. `compare_models()` also takes `groups`. Results record `resampling_unit` (`"row"` or `"group"`) and `n_groups`. With one group, the interval, `n_resamples` and `n_valid` are `None` with `SINGLE_PERSON`; with no events, the estimate is `None` with `ZERO_DENOMINATOR` (A6, K4a, INF-97).
+
+### Fixed
+- `jaccard_score` with a bootstrap method resamples only the rows that count (TP, FP, FN). Before, resamples without such rows scored 0, so with rare positives the interval went down to 0 (for example [0, 1] for 3 TP, 1 FP and 1 FN among 40 rows; the basic method even gave [1, 2]). With only one such row, the interval is NaN with a warning.
+
+## [0.3.0rc2] - 2026-12-12
+
+Second release candidate. Install it from the GitHub tag: `pip install "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.3.0rc2.tar.gz"`. PyPI 0.3.0 follows (INF-56).
+
 ### Added
 - `binary_metric_ci(y_true, y_pred, metric, groups=None)`: a binary metric (accuracy, precision, recall, F1, specificity, NPV or FPR) with a percentile bootstrap interval. With `groups`, whole groups (for example persons) are resampled instead of rows, so repeated observations of the same person no longer make the interval too narrow. `compare_models()` also takes `groups`. Results record `resampling_unit` (`"row"` or `"group"`) and `n_groups`. With one group, the interval, `n_resamples` and `n_valid` are `None` with `SINGLE_PERSON` (A6, K4a).
 - `pos_label` for the binary metrics `ppv_score`, `npv_score`, `tpr_score`, `fpr_score`, `tnr_score` and `jaccard_score`, and for `MetricEvaluator.evaluate()`. Labels can be strings, booleans or any two values, for example `ppv_score(y_true, y_pred, pos_label="yes")` or `pos_label=0`. More than two labels, or two labels without `pos_label` among them, raise a `ValueError`. In `evaluate()`, `f1`, `precision_takahashi` and `recall_takahashi` have their labels mapped to 0/1 first; `accuracy` ignores `pos_label`; `auc`, regression and detection raise. The default (`None`) keeps the current behaviour: only 0/1 labels, with class 1 positive. Other labels such as strings or `{1, 2}` need an explicit `pos_label`, so they are never treated as binary by accident; before, string labels gave a misleading `TP + FP is 0` error in `ppv_score` (K1, K8).
@@ -107,7 +125,7 @@ Release candidate for the prototype handover. Install it from the GitHub tag: `p
 ### Changed
 - Updated project metadata
 - Renamed results directory for consistency
-- Updated documentation structure (`Docs` ’ `docs`)
+- Updated documentation structure (`Docs` â†’ `docs`)
 
 ### Fixed
 - Fixed relative import errors in test files
@@ -133,7 +151,7 @@ Release candidate for the prototype handover. Install it from the GitHub tag: `p
 - Python 3.10+ support verification
 
 ### Changed
-- Updated Python version requirements in CI/CD (3.10.0 ’ 3.11)
+- Updated Python version requirements in CI/CD (3.10.0 â†’ 3.11)
 
 ## [0.1.1] - 2024-06-15
 
@@ -142,7 +160,7 @@ Release candidate for the prototype handover. Install it from the GitHub tag: `p
   - Mean Absolute Error (MAE)
   - Mean Squared Error (MSE)
   - Root Mean Squared Error (RMSE)
-  - R² Score
+  - RÂ² Score
   - Mean Absolute Percentage Error (MAPE)
 - Example files demonstrating regression metrics usage
 - Test datasets for regression evaluation
@@ -187,7 +205,7 @@ Release candidate for the prototype handover. Install it from the GitHub tag: `p
 
 ---
 
-## Migration Guide (0.1.x ’ 0.2.x)
+## Migration Guide (0.1.x â†’ 0.2.x)
 
 ### Import Changes
 
@@ -214,7 +232,9 @@ All functionality remains the same - only the import path has changed.
 - [Documentation](https://infer.humblebee.ai)
 - [Issue Tracker](https://github.com/humblebeeai/infer-ci/issues)
 
-[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc1...HEAD
+[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc3...HEAD
+[0.3.0rc3]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc2...v0.3.0rc3
+[0.3.0rc2]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc1...v0.3.0rc2
 [0.3.0rc1]: https://github.com/humblebeeai/infer-ci/releases/tag/v0.3.0rc1
 [0.2.0]: https://github.com/humblebeeai/infer-ci/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/humblebeeai/infer-ci/compare/v0.1.4...v0.1.5

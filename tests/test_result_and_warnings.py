@@ -26,7 +26,7 @@ from infer_ci.ci_warnings import (
 from infer_ci.result import ci_result_from_bootstrap, single_class_codes
 
 EXPECTED_CODES = {"ZERO_DENOMINATOR", "LOW_VALID_RESAMPLES", "ZERO_ERRORS", "ALL_ERRORS",
-                  "SINGLE_PERSON", "SINGLE_CLASS"}
+                  "SINGLE_PERSON", "SINGLE_CLASS", "GROUPS_IGNORED"}
 
 
 def make_boot(estimate=0.5, lo=0.4, hi=0.6, n_valid=100, n_resamples=100):

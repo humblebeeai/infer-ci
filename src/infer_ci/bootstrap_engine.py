@@ -48,7 +48,7 @@ SeedLike = Optional[Union[int, np.integer]]
 
 #: Binary metrics computable from confusion counts (tp, fp, fn, tn).
 BINARY_METRICS = ("accuracy", "precision", "recall", "f1",
-                  "specificity", "npv", "fpr")
+                  "specificity", "npv", "fpr", "jaccard")
 
 
 @dataclass(frozen=True, eq=False)
@@ -291,6 +291,7 @@ def binary_metrics_from_counts(counts: np.ndarray, metrics: Sequence[str]) -> np
         "specificity": lambda: _ratio(tn, tn + fp),
         "npv": lambda: _ratio(tn, tn + fn),
         "fpr": lambda: _ratio(fp, fp + tn),
+        "jaccard": lambda: _ratio(tp, tp + fp + fn),
     }
     unknown = [m for m in metrics if m not in formulas]
     if unknown:
