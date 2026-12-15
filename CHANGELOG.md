@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Method Selection docs page (`docs/research/method-selection.md`): the default confidence-interval method of each metric, taken from the code; when to use Wilson, Clopper-Pearson, Takahashi, DeLong and bootstrap; worked examples for small samples, class imbalance and repeated observations (`groups=`), checked by `tests/test_method_selection_examples.py`; limitations, including the INF-86 coverage result; and the warning codes (K1).
 
 ### Fixed
+- `MetricEvaluator.evaluate()` accepts `method='takahashi'` for `f1`, `precision_takahashi` and `recall_takahashi`, and `method='delong'` for `auc`; before, both raised a `ValueError`, so the Takahashi example in `MetricEvaluator.md` failed. `metric='auc'` works again with the bootstrap methods, and `precision_takahashi` and `recall_takahashi` with three or more classes work with the bootstrap methods; both failed with an unexpected keyword argument (`plot` or `compute_ci`). A method a metric does not support raises a `ValueError` that lists the methods it does. `plot=True` for a metric that cannot plot gives a warning instead of an error or nothing (INF-65).
 - The docs no longer claim that infer-ci selects the CI method automatically (`general_blog.md`, `blog.md`, `MetricEvaluator.md`); it uses a fixed default per function. `MetricEvaluator.md` now lists the methods `evaluate()` accepts and the `n_resamples` default of 9999 (K1).
 
 ## [0.3.0rc3] - 2026-12-14

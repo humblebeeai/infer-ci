@@ -5,6 +5,8 @@ This module provides a single interface for computing metrics with confidence in
 for both classification and regression tasks.
 """
 
+import inspect
+import warnings
 from typing import List, Union, Tuple, Optional, Dict, Any
 import numpy as np
 from enum import Enum
@@ -161,6 +163,18 @@ class MetricEvaluator:
 
         # Available methods for each task type
         self.classification_methods = proportion_conf_methods + ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic']
+        # Methods that only some classification metrics support, and metrics that
+        # accept only some of the methods above.
+        bootstrap = ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic']
+        self.metric_methods = {
+            'f1': self.classification_methods + ['takahashi'],
+            'precision_takahashi': self.classification_methods + ['takahashi'],
+            'recall_takahashi': self.classification_methods + ['takahashi'],
+            'auc': ['delong'] + bootstrap,
+        }
+        # Metrics whose functions cannot draw a plot (always, or with 3+ classes).
+        self.no_plot_metrics = ('f1', 'auc')
+        self.binary_plot_only_metrics = ('precision_takahashi', 'recall_takahashi')
         self.regression_methods = regression_conf_methods
         # Detection uses bootstrap methods
         self.detection_methods = ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic']
@@ -378,9 +392,10 @@ class MetricEvaluator:
             metric_func = self.classification_metrics[metric]
 
             # Validate method for classification
-            if method not in self.classification_methods:
-                available = ', '.join(self.classification_methods)
-                raise ValueError(f"Unknown classification method: {method}. Available: {available}")
+            allowed = self.metric_methods.get(metric, self.classification_methods)
+            if method not in allowed:
+                available = ', '.join(allowed)
+                raise ValueError(f"Unknown classification method for {metric}: {method}. Available: {available}")
 
             if pos_label is not None:
                 if metric in self.pos_label_metrics:
@@ -411,6 +426,23 @@ class MetricEvaluator:
         if method.startswith('bootstrap') and 'n_resamples' not in kwargs:
             kwargs['n_resamples'] = 9999
 
+        # Pass plot only when a plot is asked for, and only to metrics that can
+        # draw one: the bootstrap helpers behind some metrics reject plot=.
+        if plot:
+            binary = set(np.unique(y_true)) | set(np.unique(y_pred)) <= {0, 1}
+            if task_str == 'classification' and (
+                    metric in self.no_plot_metrics
+                    or (metric in self.binary_plot_only_metrics and not binary)):
+                warnings.warn(f"plot=True is not supported for {metric!r} with these labels; "
+                              "no plot is drawn.", UserWarning, stacklevel=2)
+            else:
+                kwargs['plot'] = True
+
+        # Pass compute_ci only to functions that have it (roc_auc_score does not).
+        takes_compute_ci = 'compute_ci' in inspect.signature(metric_func).parameters
+        if takes_compute_ci:
+            kwargs['compute_ci'] = compute_ci
+
         # Call the metric function
         try:
             result = metric_func(
@@ -418,14 +450,13 @@ class MetricEvaluator:
                 y_pred=y_pred,
                 confidence_level=confidence_level,
                 method=method,
-                compute_ci=compute_ci,
-                plot=plot,
                 **kwargs
             )
-            return result
-
         except Exception as e:
             raise RuntimeError(f"Error computing {metric} with method {method}: {str(e)}")
+        if not compute_ci and not takes_compute_ci:
+            return result[0]
+        return result
     
     def evaluate_multiple(self,
                          y_true: List[Union[int, float]], 
