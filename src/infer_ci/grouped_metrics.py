@@ -38,7 +38,7 @@ def binary_metric_ci(y_true, y_pred, metric: str,
                      method: Optional[str] = None, *,
                      n_resamples: int = 9999, seed: Optional[int] = None,
                      confidence: float = 0.95, min_valid_ratio: float = 0.9,
-                     pos_label=1) -> CIResult:
+                     pos_label=1, return_distribution: bool = False) -> CIResult:
     """Compute a binary metric with a confidence interval.
 
     Metrics: accuracy, precision, recall, F1, specificity, NPV, FPR and Jaccard
@@ -60,6 +60,11 @@ def binary_metric_ci(y_true, y_pred, metric: str,
     ``ZERO_DENOMINATOR``. With one group, only the estimate is kept, with
     ``SINGLE_PERSON``. The result records the method, the seed and how it was
     resampled.
+
+    ``return_distribution=True`` keeps the bootstrap's resampled values in
+    ``result.distribution`` (one per resample, NaN where the metric is undefined),
+    for example to draw a histogram. It needs the bootstrap: with Wilson it raises
+    ``ValueError``.
     """
     if metric not in BINARY_METRICS:
         raise ValueError(f"unknown metric {metric!r}; choose from {list(BINARY_METRICS)}")
@@ -68,6 +73,10 @@ def binary_metric_ci(y_true, y_pred, metric: str,
     if method not in METHODS:
         raise ValueError(f"unknown method {method!r}; choose from {list(METHODS)}")
     if method == "wilson":
+        if return_distribution:
+            raise ValueError(
+                "the Wilson interval has no resampled values; "
+                "use method='bootstrap_percentile' with return_distribution=True.")
         if metric not in PROPORTIONS:
             raise ValueError(
                 f"{metric!r} is not a share of events, so it has no Wilson interval; "
@@ -80,7 +89,7 @@ def binary_metric_ci(y_true, y_pred, metric: str,
     )
     return ci_result_from_bootstrap(
         boot, n=len(y_true), min_valid_ratio=min_valid_ratio, metric=metric,
-        warnings=_class_codes(y_true, metric),
+        warnings=_class_codes(y_true, metric), keep_distribution=return_distribution,
     )
 
 

@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pip install infer-ci` installs only what the metrics need: numpy, scipy, scikit-learn, statsmodels, pandas, pillow (image sizes for detection), tqdm and PyYAML. matplotlib moved to the `plot` extra (`pip install "infer-ci[plot]"`), and is imported only when a plot is drawn; `plot=True` without it raises an `ImportError` that names the extra. seaborn and xgboost moved to the `examples` extra, for the notebooks. python-dotenv was removed; nothing used it (INF-64).
 
 ### Added
+- `return_distribution=True` in `binary_metric_ci()` and `continuous_stat_ci()` keeps the bootstrap's resampled values in `result.distribution` (NaN where a resample is undefined), for example to draw a histogram of the values an interval is taken from. Off by default; not part of `to_dict()`, `to_json()`, `repr()` or `==`; `None` with one group. With the Wilson interval it raises a `ValueError`.
+- `notebooks/attendance_evaluation.ipynb`: section 8 charts every result as an estimate with its 95% interval, by group, with the number of people; section 9 draws the bootstrap distribution of any one result. They need the `plot` extra.
 - Method Selection docs page (`docs/research/method-selection.md`): the default confidence-interval method of each metric, taken from the code; when to use Wilson, Clopper-Pearson, Takahashi, DeLong and bootstrap; worked examples for small samples, class imbalance and repeated observations (`groups=`), checked by `tests/test_method_selection_examples.py`; limitations, including the INF-86 coverage result; and the warning codes (K1).
 
 ### Fixed

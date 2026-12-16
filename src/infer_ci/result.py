@@ -52,6 +52,9 @@ class CIResult:
     ``n_groups`` counts distinct units for a grouped run.
     ``extra`` holds metric-specific fields (for example ``threshold``) that
     ``to_dict()`` adds at the top level.
+    ``distribution`` holds the resampled values behind a bootstrap interval when
+    the function was called with ``return_distribution=True``, else ``None``. It
+    is left out of ``to_dict()``, ``to_json()``, ``repr()`` and ``==``.
     """
 
     estimate: Optional[float]
@@ -70,6 +73,7 @@ class CIResult:
     extra: Dict[str, Any] = field(default_factory=dict)
     resampling_unit: Optional[str] = None
     n_groups: Optional[int] = None
+    distribution: Optional[np.ndarray] = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         self.estimate = _optional_float(self.estimate)
@@ -82,6 +86,8 @@ class CIResult:
         self.seed = _optional_int(self.seed)
         self.n_groups = _optional_int(self.n_groups)
         self.warnings = [ci_warnings.check_code(c) for c in self.warnings]
+        if self.distribution is not None:
+            self.distribution = np.asarray(self.distribution, dtype=np.float64)
         clash = set(self.extra) & {f for f in self.__dataclass_fields__ if f != "extra"}
         if clash:
             raise ValueError(f"extra must not reuse field names: {sorted(clash)}")
@@ -117,7 +123,7 @@ class CIResult:
     def from_dict(cls, data: Dict[str, Any]) -> "CIResult":
         """Rebuild a result from ``to_dict()`` output."""
         data = dict(data)
-        known = {f for f in cls.__dataclass_fields__ if f != "extra"}
+        known = {f for f in cls.__dataclass_fields__ if f not in ("extra", "distribution")}
         kwargs = {k: data.pop(k) for k in list(data) if k in known}
         kwargs["warnings"] = [w["code"] if isinstance(w, dict) else w
                               for w in kwargs.get("warnings", [])]
@@ -135,7 +141,8 @@ def ci_result_from_bootstrap(boot,
                              metric: Optional[str] = None,
                              warnings: Sequence[str] = (),
                              extra: Optional[Dict[str, Any]] = None,
-                             emit: bool = True) -> CIResult:
+                             emit: bool = True,
+                             keep_distribution: bool = False) -> CIResult:
     """Turn an engine ``BootstrapResult`` into a :class:`CIResult`.
 
     - An undefined estimate (NaN) becomes ``None`` with ``ZERO_DENOMINATOR``.
@@ -146,6 +153,9 @@ def ci_result_from_bootstrap(boot,
       about the variation between groups.
     - ``warnings`` adds codes found by the caller (for example ``SINGLE_CLASS``).
     - With ``emit=True`` every code is also emitted as an ``InferCIWarning``.
+    - With ``keep_distribution=True`` the result keeps a copy of the resampled
+      values (NaN where a resample is undefined) in ``distribution``, except with
+      one resampling group, where there is no interval to show.
     """
     if not 0 <= min_valid_ratio <= 1:
         raise ValueError("min_valid_ratio must be between 0 and 1")
@@ -155,7 +165,9 @@ def ci_result_from_bootstrap(boot,
     if estimate is None and ci_warnings.ZERO_DENOMINATOR not in codes:
         codes.append(ci_warnings.ZERO_DENOMINATOR)
     n_resamples, n_valid = boot.n_resamples, boot.n_valid
+    distribution = np.array(boot.distribution, dtype=np.float64) if keep_distribution else None
     if boot.n_groups == 1:
+        distribution = None
         lower = upper = n_resamples = n_valid = None
         if ci_warnings.SINGLE_PERSON not in codes:
             codes.append(ci_warnings.SINGLE_PERSON)
@@ -171,4 +183,4 @@ def ci_result_from_bootstrap(boot,
         n_resamples=n_resamples, n_valid=n_valid, seed=boot.seed,
         warnings=codes, metric=metric, quantile_method=boot.quantile_method,
         extra=dict(extra or {}), resampling_unit=boot.resampling_unit,
-        n_groups=boot.n_groups)
+        n_groups=boot.n_groups, distribution=distribution)

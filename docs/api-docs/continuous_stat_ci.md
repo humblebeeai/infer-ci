@@ -75,6 +75,7 @@ continuous_stat_ci(day1.gap, "mean_abs", seed=7)    # 4.90 [0.20, 10.00]
 | `confidence` | Confidence level. Default 0.95. |
 | `min_valid_ratio` | If fewer than this share of resamples give a value, the interval is not reported (`LOW_VALID_RESAMPLES`). Default 0.9. |
 | `chunk_size` | How many resamples are computed at once. Smaller uses less memory; the result is the same. Default: chosen from the data size. |
+| `return_distribution` | `True` keeps the resampled values in `result.distribution`, for example to draw a histogram. Default `False`. |
 
 | `statistic` | Value | Timing-error name |
 |---|---|---|
@@ -96,7 +97,7 @@ A `CIResult` with:
 - `resampling_unit`: `"row"` or `"group"`;
 - `n_groups`: the number of groups.
 
-`to_dict()` gives the JSON.
+`to_dict()` gives the JSON. With `return_distribution=True`, `distribution` holds one value per resample: the values the interval is taken from (their 2.5th and 97.5th percentiles are `ci_lower` and `ci_upper`). It is not part of `to_dict()`, and it is `None` with one group. [binary_metric_ci](binary_metric_ci.md#draw-the-bootstrap-distribution) shows how to draw it.
 
 | Situation | Result | Warning |
 |---|---|---|

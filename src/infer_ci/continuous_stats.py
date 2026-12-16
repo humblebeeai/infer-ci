@@ -69,7 +69,8 @@ def continuous_stat_ci(values, statistic: str = "mean",
                        groups: Optional[Sequence] = None, *,
                        n_resamples: int = 9999, seed: Optional[int] = None,
                        confidence: float = 0.95, min_valid_ratio: float = 0.9,
-                       chunk_size: Optional[int] = None) -> CIResult:
+                       chunk_size: Optional[int] = None,
+                       return_distribution: bool = False) -> CIResult:
     """Compute a statistic of one numeric value per row with a percentile bootstrap interval.
 
     Statistics:
@@ -87,6 +88,9 @@ def continuous_stat_ci(values, statistic: str = "mean",
     quantiles use numpy's ``"linear"`` method on the resampled rows. With one
     group, only the estimate is kept, with ``SINGLE_PERSON``. The result records
     the statistic, the seed and how it was resampled.
+
+    ``return_distribution=True`` keeps the resampled values in
+    ``result.distribution`` (one per resample), for example to draw a histogram.
     """
     if statistic not in STATISTICS:
         raise ValueError(f"unknown statistic {statistic!r}; choose from {list(STATISTICS)}")
@@ -125,4 +129,4 @@ def continuous_stat_ci(values, statistic: str = "mean",
         resampling_unit="row" if groups is None else "group",
         n_groups=None if groups is None else n_units)
     return ci_result_from_bootstrap(boot, n=len(x), min_valid_ratio=min_valid_ratio,
-                                    metric=statistic)
+                                    metric=statistic, keep_distribution=return_distribution)

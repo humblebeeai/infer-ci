@@ -86,6 +86,7 @@ Wilson on the whole week would report **[0.826, 0.902]**, as if the 305 rows wer
 | `confidence` | Confidence level. Default 0.95. |
 | `min_valid_ratio` | If fewer than this share of resamples define the metric, the interval is not reported (`LOW_VALID_RESAMPLES`). Default 0.9. |
 | `pos_label` | The positive class. Default 1. |
+| `return_distribution` | `True` keeps the bootstrap's resampled values in `result.distribution`, for example to draw a histogram. Default `False`. Needs the bootstrap: with Wilson it raises a `ValueError`. |
 
 `groups` with `method="wilson"` gives the Wilson interval and ignores the groups, with the `GROUPS_IGNORED` warning. F1 with `method="wilson"` raises a `ValueError`, because F1 is not a share of events.
 
@@ -105,6 +106,26 @@ A `CIResult` with `estimate`, `ci_lower`, `ci_upper`, `method`, `n` and `warning
 | `groups` with `method="wilson"` | Wilson interval; the groups are ignored | `GROUPS_IGNORED` |
 
 See [Warning codes](../getting-started/error-codes.md) for what to do in each case.
+
+## Draw the bootstrap distribution
+
+With `return_distribution=True`, `result.distribution` holds one value per resample (9,999 by default): the values the interval is taken from. The 2.5th and 97.5th percentiles of its finite values are `ci_lower` and `ci_upper`. A resample in which the metric is undefined is `NaN`; the finite values are `n_valid`. The array is not part of `to_dict()` or `to_json()`. With one group (`SINGLE_PERSON`) it is `None`.
+
+```python
+import matplotlib.pyplot as plt     # pip install "infer-ci[plot]"
+import numpy as np
+
+w = binary_metric_ci(df["y_true"], df["y_pred"], "jaccard", groups=df["person_id"],
+                     seed=7, return_distribution=True)
+values = w.distribution[np.isfinite(w.distribution)]
+plt.hist(values, bins=40)
+plt.axvline(w.estimate, color="black", label="estimate")
+plt.axvline(w.ci_lower, linestyle="--", label="95% CI")
+plt.axvline(w.ci_upper, linestyle="--")
+plt.legend()
+```
+
+The line in the middle is the estimate on the real data, not the mean of the resamples. The two can differ, especially for skewed metrics near 0 or 1.
 
 ## How well the intervals hold
 
