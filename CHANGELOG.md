@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+The first release on PyPI since 0.2.1: `pip install -U infer-ci`. It contains everything in the three release candidates below, plus the changes in this section.
+
+### Upgrading from 0.2.1
+- `f1_score`, `precision_score`, `recall_score` and `evaluate(metric='f1')` return the binary score (class 1) for 0/1 labels. Before, the default was `average='micro'`, which equals accuracy for 0/1 labels, so these numbers change. Pass `average='micro'` to keep the old result.
+- Binary precision, recall and F1 raise a `ValueError` when they are undefined (no positive predictions, no positive labels, or neither), instead of returning 0.0 with a NaN interval.
+- matplotlib is no longer installed by default. For `plot=True`, install `pip install "infer-ci[plot]"`.
+- The dependencies are version ranges (for example `scipy>=1.15`) instead of exact pins, so infer-ci installs next to newer versions of numpy, scipy, scikit-learn, statsmodels and pandas.
+- `npv_score`, `fpr_score` and `tnr_score` emit a `FutureWarning` when their denominator is 0; the next minor release returns `None` with a warning code instead of 0.0.
+
 ### Changed
 - `pip install infer-ci` installs only what the metrics need: numpy, scipy, scikit-learn, statsmodels, pandas, pillow (image sizes for detection), tqdm and PyYAML. matplotlib moved to the `plot` extra (`pip install "infer-ci[plot]"`), and is imported only when a plot is drawn; `plot=True` without it raises an `ImportError` that names the extra. seaborn and xgboost moved to the `examples` extra, for the notebooks. python-dotenv was removed; nothing used it (INF-64).
 
@@ -239,7 +250,8 @@ All functionality remains the same - only the import path has changed.
 - [Documentation](https://infer.humblebee.ai)
 - [Issue Tracker](https://github.com/humblebeeai/infer-ci/issues)
 
-[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc3...HEAD
+[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc3...v0.3.0
 [0.3.0rc3]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc2...v0.3.0rc3
 [0.3.0rc2]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc1...v0.3.0rc2
 [0.3.0rc1]: https://github.com/humblebeeai/infer-ci/releases/tag/v0.3.0rc1

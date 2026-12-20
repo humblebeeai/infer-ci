@@ -83,7 +83,7 @@ pip install -U "infer-ci[plot]"
 python -c "import infer_ci; print(infer_ci.__version__)"
 ```
 
-설치가 정상적으로 완료되면 설치된 버전(예: `0.2.1`)이 출력됩니다. 패키지 이름은 `infer-ci`(하이픈)이지만, Python에서 불러올 때는 `infer_ci`(밑줄)를 사용합니다.
+설치가 정상적으로 완료되면 설치된 버전(예: `0.3.0`)이 출력됩니다. 패키지 이름은 `infer-ci`(하이픈)이지만, Python에서 불러올 때는 `infer_ci`(밑줄)를 사용합니다.
 
 [NOTE] `plot` extra를 설치한 경우, 처음 그래프를 그릴 때 Matplotlib이 글꼴 캐시를 만드느라 몇 초 걸릴 수 있습니다. 이 과정은 한 번만 진행됩니다.
 

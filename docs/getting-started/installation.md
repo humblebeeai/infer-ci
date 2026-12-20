@@ -82,7 +82,7 @@ pip install -U "infer-ci[plot]"
 python -c "import infer_ci; print(infer_ci.__version__)"
 ```
 
-If the installation succeeded, this prints the installed version (for example `0.2.1`). The package is installed as `infer-ci`, but it is imported in Python as `infer_ci` (with an underscore).
+If the installation succeeded, this prints the installed version (for example `0.3.0`). The package is installed as `infer-ci`, but it is imported in Python as `infer_ci` (with an underscore).
 
 [NOTE] With the `plot` extra, the first plot can take a few seconds while Matplotlib builds its font cache. This happens only once.
 
