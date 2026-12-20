@@ -1,10 +1,11 @@
 name: 3. Update Changelog
 
+# Run by hand only. It used to run after every "2. Build and Publish", but
+# CHANGELOG.md is written by hand in each PR, and this job puts the generated
+# GitHub release notes on top of it. It also failed on every 0.3.0 release
+# candidate.
 on:
-  workflow_run:
-    workflows: ["2. Build and Publish"]
-    types:
-      - completed
+  workflow_dispatch:
 
 jobs:
   build_publish:
