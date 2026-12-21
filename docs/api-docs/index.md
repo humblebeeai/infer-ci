@@ -47,6 +47,10 @@ Metrics for evaluating object detection models:
 - **[precision](detection/precision.md)**: Detection Precision
 - **[recall](detection/recall.md)**: Detection Recall
 
+### Verification (face and identity)
+
+- **[verification_rate_ci](verification_rate_ci.md)**: FMR or FNMR at a threshold, with a person-level interval
+
 ## Utilities
 
 - **[classification_report_with_ci](utilities/classification_report.md)**: Generate classification report with confidence intervals

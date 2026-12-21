@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "case": "F4_persons_both_sides",
+  "kind": "face",
+  "input": "inputs/F4_persons_both_sides.csv",
+  "input_sha256": "1ca5b596d080bfcb1bd39e2d2547e6b6bc5f559460251daa6196bfb81136dde4",
+  "tests": "Persons in column A and B and in only one kind of pair (HAND_CHECKS.md H4, H7): counts and person weights.",
+  "settings": {
+    "n_resamples": 9999,
+    "seed": 42,
+    "confidence": 0.95,
+    "min_valid_ratio": 0.9,
+    "threshold": 0.5112017260659496,
+    "method": "bootstrap_percentile",
+    "quantile_method": "linear"
+  },
+  "generated_by": {
+    "script": "handover/tests/make_expected.py",
+    "reference": "tests/reference/reference.py",
+    "numpy": "2.5.4",
+    "python": "3.13"
+  },
+  "results": {
+    "FMR": {
+      "estimate": 0.75,
+      "ci_lower": null,
+      "ci_upper": null,
+      "n_resamples": 9999,
+      "n_valid": 8318,
+      "warnings": [
+        "LOW_VALID_RESAMPLES"
+      ],
+      "n_pairs": 4,
+      "n_errors": 3,
+      "n_persons": 5,
+      "display": {
+        "estimate": "75.00%",
+        "ci_lower": "n/a",
+        "ci_upper": "n/a"
+      }
+    },
+    "FNMR": {
+      "estimate": 0.5,
+      "ci_lower": 0.0,
+      "ci_upper": 1.0,
+      "n_resamples": 9999,
+      "n_valid": 9999,
+      "warnings": [],
+      "n_pairs": 4,
+      "n_errors": 2,
+      "n_persons": 4,
+      "display": {
+        "estimate": "50.00%",
+        "ci_lower": "0.00%",
+        "ci_upper": "100.00%"
+      }
+    }
+  }
+}

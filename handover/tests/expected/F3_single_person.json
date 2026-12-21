@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "case": "F3_single_person",
+  "kind": "face",
+  "input": "inputs/F3_single_person.csv",
+  "input_sha256": "6875de4d62cfdb33cad0d4628f37e0bfb278a14a612205b33d72e8024732256e",
+  "tests": "Genuine pairs of one person only: FNMR has SINGLE_PERSON and no interval; FMR is normal.",
+  "settings": {
+    "n_resamples": 9999,
+    "seed": 42,
+    "confidence": 0.95,
+    "min_valid_ratio": 0.9,
+    "threshold": 0.5112017260659496,
+    "method": "bootstrap_percentile",
+    "quantile_method": "linear"
+  },
+  "generated_by": {
+    "script": "handover/tests/make_expected.py",
+    "reference": "tests/reference/reference.py",
+    "numpy": "2.5.4",
+    "python": "3.13"
+  },
+  "results": {
+    "FMR": {
+      "estimate": 0.3333333333333333,
+      "ci_lower": 0.0,
+      "ci_upper": 1.0,
+      "n_resamples": 9999,
+      "n_valid": 9866,
+      "warnings": [],
+      "n_pairs": 6,
+      "n_errors": 2,
+      "n_persons": 4,
+      "display": {
+        "estimate": "33.33%",
+        "ci_lower": "0.00%",
+        "ci_upper": "100.00%"
+      }
+    },
+    "FNMR": {
+      "estimate": 0.5,
+      "ci_lower": null,
+      "ci_upper": null,
+      "n_resamples": null,
+      "n_valid": null,
+      "warnings": [
+        "SINGLE_PERSON"
+      ],
+      "n_pairs": 2,
+      "n_errors": 1,
+      "n_persons": 1,
+      "display": {
+        "estimate": "50.00%",
+        "ci_lower": "n/a",
+        "ci_upper": "n/a"
+      }
+    }
+  }
+}

@@ -8,7 +8,7 @@ title: Installation
 
 ## Requirements
 
-- **Python 3.10 or newer** (`requires-python = ">=3.10,<4.0"`)
+- **Python 3.10 or newer** (`requires-python = ">=3.10,<4.0"`). infer-ci is tested on Python 3.10, 3.13 and 3.14.
 - **pip** (comes with Python)
 
 Check your Python version:
@@ -65,15 +65,26 @@ pip install -U infer-ci
 pip install git+https://github.com/humblebeeai/infer-ci.git
 ```
 
+**Optional extras.** The basic install has everything needed to compute metrics and confidence intervals. Add an extra in square brackets when you need more:
+
+| Extra | Adds | Needed for |
+|---|---|---|
+| `plot` | matplotlib | `plot=True` (bootstrap histograms) |
+| `examples` | matplotlib, seaborn, xgboost, jupyter | the notebooks in `notebooks/` |
+
+```sh
+pip install -U "infer-ci[plot]"
+```
+
 ## 3. ✅ Verify the installation
 
 ```sh
 python -c "import infer_ci; print(infer_ci.__version__)"
 ```
 
-If the installation succeeded, this prints the installed version (for example `0.2.1`). The package is installed as `infer-ci`, but it is imported in Python as `infer_ci` (with an underscore).
+If the installation succeeded, this prints the installed version (for example `0.3.0`). The package is installed as `infer-ci`, but it is imported in Python as `infer_ci` (with an underscore).
 
-[NOTE] The first import can take a few seconds while Matplotlib builds its font cache. This happens only once.
+[NOTE] With the `plot` extra, the first plot can take a few seconds while Matplotlib builds its font cache. This happens only once.
 
 Next, try the [Quick Start](quickstart.md).
 

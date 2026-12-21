@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "rule": {
+    "rounding": "half_up",
+    "metric_decimals": 3,
+    "rate_as_percent": true,
+    "rate_percent_decimals": 2,
+    "missing": "n/a"
+  },
+  "cases": [
+    {
+      "value": 0.1235,
+      "kind": "metric",
+      "text": "0.124"
+    },
+    {
+      "value": -0.0925,
+      "kind": "metric",
+      "text": "-0.093"
+    },
+    {
+      "value": 0.1385,
+      "kind": "metric",
+      "text": "0.139"
+    },
+    {
+      "value": 0.125,
+      "kind": "metric",
+      "text": "0.125"
+    },
+    {
+      "value": -0.0001,
+      "kind": "metric",
+      "text": "0.000"
+    },
+    {
+      "value": 0.0,
+      "kind": "metric",
+      "text": "0.000"
+    },
+    {
+      "value": 1.0,
+      "kind": "metric",
+      "text": "1.000"
+    },
+    {
+      "value": null,
+      "kind": "metric",
+      "text": "n/a"
+    },
+    {
+      "value": 0.01005,
+      "kind": "rate",
+      "text": "1.01%"
+    },
+    {
+      "value": 0.00125,
+      "kind": "rate",
+      "text": "0.13%"
+    },
+    {
+      "value": 0.000625,
+      "kind": "rate",
+      "text": "0.06%"
+    },
+    {
+      "value": 5e-05,
+      "kind": "rate",
+      "text": "0.01%"
+    },
+    {
+      "value": 0.1355,
+      "kind": "rate",
+      "text": "13.55%"
+    },
+    {
+      "value": 0.0,
+      "kind": "rate",
+      "text": "0.00%"
+    },
+    {
+      "value": 1.0,
+      "kind": "rate",
+      "text": "100.00%"
+    },
+    {
+      "value": null,
+      "kind": "rate",
+      "text": "n/a"
+    }
+  ]
+}

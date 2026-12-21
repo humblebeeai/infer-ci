@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "case": "F7_no_eligible_pairs",
+  "kind": "face",
+  "input": "inputs/F7_no_eligible_pairs.csv",
+  "input_sha256": "c72a9db12df370689c3a5574df67a7d3ed551d00fd81356ee1a2f76fa984adbd",
+  "tests": "Genuine pairs only: FMR is null with ZERO_DENOMINATOR and LOW_VALID_RESAMPLES, n_persons 0.",
+  "settings": {
+    "n_resamples": 9999,
+    "seed": 42,
+    "confidence": 0.95,
+    "min_valid_ratio": 0.9,
+    "threshold": 0.5112017260659496,
+    "method": "bootstrap_percentile",
+    "quantile_method": "linear"
+  },
+  "generated_by": {
+    "script": "handover/tests/make_expected.py",
+    "reference": "tests/reference/reference.py",
+    "numpy": "2.5.4",
+    "python": "3.13"
+  },
+  "results": {
+    "FMR": {
+      "estimate": null,
+      "ci_lower": null,
+      "ci_upper": null,
+      "n_resamples": 9999,
+      "n_valid": 0,
+      "warnings": [
+        "ZERO_DENOMINATOR",
+        "LOW_VALID_RESAMPLES"
+      ],
+      "n_pairs": 0,
+      "n_errors": 0,
+      "n_persons": 0,
+      "display": {
+        "estimate": "n/a",
+        "ci_lower": "n/a",
+        "ci_upper": "n/a"
+      }
+    },
+    "FNMR": {
+      "estimate": 0.3333333333333333,
+      "ci_lower": 0.0,
+      "ci_upper": 1.0,
+      "n_resamples": 9999,
+      "n_valid": 9999,
+      "warnings": [],
+      "n_pairs": 3,
+      "n_errors": 1,
+      "n_persons": 3,
+      "display": {
+        "estimate": "33.33%",
+        "ci_lower": "0.00%",
+        "ci_upper": "100.00%"
+      }
+    }
+  }
+}

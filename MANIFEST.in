@@ -38,3 +38,4 @@ exclude example.py
 exclude test.py
 exclude *.bak
 exclude *.pyc
+exclude handover/**

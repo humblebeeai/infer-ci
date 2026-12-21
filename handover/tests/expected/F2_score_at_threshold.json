@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "case": "F2_score_at_threshold",
+  "kind": "face",
+  "input": "inputs/F2_score_at_threshold.csv",
+  "input_sha256": "6c46e26a46367facc30273321e467849a413e1824dde80ca1e937f94eee606ca",
+  "tests": "Scores exactly at the threshold are matches; the next float below is not.",
+  "settings": {
+    "n_resamples": 9999,
+    "seed": 42,
+    "confidence": 0.95,
+    "min_valid_ratio": 0.9,
+    "threshold": 0.5112017260659496,
+    "method": "bootstrap_percentile",
+    "quantile_method": "linear"
+  },
+  "generated_by": {
+    "script": "handover/tests/make_expected.py",
+    "reference": "tests/reference/reference.py",
+    "numpy": "2.5.4",
+    "python": "3.13"
+  },
+  "results": {
+    "FMR": {
+      "estimate": 0.16666666666666666,
+      "ci_lower": 0.0,
+      "ci_upper": 1.0,
+      "n_resamples": 9999,
+      "n_valid": 9866,
+      "warnings": [],
+      "n_pairs": 6,
+      "n_errors": 1,
+      "n_persons": 4,
+      "display": {
+        "estimate": "16.67%",
+        "ci_lower": "0.00%",
+        "ci_upper": "100.00%"
+      }
+    },
+    "FNMR": {
+      "estimate": 0.25,
+      "ci_lower": 0.0,
+      "ci_upper": 0.75,
+      "n_resamples": 9999,
+      "n_valid": 9999,
+      "warnings": [],
+      "n_pairs": 4,
+      "n_errors": 1,
+      "n_persons": 4,
+      "display": {
+        "estimate": "25.00%",
+        "ci_lower": "0.00%",
+        "ci_upper": "75.00%"
+      }
+    }
+  }
+}

@@ -3,3 +3,5 @@ pytest>=8.0.2,<10.0.0
 pytest-cov>=5.0.0,<8.0.0
 pytest-xdist>=3.6.1,<4.0.0
 pytest-benchmark>=5.0.1,<6.0.0
+# The tests train small xgboost models; plotting comes from requirements.plot.txt.
+xgboost>=3.0

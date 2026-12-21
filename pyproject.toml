@@ -20,6 +20,7 @@ classifiers = [
 	"Programming Language :: Python :: 3.11",
 	"Programming Language :: Python :: 3.12",
 	"Programming Language :: Python :: 3.13",
+	"Programming Language :: Python :: 3.14",
 ]
 dynamic = ["version", "dependencies", "optional-dependencies"]
 
@@ -34,12 +35,19 @@ version = { attr = "infer_ci.__version__.__version__" }
 dependencies = { file = "./requirements.txt" }
 
 [tool.setuptools.dynamic.optional-dependencies]
-# Options dependencies for DEVELOPMENT
-test = { file = ["./requirements/requirements.test.txt"] }
+# Optional dependencies: plot and examples for users, the rest for DEVELOPMENT
+plot = { file = ["./requirements/requirements.plot.txt"] }
+examples = { file = ["./requirements/requirements.examples.txt"] }
+test = { file = [
+	"./requirements/requirements.test.txt",
+	"./requirements/requirements.plot.txt",
+] }
 build = { file = ["./requirements/requirements.build.txt"] }
 docs = { file = ["./requirements/requirements.docs.txt"] }
 dev = { file = [
 	"./requirements/requirements.test.txt",
+	"./requirements/requirements.plot.txt",
+	"./requirements/requirements.examples.txt",
 	"./requirements/requirements.build.txt",
 	"./requirements/requirements.docs.txt",
 	"./requirements/requirements.dev.txt",

@@ -1,0 +1,13 @@
+# docker compose -f handover/app/compose.yaml up --build   ->  http://localhost:8000
+services:
+  dashboard:
+    build:
+      context: ..
+      dockerfile: app/Dockerfile
+    platform: linux/arm64
+    image: infer-dashboard
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs:
+      - /tmp

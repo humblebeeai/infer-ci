@@ -1,0 +1,9 @@
+pair_id,person_a_key,person_b_key,same_person,score
+F4-01,A,B,False,0.6
+F4-02,B,A,False,0.3
+F4-03,A,C,False,0.9
+F4-04,A,A,True,0.8
+F4-05,B,B,True,0.4
+F4-06,C,C,True,0.7
+F4-07,D,D,True,0.2
+F4-08,E,F,False,0.7

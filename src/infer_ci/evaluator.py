@@ -5,18 +5,20 @@ This module provides a single interface for computing metrics with confidence in
 for both classification and regression tasks.
 """
 
+import inspect
+import warnings
 from typing import List, Union, Tuple, Optional, Dict, Any
 import numpy as np
 from enum import Enum
 import os
-import matplotlib.pyplot as plt
 from datetime import datetime
 
 # Import classification metrics
 from .binary_metrics import (
-    accuracy_score, ppv_score, npv_score, tnr_score, tpr_score, fpr_score, proportion_conf_methods
+    accuracy_score, ppv_score, npv_score, tnr_score, tpr_score, fpr_score, proportion_conf_methods, jaccard_score
 )
 from .takahashi_methods import precision_score, recall_score, f1_score
+from .utils import binarize_labels
 from .auc import roc_auc_score
 
 # Import regression metrics
@@ -125,9 +127,15 @@ class MetricEvaluator:
             'f1': f1_score,          # F1 Score (Takahashi method)
             'precision_takahashi': precision_score,  # Takahashi precision
             'recall_takahashi': recall_score,        # Takahashi recall
-            'auc': roc_auc_score     # ROC AUC Score
+            'auc': roc_auc_score,    # ROC AUC Score
+            'jaccard': jaccard_score  # Jaccard Score
         }
         
+        # Binary metrics that take pos_label directly, and binary-capable metrics
+        # whose labels evaluate() maps to 0/1 when pos_label is given.
+        self.pos_label_metrics = ('precision', 'recall', 'specificity', 'npv', 'fpr', 'jaccard')
+        self.binarized_metrics = ('f1', 'precision_takahashi', 'recall_takahashi')
+
         # Regression metrics mapping
         self.regression_metrics = {
             'mae': mae,           # Mean Absolute Error
@@ -155,6 +163,18 @@ class MetricEvaluator:
 
         # Available methods for each task type
         self.classification_methods = proportion_conf_methods + ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic']
+        # Methods that only some classification metrics support, and metrics that
+        # accept only some of the methods above.
+        bootstrap = ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic']
+        self.metric_methods = {
+            'f1': self.classification_methods + ['takahashi'],
+            'precision_takahashi': self.classification_methods + ['takahashi'],
+            'recall_takahashi': self.classification_methods + ['takahashi'],
+            'auc': ['delong'] + bootstrap,
+        }
+        # Metrics whose functions cannot draw a plot (always, or with 3+ classes).
+        self.no_plot_metrics = ('f1', 'auc')
+        self.binary_plot_only_metrics = ('precision_takahashi', 'recall_takahashi')
         self.regression_methods = regression_conf_methods
         # Detection uses bootstrap methods
         self.detection_methods = ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic']
@@ -171,6 +191,7 @@ class MetricEvaluator:
         self.precision_score = precision_score
         self.recall_score = recall_score
         self.roc_auc_score = roc_auc_score
+        self.jaccard_score = jaccard_score
         
         # Regression metrics
         self.mae = mae
@@ -245,6 +266,7 @@ class MetricEvaluator:
                  plot: bool = False,
                  model: Optional[Any] = None,
                  data: Optional[str] = None,
+                 pos_label: Optional[Any] = None,
                  **kwargs) -> Union[float, Tuple[float, Tuple[float, float]], Dict[str, Tuple[float, Tuple[float, float]]]]:
         """
         Evaluate a metric with confidence intervals.
@@ -271,6 +293,13 @@ class MetricEvaluator:
             Model object or path (required for detection tasks)
         data : str, optional
             Dataset configuration path (required for detection tasks)
+        pos_label : optional
+            The positive class for binary classification metrics (precision,
+            recall, specificity, npv, fpr, jaccard, f1, precision_takahashi,
+            recall_takahashi). By default (None) the labels must be 0 and 1 and
+            class 1 is positive. Pass it for other labels, for example
+            ``pos_label="yes"`` or ``pos_label=0``. Accuracy does not depend on
+            it. Not supported for auc or for regression and detection tasks.
         **kwargs : dict
             Additional arguments (e.g., n_resamples for bootstrap methods,
             n_iterations for detection tasks)
@@ -319,6 +348,8 @@ class MetricEvaluator:
 
         # Handle detection tasks separately (different interface)
         if task_str == 'detection':
+            if pos_label is not None:
+                raise ValueError("pos_label is only used for classification metrics.")
             # Detection tasks require y_true (dataset path) and y_pred (Results objects)
             if y_true is None or y_pred is None:
                 raise ValueError(
@@ -361,11 +392,23 @@ class MetricEvaluator:
             metric_func = self.classification_metrics[metric]
 
             # Validate method for classification
-            if method not in self.classification_methods:
-                available = ', '.join(self.classification_methods)
-                raise ValueError(f"Unknown classification method: {method}. Available: {available}")
+            allowed = self.metric_methods.get(metric, self.classification_methods)
+            if method not in allowed:
+                available = ', '.join(allowed)
+                raise ValueError(f"Unknown classification method for {metric}: {method}. Available: {available}")
+
+            if pos_label is not None:
+                if metric in self.pos_label_metrics:
+                    kwargs['pos_label'] = pos_label
+                elif metric in self.binarized_metrics:
+                    # These metrics take 0/1 labels: map pos_label to 1 first.
+                    y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
+                elif metric != 'accuracy':
+                    raise ValueError(f"pos_label is not supported for metric {metric!r}.")
 
         else:  # regression
+            if pos_label is not None:
+                raise ValueError("pos_label is only used for classification metrics.")
             if metric not in self.regression_metrics:
                 available = ', '.join(self.regression_metrics.keys())
                 raise ValueError(f"Unknown regression metric: {metric}. Available: {available}")
@@ -383,6 +426,23 @@ class MetricEvaluator:
         if method.startswith('bootstrap') and 'n_resamples' not in kwargs:
             kwargs['n_resamples'] = 9999
 
+        # Pass plot only when a plot is asked for, and only to metrics that can
+        # draw one: the bootstrap helpers behind some metrics reject plot=.
+        if plot:
+            binary = set(np.unique(y_true)) | set(np.unique(y_pred)) <= {0, 1}
+            if task_str == 'classification' and (
+                    metric in self.no_plot_metrics
+                    or (metric in self.binary_plot_only_metrics and not binary)):
+                warnings.warn(f"plot=True is not supported for {metric!r} with these labels; "
+                              "no plot is drawn.", UserWarning, stacklevel=2)
+            else:
+                kwargs['plot'] = True
+
+        # Pass compute_ci only to functions that have it (roc_auc_score does not).
+        takes_compute_ci = 'compute_ci' in inspect.signature(metric_func).parameters
+        if takes_compute_ci:
+            kwargs['compute_ci'] = compute_ci
+
         # Call the metric function
         try:
             result = metric_func(
@@ -390,14 +450,13 @@ class MetricEvaluator:
                 y_pred=y_pred,
                 confidence_level=confidence_level,
                 method=method,
-                compute_ci=compute_ci,
-                plot=plot,
                 **kwargs
             )
-            return result
-
         except Exception as e:
             raise RuntimeError(f"Error computing {metric} with method {method}: {str(e)}")
+        if not compute_ci and not takes_compute_ci:
+            return result[0]
+        return result
     
     def evaluate_multiple(self,
                          y_true: List[Union[int, float]], 

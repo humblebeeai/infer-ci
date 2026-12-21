@@ -1,3 +1,7 @@
 nav:
-  - MyClass: MyClass.md
-  # - "*"
+  - API Overview: index.md
+  - MetricEvaluator: MetricEvaluator.md
+  - Binary Metric CI: binary_metric_ci.md
+  - Verification Rate CI: verification_rate_ci.md
+  - Continuous Stat CI: continuous_stat_ci.md
+  - "*"

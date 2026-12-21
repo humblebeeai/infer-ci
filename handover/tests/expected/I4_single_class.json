@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "case": "I4_single_class",
+  "kind": "industrial",
+  "input": "inputs/I4_single_class.csv",
+  "input_sha256": "56e62823d17daa21735261fd74eeabb25ec64a778a3b00a2e9acfb244ee3e719",
+  "tests": "No defects in y_true: SINGLE_CLASS on every result; recall is null.",
+  "settings": {
+    "n_resamples": 9999,
+    "seed": 42,
+    "confidence": 0.95,
+    "min_valid_ratio": 0.9,
+    "pos_label": 1,
+    "method": "bootstrap_percentile",
+    "quantile_method": "linear"
+  },
+  "generated_by": {
+    "script": "handover/tests/make_expected.py",
+    "reference": "tests/reference/reference.py",
+    "numpy": "2.5.4",
+    "python": "3.13"
+  },
+  "results": {
+    "accuracy": {
+      "model_a": {
+        "estimate": 0.9,
+        "ci_lower": 0.7,
+        "ci_upper": 1.0,
+        "n_resamples": 9999,
+        "n_valid": 9999,
+        "warnings": [
+          "SINGLE_CLASS"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "0.900",
+          "ci_lower": "0.700",
+          "ci_upper": "1.000"
+        }
+      },
+      "model_b": {
+        "estimate": 0.8,
+        "ci_lower": 0.5,
+        "ci_upper": 1.0,
+        "n_resamples": 9999,
+        "n_valid": 9999,
+        "warnings": [
+          "SINGLE_CLASS"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "0.800",
+          "ci_lower": "0.500",
+          "ci_upper": "1.000"
+        }
+      },
+      "diff": {
+        "estimate": -0.09999999999999998,
+        "ci_lower": -0.4,
+        "ci_upper": 0.20000000000000007,
+        "n_resamples": 9999,
+        "n_valid": 9999,
+        "warnings": [
+          "SINGLE_CLASS"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "-0.100",
+          "ci_lower": "-0.400",
+          "ci_upper": "0.200"
+        }
+      }
+    },
+    "precision": {
+      "model_a": {
+        "estimate": 0.0,
+        "ci_lower": null,
+        "ci_upper": null,
+        "n_resamples": 9999,
+        "n_valid": 6499,
+        "warnings": [
+          "SINGLE_CLASS",
+          "LOW_VALID_RESAMPLES"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "0.000",
+          "ci_lower": "n/a",
+          "ci_upper": "n/a"
+        }
+      },
+      "model_b": {
+        "estimate": 0.0,
+        "ci_lower": null,
+        "ci_upper": null,
+        "n_resamples": 9999,
+        "n_valid": 8948,
+        "warnings": [
+          "SINGLE_CLASS",
+          "LOW_VALID_RESAMPLES"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "0.000",
+          "ci_lower": "n/a",
+          "ci_upper": "n/a"
+        }
+      },
+      "diff": {
+        "estimate": 0.0,
+        "ci_lower": null,
+        "ci_upper": null,
+        "n_resamples": 9999,
+        "n_valid": 5746,
+        "warnings": [
+          "SINGLE_CLASS",
+          "LOW_VALID_RESAMPLES"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "0.000",
+          "ci_lower": "n/a",
+          "ci_upper": "n/a"
+        }
+      }
+    },
+    "recall": {
+      "model_a": {
+        "estimate": null,
+        "ci_lower": null,
+        "ci_upper": null,
+        "n_resamples": 9999,
+        "n_valid": 0,
+        "warnings": [
+          "SINGLE_CLASS",
+          "ZERO_DENOMINATOR",
+          "LOW_VALID_RESAMPLES"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "n/a",
+          "ci_lower": "n/a",
+          "ci_upper": "n/a"
+        }
+      },
+      "model_b": {
+        "estimate": null,
+        "ci_lower": null,
+        "ci_upper": null,
+        "n_resamples": 9999,
+        "n_valid": 0,
+        "warnings": [
+          "SINGLE_CLASS",
+          "ZERO_DENOMINATOR",
+          "LOW_VALID_RESAMPLES"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "n/a",
+          "ci_lower": "n/a",
+          "ci_upper": "n/a"
+        }
+      },
+      "diff": {
+        "estimate": null,
+        "ci_lower": null,
+        "ci_upper": null,
+        "n_resamples": 9999,
+        "n_valid": 0,
+        "warnings": [
+          "SINGLE_CLASS",
+          "ZERO_DENOMINATOR",
+          "LOW_VALID_RESAMPLES"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "n/a",
+          "ci_lower": "n/a",
+          "ci_upper": "n/a"
+        }
+      }
+    },
+    "f1": {
+      "model_a": {
+        "estimate": 0.0,
+        "ci_lower": null,
+        "ci_upper": null,
+        "n_resamples": 9999,
+        "n_valid": 6499,
+        "warnings": [
+          "SINGLE_CLASS",
+          "LOW_VALID_RESAMPLES"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "0.000",
+          "ci_lower": "n/a",
+          "ci_upper": "n/a"
+        }
+      },
+      "model_b": {
+        "estimate": 0.0,
+        "ci_lower": null,
+        "ci_upper": null,
+        "n_resamples": 9999,
+        "n_valid": 8948,
+        "warnings": [
+          "SINGLE_CLASS",
+          "LOW_VALID_RESAMPLES"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "0.000",
+          "ci_lower": "n/a",
+          "ci_upper": "n/a"
+        }
+      },
+      "diff": {
+        "estimate": 0.0,
+        "ci_lower": null,
+        "ci_upper": null,
+        "n_resamples": 9999,
+        "n_valid": 5746,
+        "warnings": [
+          "SINGLE_CLASS",
+          "LOW_VALID_RESAMPLES"
+        ],
+        "n": 10,
+        "display": {
+          "estimate": "0.000",
+          "ci_lower": "n/a",
+          "ci_upper": "n/a"
+        }
+      }
+    }
+  }
+}

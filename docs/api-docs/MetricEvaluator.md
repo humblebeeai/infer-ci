@@ -13,7 +13,7 @@ The `MetricEvaluator` class provides a unified interface for computing all metri
 
 ## Overview
 
-`MetricEvaluator` is the recommended way to compute metrics in infer-ci. It provides a consistent interface across all metric types (classification, regression, detection) and handles method selection automatically.
+`MetricEvaluator` is the recommended way to compute metrics in infer-ci. It provides a consistent interface across all metric types (classification, regression, detection). It does not choose the CI method from your data: `evaluate()` uses `method='bootstrap_bca'` unless you pass another `method`. See [Method Selection](../research/method-selection.md) for the defaults and when to use each method.
 
 ## Basic Usage
 
@@ -129,13 +129,22 @@ Check which methods are available for each task:
 methods = evaluator.get_available_methods('classification')
 print(methods)
 # ['wilson', 'normal', 'agresti_coull', 'beta', 'jeffreys', 'binom_test',
-#  'bootstrap_bca', 'bootstrap_percentile', 'jackknife']
+#  'bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic']
 
 # Regression methods
 methods = evaluator.get_available_methods('regression')
 print(methods)
-# ['bootstrap_bca', 'bootstrap_percentile', 'jackknife']
+# ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic', 'jackknife']
 ```
+
+Some classification metrics take other methods too:
+
+| Metric | Methods |
+|---|---|
+| `f1`, `precision_takahashi`, `recall_takahashi` | the classification methods above, plus `takahashi` |
+| `auc` | `delong` and the bootstrap methods only |
+
+`plot=True` draws a bootstrap histogram for the proportion metrics and, with 0/1 labels, for `precision_takahashi` and `recall_takahashi`. For `f1`, `auc`, and `precision_takahashi` or `recall_takahashi` with three or more classes, it gives a warning and draws nothing.
 
 ## Advanced Usage
 
@@ -238,6 +247,29 @@ micro_f1, ci = evaluator.evaluate(
 print(f"Micro F1: {micro_f1:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]")
 ```
 
+### Binary Labels Other Than 0 and 1 (`pos_label`)
+
+By default, binary metrics expect the labels 0 and 1, with 1 as the positive class. For other labels, such as strings, or to make class 0 positive, pass `pos_label`:
+
+```python
+y_true = ["yes", "no", "yes", "yes", "no", "no", "yes", "no"]
+y_pred = ["yes", "no", "no", "yes", "yes", "no", "yes", "no"]
+
+evaluator = MetricEvaluator()
+precision, ci = evaluator.evaluate(
+    y_true=y_true,
+    y_pred=y_pred,
+    task='classification',
+    metric='precision',
+    method='wilson',
+    pos_label="yes"
+)
+
+print(f"Precision: {precision:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]")  # 0.750
+```
+
+Labels such as `{1, 2}` also need `pos_label`, so that two labels are never treated as binary by accident. Note that `compare_models()` works differently: its default is `pos_label=1`, and it accepts `{1, 2}` with class 1 as positive.
+
 ## Parameters
 
 ### evaluate() method
@@ -250,9 +282,10 @@ print(f"Micro F1: {micro_f1:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]")
 - **metric** (*str*): Name of the metric to compute
 - **method** (*str, optional*): CI calculation method (default: 'bootstrap_bca')
 - **confidence_interval** (*float, optional*): Confidence level (default: 0.95)
-- **n_resamples** (*int, optional*): Bootstrap resamples (default: 2000)
+- **n_resamples** (*int, optional*): Bootstrap resamples (default: 9999)
 - **random_state** (*int, optional*): Random seed for reproducibility
 - **plot** (*bool, optional*): Generate visualization (default: False)
+- **pos_label** (*optional*): The positive class for binary classification metrics (precision, recall, specificity, npv, fpr, jaccard, f1, precision_takahashi, recall_takahashi). By default (`None`) the labels must be 0 and 1 and class 1 is positive. Pass it for other labels, for example `pos_label="yes"` or `pos_label=0`. Accuracy does not depend on it; auc, regression and detection raise a `ValueError`.
 - **\*\*kwargs**: Additional metric-specific parameters
 
 **Returns:**
@@ -311,4 +344,4 @@ except ValueError as e:
 - [Classification Metrics](classification/accuracy_score.md)
 - [Regression Metrics](regression/mae.md)
 - [Detection Metrics](detection/map.md)
-- [CI Methods Guide](utilities/ci_methods.md)
+- [CI Methods Guide](../research/method-selection.md)

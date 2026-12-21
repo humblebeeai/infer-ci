@@ -1,0 +1,4 @@
+pair_id,person_a_key,person_b_key,same_person,score
+F7-01,A,A,True,0.8
+F7-02,B,B,True,0.4
+F7-03,C,C,True,0.7
