@@ -46,6 +46,19 @@ def _values(values) -> np.ndarray:
     return x
 
 
+def point_estimate(values, statistic: str) -> float:
+    """The statistic of ``values`` without an interval (see :func:`continuous_stat_ci`)."""
+    if statistic not in STATISTICS:
+        raise ValueError(f"unknown statistic {statistic!r}; choose from {list(STATISTICS)}")
+    x = _values(values)
+    if x.size == 0:
+        raise ValueError("need at least one row")
+    use_abs, q = STATISTICS[statistic]
+    if use_abs:
+        x = np.abs(x)
+    return float(x.mean()) if q is None else float(np.quantile(x, q, method="linear"))
+
+
 def _weighted_quantile(sorted_values: np.ndarray, weights: np.ndarray, q: float) -> np.ndarray:
     """Quantile of each weight row, equal to ``np.quantile(method="linear")`` on the
     values repeated by their (whole-number) weights.
