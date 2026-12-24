@@ -50,10 +50,45 @@ GROUPS_REGRESSION_STATISTICS = {
     'mae': 'mean_abs',
     'mean_bia_dev': 'mean',
     'med_abs_err': 'median_abs',
+    'p95_abs_err': 'p95_abs',
+    'median_err': 'median',
 }
+#: Regression metrics that exist only as a statistic of ``continuous_stat_ci()``.
+#: ``evaluate()`` always passes them on to it, with or without ``groups=``, so
+#: their only method is ``bootstrap_percentile``.
+CONTINUOUS_ONLY_METRICS = ('p95_abs_err', 'median_err')
 #: The method used when ``method`` is not given.
 DEFAULT_METHOD = 'bootstrap_bca'
 DEFAULT_GROUPS_METHOD = 'bootstrap_percentile'
+
+
+def _continuous_metric(statistic: str):
+    """A function with the signature of the regression metric functions for a
+    statistic of ``continuous_stat_ci()`` on ``y_pred - y_true``.
+
+    It keeps every entry of ``MetricEvaluator.regression_metrics`` callable in
+    the same way. ``evaluate()`` does not use it; it calls
+    ``continuous_stat_ci()`` and keeps the whole result.
+    """
+    def metric(y_true, y_pred, confidence_level: float = 0.95,
+               method: str = DEFAULT_GROUPS_METHOD, compute_ci: bool = True, **kwargs):
+        if method != DEFAULT_GROUPS_METHOD:
+            raise ValueError(
+                f"method={method!r} is not supported for this metric. Available: {DEFAULT_GROUPS_METHOD}.")
+        errors = np.asarray(y_pred, dtype=np.float64) - np.asarray(y_true, dtype=np.float64)
+        if not compute_ci:
+            return point_estimate(errors, statistic)
+        seed = kwargs.pop('seed', None)
+        random_state = kwargs.pop('random_state', None)
+        result = continuous_stat_ci(
+            errors, statistic, n_resamples=kwargs.pop('n_resamples', 9999),
+            seed=seed if seed is not None else random_state, confidence=confidence_level)
+        nan = float('nan')
+        return (result.estimate,
+                (nan if result.ci_lower is None else result.ci_lower,
+                 nan if result.ci_upper is None else result.ci_upper))
+    metric.__name__ = metric.__qualname__ = f"{statistic}_of_errors"
+    return metric
 
 
 class TaskType(Enum):
@@ -97,6 +132,8 @@ class MetricEvaluator:
         - sym_mean_abs_per_error (Symmetric Mean Absolute Percentage Error)
         - rmse_log (Root Mean Squared Logarithmic Error)
         - adjusted_r2_score (Adjusted R², pass num_features=...)
+        - p95_abs_err (95th percentile of the absolute error; percentile bootstrap only)
+        - median_err (Median error, with its sign; percentile bootstrap only)
 
     Detection:
         - map (mAP@0.5:0.95 with CI)
@@ -173,6 +210,9 @@ class MetricEvaluator:
             'sym_mean_abs_per_error': sym_mean_abs_per_error,  # Symmetric MAPE
             'rmse_log': rmse_log,                              # Root Mean Squared Log Error
             'adjusted_r2_score': adjusted_r2_score,            # Adjusted R² (pass num_features=...)
+            # Statistics of continuous_stat_ci() on y_pred - y_true (percentile bootstrap only)
+            'p95_abs_err': _continuous_metric('p95_abs'),      # 95th percentile of the absolute error
+            'median_err': _continuous_metric('median'),        # Median error, with its sign
         }
 
         # Detection metrics mapping
@@ -337,8 +377,8 @@ class MetricEvaluator:
             ``resampling_unit="group"`` and ``n_groups``. Works for the
             classification metrics accuracy, precision, recall, specificity,
             npv, fpr, f1 and jaccard (binary labels) and the regression metrics
-            mae, mean_bia_dev and med_abs_err. Any other metric raises a
-            ``ValueError``. The method is 'bootstrap_percentile'; 'wilson' is
+            mae, mean_bia_dev, med_abs_err, p95_abs_err and median_err. Any
+            other metric raises a ``ValueError``. The method is 'bootstrap_percentile'; 'wilson' is
             accepted for the classification metrics except f1, ignores the
             groups and adds the warning code ``GROUPS_IGNORED``. ``plot=True``
             is not supported with groups.
@@ -394,7 +434,7 @@ class MetricEvaluator:
         if task_str not in ['classification', 'regression', 'detection']:
             raise ValueError(f"Unknown task type: {task}. Use 'classification', 'regression', or 'detection'")
 
-        if groups is not None:
+        if groups is not None or (task_str == 'regression' and metric in CONTINUOUS_ONLY_METRICS):
             return self._evaluate_with_groups(
                 y_true, y_pred, task_str, metric, method, confidence_level,
                 compute_ci, plot, pos_label, seed, groups, kwargs)
@@ -561,13 +601,17 @@ class MetricEvaluator:
                               compute_ci, plot, pos_label, seed, groups, kwargs) -> CIResult:
         """``evaluate()`` with ``groups=``: pass the call on to ``binary_metric_ci()``
         (classification) or ``continuous_stat_ci()`` (regression), which draw whole groups.
+
+        Also used without groups for the metrics in ``CONTINUOUS_ONLY_METRICS``;
+        then single rows are drawn.
         """
         self._check_groups_metric(task_str, metric)
+        where = "with groups=" if groups is not None else f"for the metric {metric!r}"
         if y_true is None or y_pred is None:
             raise ValueError("Classification and regression tasks require 'y_true' and 'y_pred' parameters")
         if plot:
             raise ValueError(
-                "plot=True is not supported with groups=. For the resampled values, call "
+                f"plot=True is not supported {where}. For the resampled values, call "
                 "binary_metric_ci() or continuous_stat_ci() with return_distribution=True.")
 
         classification = task_str == 'classification'
@@ -577,6 +621,10 @@ class MetricEvaluator:
         if method is None:
             method = DEFAULT_GROUPS_METHOD
         if method not in accepted:
+            if groups is None:
+                raise ValueError(
+                    f"method={method!r} is not supported for the metric {metric!r}. "
+                    f"Available: {', '.join(accepted)}.")
             raise ValueError(
                 f"method={method!r} is not supported for {metric!r} with groups=. "
                 f"Available: {', '.join(accepted)}. Only 'bootstrap_percentile' draws whole "
@@ -585,22 +633,22 @@ class MetricEvaluator:
         kwargs = dict(kwargs)
         n_resamples = kwargs.pop('n_resamples', 9999)
         random_state = kwargs.pop('random_state', None)
-        average = kwargs.pop('average', None)
+        average = kwargs.pop('average', None) if classification else None
         if average not in (None, 'binary'):
             raise ValueError(
                 f"average={average!r} is not supported with groups=: {metric!r} with groups= "
                 "is the binary score of pos_label.")
         if kwargs:
             raise ValueError(
-                f"These arguments are not supported with groups=: {sorted(kwargs)}. "
-                "Supported: n_resamples, seed, random_state (an integer), pos_label, "
-                "confidence_level, method, compute_ci.")
+                f"These arguments are not supported {where}: {sorted(kwargs)}. "
+                "Supported: n_resamples, seed, random_state (an integer), "
+                + ("pos_label, " if classification else "") + "confidence_level, method, compute_ci.")
         if seed is not None and random_state is not None:
             raise ValueError("Pass seed= or random_state=, not both.")
         if random_state is not None:
             if isinstance(random_state, (bool, np.bool_)) or not isinstance(random_state, (int, np.integer)):
                 raise ValueError(
-                    "With groups=, random_state must be an integer (or pass seed=); "
+                    f"random_state must be an integer {where} (or pass seed=); "
                     "a random generator object is not supported.")
             seed = int(random_state)
 
@@ -618,7 +666,8 @@ class MetricEvaluator:
 
         if not compute_ci:
             # The groups do not change the value; they are only checked.
-            _, n_groups = _unit_index(len(y_true), groups)
+            _, n_units = _unit_index(len(y_true), groups)
+            n_groups = None if groups is None else n_units
             if classification:
                 counts = confusion_indicators(y_true, y_pred, 1).sum(axis=0)
                 value = binary_metrics_from_counts(counts[None, :], [metric])[0, 0]
@@ -797,7 +846,8 @@ class MetricEvaluator:
         for method in self.detection_methods:
             print(f"   - {method}")
 
-        print(f"\nDefault method: bootstrap_bca (bootstrap_percentile with groups=)")
+        print(f"\nDefault method: bootstrap_bca (bootstrap_percentile with groups=, "
+              f"and for {', '.join(CONTINUOUS_ONLY_METRICS)})")
         print(f"Default confidence level: 0.95")
 
 

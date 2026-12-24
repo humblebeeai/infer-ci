@@ -40,7 +40,7 @@ evaluator.evaluate(y_true, y_pred, task="classification", metric="jaccard", grou
 evaluator.evaluate(y_true, y_pred, task="regression", metric="mae", groups=person_id, seed=7)
 ```
 
-It works for `accuracy`, `precision`, `recall`, `specificity`, `npv`, `fpr`, `f1` and `jaccard`, and for `mae`, `mean_bia_dev` and `med_abs_err`. Any other metric raises an error with `groups`. See [MetricEvaluator](../api-docs/MetricEvaluator.md#repeated-observations-groups).
+It works for `accuracy`, `precision`, `recall`, `specificity`, `npv`, `fpr`, `f1` and `jaccard`, and for `mae`, `mean_bia_dev`, `med_abs_err`, `p95_abs_err` and `median_err`. Any other metric raises an error with `groups`. See [MetricEvaluator](../api-docs/MetricEvaluator.md#repeated-observations-groups).
 
 ## How many groups you need
 

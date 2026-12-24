@@ -258,7 +258,8 @@ persons.
 For a single metric with repeated observations, pass `groups=` to
 `MetricEvaluator.evaluate()`. It works for accuracy, precision, recall,
 specificity, NPV, FPR, F1 and Jaccard, and for the regression metrics `mae`,
-`mean_bia_dev` and `med_abs_err`; any other metric raises a `ValueError`. The
+`mean_bia_dev`, `med_abs_err`, `p95_abs_err` and `median_err`; any other metric
+raises a `ValueError`. The
 call is passed on to `binary_metric_ci(..., groups=...)` or
 `continuous_stat_ci(y_pred - y_true, ..., groups=...)`, which you can also call
 directly. Leave `method` unset: with `groups`, `method='wilson'` ignores the
@@ -284,7 +285,7 @@ Tests: `test_compare_models_groups_widen_interval` and
   defaults table are the guide.
 - **Independent rows are assumed** by Wilson, Clopper-Pearson, Takahashi, DeLong
   and the bootstrap without `groups=`. For repeated observations pass `groups=`
-  to `MetricEvaluator.evaluate()` (8 classification and 3 regression metrics),
+  to `MetricEvaluator.evaluate()` (8 classification and 5 regression metrics),
   `compare_models`, `binary_metric_ci` or `continuous_stat_ci`, or use
   `verification_rate_ci` for FMR and FNMR. AUC, the Takahashi metrics and the
   other regression metrics have no interval for repeated observations.

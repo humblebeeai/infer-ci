@@ -94,7 +94,7 @@ metrics = evaluator.get_available_metrics('regression')
 print(metrics)
 # ['mae', 'mse', 'rmse', 'r2', 'mape', 'iou', 'med_abs_err', 'mean_bia_dev',
 #  'huber_loss', 'exp_var_score', 'sym_mean_abs_per_error', 'rmse_log',
-#  'adjusted_r2_score']
+#  'adjusted_r2_score', 'p95_abs_err', 'median_err']
 ```
 
 Available metrics:
@@ -116,6 +116,11 @@ Available metrics:
 evaluate_metric(y_true, y_pred, task='regression', metric='adjusted_r2_score',
                 num_features=3)
 ```
+
+- `p95_abs_err`: 95% of the errors are this size or smaller, ignoring the sign. It shows how bad the bad cases are.
+- `median_err`: The middle error, with its sign. It shows whether the model tends to predict too high (positive) or too low (negative).
+
+The error is `y_pred - y_true`. These two metrics are the statistics `"p95_abs"` and `"median"` of [`continuous_stat_ci`](continuous_stat_ci.md), and they differ from the other regression metrics in three ways: the only method is `bootstrap_percentile`, which is also their default; `plot=True` is a `ValueError`; and `random_state` must be an integer.
 
 ### Detection Task
 
@@ -328,7 +333,7 @@ The value is the same; the interval is wider, because it now reflects 30 people 
 | | With `groups=` |
 |---|---|
 | Classification metrics | `accuracy`, `precision`, `recall`, `specificity`, `npv`, `fpr`, `f1`, `jaccard`, with binary labels. `f1` is the binary F1 of `pos_label`. |
-| Regression metrics | `mae`, `mean_bia_dev`, `med_abs_err` |
+| Regression metrics | `mae`, `mean_bia_dev`, `med_abs_err`, `p95_abs_err`, `median_err` |
 | Any other metric | A `ValueError` that names the metric. `evaluate()` never returns an interval that ignores the groups without saying so. |
 | Method | `bootstrap_percentile`, which is the default when `groups` is given. `wilson` is accepted for the classification metrics except `f1`; it ignores the groups and adds the warning code `GROUPS_IGNORED`. Any other method is a `ValueError`. |
 | Other options | `n_resamples`, `seed`, `confidence_level`, `pos_label` and `compute_ci`. `plot=True` is a `ValueError`. |
