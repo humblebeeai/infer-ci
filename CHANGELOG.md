@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `seed=` in `MetricEvaluator.evaluate()`, `evaluate_multiple()` and `evaluate_metric()`. With a bootstrap method the result always records the seed that was used in `result.seed`; without a seed one is drawn, so every bootstrap result can be repeated. `random_state=` keeps working, and an integer `random_state` is recorded the same way; passing both raises a `ValueError` (INF-113).
 - Warning code `INTERVAL_UNDEFINED`: `evaluate()` computed the value but the method gave no interval, for example `bootstrap_bca` on data with many equal values. Up to 0.3.0 such an interval was `(nan, nan)` with no explanation. The bounds are `None` in the result and NaN in the tuple form. This does not fix the missing interval itself (INF-106).
 
+### Fixed
+- `InferCIWarning` can be rebuilt from its arguments, so `pickle`, `copy` and test runners that pass warnings between processes (pytest-xdist) work with it. Before, this raised a `KeyError`. `warning.args` is now `(code, message)`; `str(warning)` and `warning.code` are unchanged.
+
 ## [0.3.0] - 2026-12-21
 
 The first release on PyPI since 0.2.1: `pip install -U infer-ci`. It contains everything in the three release candidates below, plus the changes in this section.

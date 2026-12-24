@@ -228,3 +228,19 @@ def test_groups_with_mixed_types_raise_a_clear_error():
 def test_empty_input_with_groups_raises_a_clear_error():
     with pytest.raises(ValueError, match="at least one row"):
         bootstrap_weighted(lambda w: w.sum(axis=1), 0, groups=[], n_resamples=5, seed=0)
+
+
+def test_a_warning_can_be_rebuilt_from_its_arguments():
+    """pickle, copy and pytest-xdist rebuild a warning as ``cls(*warning.args)``."""
+    import copy
+    import pickle
+
+    from infer_ci import InferCIWarning
+
+    for original in (InferCIWarning("ZERO_DENOMINATOR"), InferCIWarning("SMALL_SAMPLE", "custom text")):
+        for rebuilt in (type(original)(*original.args), pickle.loads(pickle.dumps(original)),
+                        copy.copy(original)):
+            assert rebuilt.code == original.code
+            assert str(rebuilt) == str(original)
+    assert str(InferCIWarning("SMALL_SAMPLE", "custom text")) == "SMALL_SAMPLE: custom text"
+    assert str(InferCIWarning("ZERO_DENOMINATOR")).startswith("ZERO_DENOMINATOR: ")

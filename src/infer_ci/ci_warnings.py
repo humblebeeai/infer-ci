@@ -70,7 +70,13 @@ class InferCIWarning(UserWarning):
 
     def __init__(self, code: str, message: Optional[str] = None):
         self.code = code
-        super().__init__(f"{code}: {message or WARNING_MESSAGES[code]}")
+        self._text = f"{code}: {message or WARNING_MESSAGES[code]}"
+        # Keep the constructor arguments in ``args`` so the warning can be
+        # rebuilt from them (pickle, copy, pytest-xdist).
+        super().__init__(code, message)
+
+    def __str__(self) -> str:
+        return self._text
 
 
 def check_code(code: str) -> str:
