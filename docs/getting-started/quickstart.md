@@ -29,10 +29,11 @@ infer-ci requires Python 3.10 or newer. For virtual environment setup and other 
 
 | Option | Default | Description |
 |---|---|---|
-| `method` | `'bootstrap_bca'` | How the CI is calculated. Analytical methods such as `'wilson'` give the same result every run. Bootstrap methods (`'bootstrap_*'`) resample the data randomly. See [Available CI Methods](#available-ci-methods). |
+| `method` | `'bootstrap_bca'` (`'bootstrap_percentile'` with `groups`) | How the CI is calculated. Analytical methods such as `'wilson'` give the same result every run. Bootstrap methods (`'bootstrap_*'`) resample the data randomly. See [Available CI Methods](#available-ci-methods). |
 | `confidence_level` | `0.95` | Confidence level of the interval. `0.95` gives a 95% CI. |
 | `n_resamples` | `9999` | Number of bootstrap resamples. Used only by bootstrap methods. |
 | `seed` | `None` | Seed for bootstrap methods. Set it (for example `seed=42`) to reproduce the CI with the same data and library versions. If you set none, one is drawn and recorded in `result.seed`. `random_state=42`, the name up to 0.3.0, still works. |
+| `groups` | `None` | One group ID per row, for example the person a row belongs to. Use it when the same person appears in many rows: the bootstrap then draws whole people, and the interval is not too narrow. Works for 8 classification and 3 regression metrics; see [Repeated Observations](../api-docs/MetricEvaluator.md#repeated-observations-groups). |
 | `compute_ci` | `True` | If `False`, no interval is computed and the result holds the metric value only. |
 
 ### Return value

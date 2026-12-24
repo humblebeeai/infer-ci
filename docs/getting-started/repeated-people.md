@@ -28,6 +28,20 @@ binary_metric_ci(y_true, y_pred, "jaccard", groups=person_id, seed=7)  # resampl
 
 The estimate stays the same; only the interval changes. In the [attendance example](../api-docs/binary_metric_ci.md), a week of data from 30 people gives 0.869 either way, but [0.826, 0.902] when every row counts as independent and [0.762, 0.967] when people are resampled.
 
+## Through `evaluate()`
+
+`MetricEvaluator.evaluate()` takes the same `groups` argument, so you do not need a different function when people repeat:
+
+```python
+from infer_ci import MetricEvaluator
+
+evaluator = MetricEvaluator()
+evaluator.evaluate(y_true, y_pred, task="classification", metric="jaccard", groups=person_id, seed=7)
+evaluator.evaluate(y_true, y_pred, task="regression", metric="mae", groups=person_id, seed=7)
+```
+
+It works for `accuracy`, `precision`, `recall`, `specificity`, `npv`, `fpr`, `f1` and `jaccard`, and for `mae`, `mean_bia_dev` and `med_abs_err`. Any other metric raises an error with `groups`. See [MetricEvaluator](../api-docs/MetricEvaluator.md#repeated-observations-groups).
+
 ## How many groups you need
 
 The interval resamples groups, so it needs several of them:

@@ -255,11 +255,15 @@ The pair-level Wilson interval is about four times narrower and too optimistic: 
 counts 1,710 pairs as 1,710 independent trials, although they come from only 20
 persons.
 
-For a single binary metric with repeated observations, use
-`binary_metric_ci(..., groups=...)`. Leave `method` unset there: with `groups`,
-`method='wilson'` ignores the groups and adds `GROUPS_IGNORED`. For a number per
-row (for example a timing error in minutes), use
-`continuous_stat_ci(values, "mean", groups=...)`. To get several metrics from the same
+For a single metric with repeated observations, pass `groups=` to
+`MetricEvaluator.evaluate()`. It works for accuracy, precision, recall,
+specificity, NPV, FPR, F1 and Jaccard, and for the regression metrics `mae`,
+`mean_bia_dev` and `med_abs_err`; any other metric raises a `ValueError`. The
+call is passed on to `binary_metric_ci(..., groups=...)` or
+`continuous_stat_ci(y_pred - y_true, ..., groups=...)`, which you can also call
+directly. Leave `method` unset: with `groups`, `method='wilson'` ignores the
+groups and adds `GROUPS_IGNORED`. For any other number per row (for example a
+timing error in minutes), use `continuous_stat_ci(values, "mean", groups=...)`. To get several metrics from the same
 resamples, use `bootstrap_binary_metrics(..., groups=...)` from
 `infer_ci.bootstrap_engine`; it returns the intervals without warning codes.
 
@@ -279,10 +283,11 @@ Tests: `test_compare_models_groups_widen_interval` and
   balance or grouping to pick a method. You choose the method; this page and the
   defaults table are the guide.
 - **Independent rows are assumed** by Wilson, Clopper-Pearson, Takahashi, DeLong
-  and the bootstrap without `groups=`. `MetricEvaluator.evaluate()` has no
-  `groups=` argument. For repeated observations use `compare_models`,
-  `binary_metric_ci` or `continuous_stat_ci` with `groups=`, or
-  `verification_rate_ci` for FMR and FNMR.
+  and the bootstrap without `groups=`. For repeated observations pass `groups=`
+  to `MetricEvaluator.evaluate()` (8 classification and 3 regression metrics),
+  `compare_models`, `binary_metric_ci` or `continuous_stat_ci`, or use
+  `verification_rate_ci` for FMR and FNMR. AUC, the Takahashi metrics and the
+  other regression metrics have no interval for repeated observations.
 - **Coverage has been checked only for a few settings.** In the
   [coverage study](benchmarks.md#coverage-of-95-intervals-inf-86) (1,000 simulated
   samples per condition), 95% bootstrap intervals for F1 covered the true value in

@@ -292,6 +292,50 @@ print(f"Precision: {precision:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]")  # 0.750
 
 Labels such as `{1, 2}` also need `pos_label`, so that two labels are never treated as binary by accident. Note that `compare_models()` works differently: its default is `pos_label=1`, and it accepts `{1, 2}` with class 1 as positive.
 
+### Repeated Observations (`groups=`)
+
+When the same person, device or site appears in many rows, the rows are not independent, and an interval that treats them as independent is too narrow. Pass one group ID per row in `groups`. The bootstrap then draws whole groups, not single rows:
+
+```python
+import numpy as np
+from infer_ci import MetricEvaluator
+
+rng = np.random.default_rng(0)
+person = np.repeat(np.arange(30), 20)            # 30 people, 20 rows each
+p_right = rng.uniform(0.5, 1.0, 30)[person]      # the model is better on some people
+y_true = rng.integers(0, 2, 600)
+y_pred = np.where(rng.random(600) < p_right, y_true, 1 - y_true)
+
+evaluator = MetricEvaluator()
+rows = evaluator.evaluate(y_true, y_pred, task='classification', metric='accuracy',
+                          method='bootstrap_percentile', seed=42)
+people = evaluator.evaluate(y_true, y_pred, task='classification', metric='accuracy',
+                            groups=person, seed=42)
+
+print(f"rows:   {rows.estimate:.3f} [{rows.ci_lower:.3f}, {rows.ci_upper:.3f}]")
+print(f"people: {people.estimate:.3f} [{people.ci_lower:.3f}, {people.ci_upper:.3f}]")
+print(people.method, people.resampling_unit, people.n_groups)
+```
+
+```
+rows:   0.768 [0.733, 0.802]
+people: 0.768 [0.700, 0.833]
+bootstrap_percentile group 30
+```
+
+The value is the same; the interval is wider, because it now reflects 30 people and not 600 independent rows.
+
+| | With `groups=` |
+|---|---|
+| Classification metrics | `accuracy`, `precision`, `recall`, `specificity`, `npv`, `fpr`, `f1`, `jaccard`, with binary labels. `f1` is the binary F1 of `pos_label`. |
+| Regression metrics | `mae`, `mean_bia_dev`, `med_abs_err` |
+| Any other metric | A `ValueError` that names the metric. `evaluate()` never returns an interval that ignores the groups without saying so. |
+| Method | `bootstrap_percentile`, which is the default when `groups` is given. `wilson` is accepted for the classification metrics except `f1`; it ignores the groups and adds the warning code `GROUPS_IGNORED`. Any other method is a `ValueError`. |
+| Other options | `n_resamples`, `seed`, `confidence_level`, `pos_label` and `compute_ci`. `plot=True` is a `ValueError`. |
+| One group only | The value is kept, the interval is missing, and the result carries `SINGLE_PERSON`. |
+
+`evaluate_multiple()` and `evaluate_metric()` take `groups=` too. The call gives the same result as `binary_metric_ci(y_true, y_pred, metric, groups=...)` for classification and `continuous_stat_ci(y_pred - y_true, statistic, groups=...)` for regression.
+
 ## Parameters
 
 ### evaluate() method
@@ -302,11 +346,12 @@ Labels such as `{1, 2}` also need `pos_label`, so that two labels are never trea
 - **y_pred** (*array-like*): Predicted labels/values
 - **task** (*str*): Type of task - 'classification', 'regression', or 'detection'
 - **metric** (*str*): Name of the metric to compute
-- **method** (*str, optional*): CI calculation method (default: 'bootstrap_bca')
+- **method** (*str, optional*): CI calculation method. The default is 'bootstrap_bca', and 'bootstrap_percentile' when `groups` is given.
 - **confidence_interval** (*float, optional*): Confidence level (default: 0.95)
 - **n_resamples** (*int, optional*): Bootstrap resamples (default: 9999)
 - **seed** (*int, optional*): Seed for the bootstrap methods. With a bootstrap method the result always records the seed that was used in `result.seed`; if you give none, one is drawn. Pass that seed again to repeat the run.
 - **random_state** (*int, optional*): The name of `seed` up to 0.3.0. It still works. Passing both `seed` and `random_state` raises a `ValueError`.
+- **groups** (*array-like, optional*): One group ID per row, for example the person a row belongs to. The bootstrap then draws whole groups. See [Repeated Observations](#repeated-observations-groups) for the metrics and methods it works with.
 - **compute_ci** (*bool, optional*): If `False`, no interval is computed (default: True). The result then holds the value only.
 - **plot** (*bool, optional*): Generate visualization (default: False)
 - **pos_label** (*optional*): The positive class for binary classification metrics (precision, recall, specificity, npv, fpr, jaccard, f1, precision_takahashi, recall_takahashi). By default (`None`) the labels must be 0 and 1 and class 1 is positive. Pass it for other labels, for example `pos_label="yes"` or `pos_label=0`. Accuracy does not depend on it; auc, regression and detection raise a `ValueError`.
@@ -327,6 +372,7 @@ For classification and regression, a `CIResult`. For detection, what the detecti
 | `n` | The number of rows |
 | `n_resamples` | The number of bootstrap resamples, for bootstrap methods |
 | `seed` | The seed that was used, for bootstrap methods |
+| `resampling_unit`, `n_groups` | With `groups=`: `"group"` and the number of groups. `None` otherwise. |
 | `warnings` | A list of [warning codes](../getting-started/error-codes.md), empty when there is nothing to report |
 | `metric` | The metric name |
 
