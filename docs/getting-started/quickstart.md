@@ -32,12 +32,12 @@ infer-ci requires Python 3.10 or newer. For virtual environment setup and other 
 | `method` | `'bootstrap_bca'` | How the CI is calculated. Analytical methods such as `'wilson'` give the same result every run. Bootstrap methods (`'bootstrap_*'`) resample the data randomly. See [Available CI Methods](#available-ci-methods). |
 | `confidence_level` | `0.95` | Confidence level of the interval. `0.95` gives a 95% CI. |
 | `n_resamples` | `9999` | Number of bootstrap resamples. Used only by bootstrap methods. |
-| `random_state` | `None` | Random seed for bootstrap methods. Set it (for example `random_state=42`) to reproduce the CI with the same data and library versions. |
-| `compute_ci` | `True` | If `False`, only the metric value is returned. |
+| `seed` | `None` | Seed for bootstrap methods. Set it (for example `seed=42`) to reproduce the CI with the same data and library versions. If you set none, one is drawn and recorded in `result.seed`. `random_state=42`, the name up to 0.3.0, still works. |
+| `compute_ci` | `True` | If `False`, no interval is computed and the result holds the metric value only. |
 
 ### Return value
 
-For the classification and regression examples below, `compute_ci=True` (the default) returns a tuple:
+For the classification and regression examples below, `evaluate()` returns a result object (a `CIResult`). You can unpack it:
 
 ```python
 value, (lower, upper) = evaluator.evaluate(...)
@@ -46,7 +46,15 @@ value, (lower, upper) = evaluator.evaluate(...)
 - `value`: the metric computed on your data.
 - `(lower, upper)`: the lower and upper bounds of the confidence interval.
 
-The examples below unpack the interval as `ci` and read the bounds with `ci[0]` and `ci[1]`. With `compute_ci=False`, only `value` is returned.
+Or keep the object and read it by name:
+
+```python
+result = evaluator.evaluate(...)
+result.estimate, result.ci_lower, result.ci_upper   # the same three numbers
+result.method, result.seed, result.warnings         # how they were computed
+```
+
+The examples below unpack the interval as `ci` and read the bounds with `ci[0]` and `ci[1]`. With `compute_ci=False`, the result holds the value only: read `result.estimate`. See [MetricEvaluator](../api-docs/MetricEvaluator.md#the-result) for all fields.
 
 ### Classification Example
 

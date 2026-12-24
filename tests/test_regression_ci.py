@@ -169,7 +169,7 @@ def test_regression_ci_single_experiment(x, y, dataset_name="Dataset"):
 
         # Extract Linear Regression results
         lr_test_value, (lr_ci_lower, lr_ci_upper) = lr_results[metric]
-        lr_val_actual = lr_val_results[metric]
+        lr_val_actual = lr_val_results[metric].estimate
         lr_coverage = lr_ci_lower <= lr_val_actual <= lr_ci_upper
 
         print(f"Linear Regression:")
@@ -180,7 +180,7 @@ def test_regression_ci_single_experiment(x, y, dataset_name="Dataset"):
 
         # Extract XGBoost results
         xgb_test_value, (xgb_ci_lower, xgb_ci_upper) = xgb_results[metric]
-        xgb_val_actual = xgb_val_results[metric]
+        xgb_val_actual = xgb_val_results[metric].estimate
         xgb_coverage = xgb_ci_lower <= xgb_val_actual <= xgb_ci_upper
 
         print(f"XGBoost:")

@@ -41,6 +41,28 @@ print(f"Accuracy: {accuracy:.3f}")
 print(f"95% CI: [{ci[0]:.3f}, {ci[1]:.3f}]")
 ```
 
+`evaluate()` returns a result object, a `CIResult`. The example above unpacks it into the value and the interval. You can also keep the object and read it by name:
+
+```python
+result = evaluator.evaluate(
+    y_true=y_true,
+    y_pred=y_pred,
+    task='classification',
+    metric='accuracy',
+    method='wilson'
+)
+
+result.estimate     # the metric value
+result.ci_lower     # lower bound
+result.ci_upper     # upper bound
+result.method       # 'wilson'
+result.n            # 10
+result.warnings     # [] or warning codes
+result.to_json()    # everything as JSON
+```
+
+See [The result](#the-result) for all fields.
+
 ## Supported Tasks and Metrics
 
 ### Classification Task
@@ -283,15 +305,49 @@ Labels such as `{1, 2}` also need `pos_label`, so that two labels are never trea
 - **method** (*str, optional*): CI calculation method (default: 'bootstrap_bca')
 - **confidence_interval** (*float, optional*): Confidence level (default: 0.95)
 - **n_resamples** (*int, optional*): Bootstrap resamples (default: 9999)
-- **random_state** (*int, optional*): Random seed for reproducibility
+- **seed** (*int, optional*): Seed for the bootstrap methods. With a bootstrap method the result always records the seed that was used in `result.seed`; if you give none, one is drawn. Pass that seed again to repeat the run.
+- **random_state** (*int, optional*): The name of `seed` up to 0.3.0. It still works. Passing both `seed` and `random_state` raises a `ValueError`.
+- **compute_ci** (*bool, optional*): If `False`, no interval is computed (default: True). The result then holds the value only.
 - **plot** (*bool, optional*): Generate visualization (default: False)
 - **pos_label** (*optional*): The positive class for binary classification metrics (precision, recall, specificity, npv, fpr, jaccard, f1, precision_takahashi, recall_takahashi). By default (`None`) the labels must be 0 and 1 and class 1 is positive. Pass it for other labels, for example `pos_label="yes"` or `pos_label=0`. Accuracy does not depend on it; auc, regression and detection raise a `ValueError`.
 - **\*\*kwargs**: Additional metric-specific parameters
 
 **Returns:**
 
-- **metric_value** (*float*): The computed metric value
-- **ci** (*tuple*): Confidence interval (lower_bound, upper_bound)
+For classification and regression, a `CIResult`. For detection, what the detection function returns; this is not a `CIResult`.
+
+### The result
+
+| Field | Meaning |
+|---|---|
+| `estimate` | The metric value |
+| `ci_lower`, `ci_upper` | The bounds of the confidence interval |
+| `method` | The CI method that was used |
+| `confidence` | The confidence level, for example `0.95` |
+| `n` | The number of rows |
+| `n_resamples` | The number of bootstrap resamples, for bootstrap methods |
+| `seed` | The seed that was used, for bootstrap methods |
+| `warnings` | A list of [warning codes](../getting-started/error-codes.md), empty when there is nothing to report |
+| `metric` | The metric name |
+
+`result.to_dict()` and `result.to_json()` give all fields, with the versions of infer-ci, numpy, scipy and Python.
+
+**Reading the result the old way.** Up to 0.3.0 `evaluate()` returned a tuple. Code written for the tuple keeps working:
+
+```python
+value, (lower, upper) = evaluator.evaluate(...)
+value, ci = evaluator.evaluate(...)
+result[0], result[1][0], len(result)
+result == (value, (lower, upper))
+```
+
+One thing does not carry over: `isinstance(result, tuple)` is `False`. Use `tuple(result)` where a real tuple is needed.
+
+**A value that is missing.** When a value or a bound cannot be computed, the named field is `None` and JSON has `null`. The result then carries a warning code that says why, for example `INTERVAL_UNDEFINED`. Read the old way, a missing value is NaN, so that `f"{lower:.3f}"` and `np.isnan(lower)` keep working.
+
+**Without an interval.** With `compute_ci=False` the result holds the value only: `ci_lower`, `ci_upper` and `method` are `None`. Up to 0.3.0 this call returned a plain number. Read `result.estimate`, or call `float(result)`.
+
+**With a plot.** With `plot=True` and a bootstrap method, the result unpacks into three items, `value, (lower, upper), plot_path`, as before. The path is also in `result.extra["plot_path"]`.
 
 ## Method Selection Guide
 

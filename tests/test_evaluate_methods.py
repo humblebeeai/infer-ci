@@ -41,7 +41,8 @@ def test_bootstrap_auc_runs(ev):
 def test_auc_without_ci_returns_the_estimate(ev):
     auc = ev.evaluate(Y_BIN, SCORE, task="classification", metric="auc", method="delong",
                       compute_ci=False)
-    assert auc == roc_auc_score(Y_BIN, SCORE, method="delong")[0]
+    assert auc.estimate == roc_auc_score(Y_BIN, SCORE, method="delong")[0]
+    assert (auc.ci_lower, auc.ci_upper, auc.method) == (None, None, None)
 
 
 @pytest.mark.parametrize("metric, method", [

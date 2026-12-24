@@ -9,7 +9,7 @@ dictionary in which undefined values are ``None`` (JSON ``null``), never 0.
 import json
 import math
 import platform
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
@@ -55,12 +55,20 @@ class CIResult:
     ``distribution`` holds the resampled values behind a bootstrap interval when
     the function was called with ``return_distribution=True``, else ``None``. It
     is left out of ``to_dict()``, ``to_json()``, ``repr()`` and ``==``.
+
+    A result also reads like the tuple that ``MetricEvaluator.evaluate()``
+    returned up to 0.3.0, so ``value, (lower, upper) = result``, ``result[0]``,
+    ``len(result)`` and ``result == (value, (lower, upper))`` work. In this tuple form an undefined value is NaN, not
+    ``None``, because code written for the tuple formats and tests the values
+    as numbers. When ``extra`` holds a ``plot_path``, it is the third item.
+    ``float(result)`` is the estimate. ``method`` is ``None`` for a result
+    without an interval (``compute_ci=False``).
     """
 
     estimate: Optional[float]
     ci_lower: Optional[float]
     ci_upper: Optional[float]
-    method: str
+    method: Optional[str]
     confidence: float
     n: int
     n_resamples: Optional[int] = None
@@ -91,6 +99,44 @@ class CIResult:
         clash = set(self.extra) & {f for f in self.__dataclass_fields__ if f != "extra"}
         if clash:
             raise ValueError(f"extra must not reuse field names: {sorted(clash)}")
+
+    def _as_tuple(self) -> tuple:
+        """``(estimate, (ci_lower, ci_upper))`` with NaN for ``None``, plus the plot path if any."""
+        nan = float("nan")
+        items = (nan if self.estimate is None else self.estimate,
+                 (nan if self.ci_lower is None else self.ci_lower,
+                  nan if self.ci_upper is None else self.ci_upper))
+        if "plot_path" in self.extra:
+            items += (self.extra["plot_path"],)
+        return items
+
+    def __iter__(self):
+        return iter(self._as_tuple())
+
+    def __getitem__(self, index):
+        return self._as_tuple()[index]
+
+    def __len__(self) -> int:
+        return len(self._as_tuple())
+
+    def __float__(self) -> float:
+        return self._as_tuple()[0]
+
+    def __eq__(self, other):
+        """Equal to another result with the same fields, or to the tuple it reads as.
+
+        ``result == (value, (lower, upper))`` works as it did when ``evaluate()``
+        returned a tuple. As with tuples, a NaN (an undefined value) never
+        compares equal.
+        """
+        if isinstance(other, tuple):
+            return self._as_tuple() == other
+        if other.__class__ is self.__class__:
+            return all(getattr(self, f.name) == getattr(other, f.name)
+                       for f in fields(self) if f.compare)
+        return NotImplemented
+
+    __hash__ = None
 
     def to_dict(self) -> Dict[str, Any]:
         """JSON-ready dictionary; warnings become ``{"code", "message"}`` entries."""

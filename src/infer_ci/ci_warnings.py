@@ -18,6 +18,7 @@ ALL_ERRORS = "ALL_ERRORS"
 SINGLE_PERSON = "SINGLE_PERSON"
 SINGLE_CLASS = "SINGLE_CLASS"
 GROUPS_IGNORED = "GROUPS_IGNORED"
+INTERVAL_UNDEFINED = "INTERVAL_UNDEFINED"
 
 #: Code -> one-sentence message.
 WARNING_MESSAGES: Dict[str, str] = {
@@ -53,6 +54,11 @@ WARNING_MESSAGES: Dict[str, str] = {
         "independent and ignores the groups; if the same people repeat, the "
         "interval can be too narrow."
     ),
+    INTERVAL_UNDEFINED: (
+        "The method could not compute a confidence interval on this data (for "
+        "example bootstrap_bca with many equal values), so the interval is not "
+        "reported; try method='bootstrap_percentile'."
+    ),
 }
 
 #: All codes, in a stable order.
@@ -64,7 +70,13 @@ class InferCIWarning(UserWarning):
 
     def __init__(self, code: str, message: Optional[str] = None):
         self.code = code
-        super().__init__(f"{code}: {message or WARNING_MESSAGES[code]}")
+        self._text = f"{code}: {message or WARNING_MESSAGES[code]}"
+        # Keep the constructor arguments in ``args`` so the warning can be
+        # rebuilt from them (pickle, copy, pytest-xdist).
+        super().__init__(code, message)
+
+    def __str__(self) -> str:
+        return self._text
 
 
 def check_code(code: str) -> str:
