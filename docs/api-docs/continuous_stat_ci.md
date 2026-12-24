@@ -106,4 +106,16 @@ A `CIResult` with:
 
 `"mean"` and `"mean_abs"` give the same estimate as `mean_bia_dev` and [`mae`](regression/mae.md) on the real and the system values. Those functions resample rows only and default to a BCa interval. Use `continuous_stat_ci` when the same people repeat.
 
+**Through `evaluate()`.** With a real and a predicted value per row, the same statistics of `y_pred - y_true` are regression metrics of [`MetricEvaluator.evaluate()`](MetricEvaluator.md), with and without `groups`:
+
+| Statistic | Metric in `evaluate()` |
+|---|---|
+| `"mean"` | `mean_bia_dev` |
+| `"mean_abs"` | `mae` |
+| `"median"` | `median_err` |
+| `"median_abs"` | `med_abs_err` |
+| `"p95_abs"` | `p95_abs_err` |
+
+`median_err` and `p95_abs_err` always give the same result as `continuous_stat_ci`. The other three do so with `groups`; without it they keep their own default, a BCa interval.
+
 See [Repeated people](../getting-started/repeated-people.md) for when to pass `groups`.

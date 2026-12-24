@@ -37,7 +37,7 @@ infer-ci는 Python 3.10 이상이 필요합니다. 가상환경 설정과 다른
 | `confidence_level` | `0.95` | 신뢰수준입니다. `0.95`이면 95% 신뢰구간을 계산합니다. |
 | `n_resamples` | `9999` | Bootstrap 재표집 횟수입니다. Bootstrap 방법에서만 사용합니다. |
 | `seed` | `None` | Bootstrap 방법의 난수 시드입니다. 값을 지정하면(예: `seed=42`) 같은 데이터와 라이브러리 버전에서 신뢰구간을 재현할 수 있습니다. 지정하지 않으면 시드를 새로 뽑아 `result.seed`에 기록합니다. 0.3.0까지 쓰던 이름인 `random_state=42`도 그대로 동작합니다. |
-| `groups` | `None` | 행마다 하나씩 주는 그룹 ID입니다. 예: 그 행이 속한 사람의 ID. 같은 사람이 여러 행에 나올 때 사용합니다. Bootstrap이 행이 아니라 사람 단위로 다시 뽑기 때문에 신뢰구간이 지나치게 좁아지지 않습니다. 분류 지표 8개와 회귀 지표 3개에서 동작합니다. [반복 관측](../api-docs/MetricEvaluator.md#repeated-observations-groups)을 참고하세요. |
+| `groups` | `None` | 행마다 하나씩 주는 그룹 ID입니다. 예: 그 행이 속한 사람의 ID. 같은 사람이 여러 행에 나올 때 사용합니다. Bootstrap이 행이 아니라 사람 단위로 다시 뽑기 때문에 신뢰구간이 지나치게 좁아지지 않습니다. 분류 지표 8개와 회귀 지표 5개에서 동작합니다. [반복 관측](../api-docs/MetricEvaluator.md#repeated-observations-groups)을 참고하세요. |
 | `compute_ci` | `True` | `False`로 지정하면 신뢰구간을 계산하지 않고, 결과에는 지표값만 들어 있습니다. |
 
 ### 반환값
@@ -268,6 +268,8 @@ print(evaluator.get_available_metrics('regression'))
 - `r2` - 결정계수(R² Score)
 - `mape` - 평균 절대 백분율 오차(Mean Absolute Percentage Error)
 - `iou` - IoU(Intersection over Union)
+- `p95_abs_err` - 오차의 95%가 이 크기 이하입니다
+- `median_err` - 부호를 포함한 오차의 중앙값
 
 ### 객체 탐지 지표
 

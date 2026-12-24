@@ -49,7 +49,8 @@ def test_the_supported_metrics_are_the_agreed_ones():
     assert set(GROUPS_CLASSIFICATION_METRICS) == {
         "accuracy", "precision", "recall", "specificity", "npv", "fpr", "f1", "jaccard"}
     assert GROUPS_REGRESSION_STATISTICS == {
-        "mae": "mean_abs", "mean_bia_dev": "mean", "med_abs_err": "median_abs"}
+        "mae": "mean_abs", "mean_bia_dev": "mean", "med_abs_err": "median_abs",
+        "p95_abs_err": "p95_abs", "median_err": "median"}
 
 
 @pytest.mark.parametrize("metric", GROUPS_CLASSIFICATION_METRICS)

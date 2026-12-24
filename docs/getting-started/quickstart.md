@@ -33,7 +33,7 @@ infer-ci requires Python 3.10 or newer. For virtual environment setup and other 
 | `confidence_level` | `0.95` | Confidence level of the interval. `0.95` gives a 95% CI. |
 | `n_resamples` | `9999` | Number of bootstrap resamples. Used only by bootstrap methods. |
 | `seed` | `None` | Seed for bootstrap methods. Set it (for example `seed=42`) to reproduce the CI with the same data and library versions. If you set none, one is drawn and recorded in `result.seed`. `random_state=42`, the name up to 0.3.0, still works. |
-| `groups` | `None` | One group ID per row, for example the person a row belongs to. Use it when the same person appears in many rows: the bootstrap then draws whole people, and the interval is not too narrow. Works for 8 classification and 3 regression metrics; see [Repeated Observations](../api-docs/MetricEvaluator.md#repeated-observations-groups). |
+| `groups` | `None` | One group ID per row, for example the person a row belongs to. Use it when the same person appears in many rows: the bootstrap then draws whole people, and the interval is not too narrow. Works for 8 classification and 5 regression metrics; see [Repeated Observations](../api-docs/MetricEvaluator.md#repeated-observations-groups). |
 | `compute_ci` | `True` | If `False`, no interval is computed and the result holds the metric value only. |
 
 ### Return value
@@ -264,6 +264,8 @@ print(evaluator.get_available_metrics('regression'))
 - `r2` - R² Score
 - `mape` - Mean Absolute Percentage Error
 - `iou` - Intersection over Union
+- `p95_abs_err` - 95% of the errors are this size or smaller
+- `median_err` - The middle error, with its sign
 
 ### Detection Metrics
 
