@@ -19,13 +19,17 @@ python -m pytest -m slow
 It needs:
 
 - `ultralytics` (installs PyTorch): `pip install ultralytics`
-- the coco128 dataset in `datasets/coco128/` (with `images/` and `labels/`).
+- the coco128 dataset in `datasets/coco128/`, with the pictures directly in
+  `images/` and the label files directly in `labels/`. The zip keeps them one
+  level deeper, in `train2017/`, so the last two lines move them up.
   `datasets/` is ignored by git, so download it once:
 
   ```bash
   mkdir -p datasets
   curl -L -o coco128.zip https://github.com/ultralytics/assets/releases/download/v0.0.0/coco128.zip
   unzip -q coco128.zip -d datasets && rm coco128.zip
+  mv datasets/coco128/images/train2017/* datasets/coco128/images/ && rmdir datasets/coco128/images/train2017
+  mv datasets/coco128/labels/train2017/* datasets/coco128/labels/ && rmdir datasets/coco128/labels/train2017
   ```
 
 If either is missing, the test is skipped with the reason.
