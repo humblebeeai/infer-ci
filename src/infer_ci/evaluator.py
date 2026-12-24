@@ -19,6 +19,9 @@ from .binary_metrics import (
 )
 from .takahashi_methods import precision_score, recall_score, f1_score
 from .utils import binarize_labels
+from . import ci_warnings
+from .bootstrap_engine import resolve_seed
+from .result import CIResult, _optional_float
 from .auc import roc_auc_score
 
 # Import regression metrics
@@ -267,7 +270,8 @@ class MetricEvaluator:
                  model: Optional[Any] = None,
                  data: Optional[str] = None,
                  pos_label: Optional[Any] = None,
-                 **kwargs) -> Union[float, Tuple[float, Tuple[float, float]], Dict[str, Tuple[float, Tuple[float, float]]]]:
+                 seed: Optional[int] = None,
+                 **kwargs) -> Union[CIResult, float, Tuple[float, Tuple[float, float]], Dict[str, Tuple[float, Tuple[float, float]]]]:
         """
         Evaluate a metric with confidence intervals.
 
@@ -300,18 +304,29 @@ class MetricEvaluator:
             class 1 is positive. Pass it for other labels, for example
             ``pos_label="yes"`` or ``pos_label=0``. Accuracy does not depend on
             it. Not supported for auc or for regression and detection tasks.
+        seed : Optional[int]
+            Seed for the bootstrap methods, so that a run can be repeated. With
+            a bootstrap method the result always records the seed that was used
+            in ``result.seed``; if none is given, one is drawn. ``random_state=``
+            still works; passing both raises a ``ValueError``.
         **kwargs : dict
             Additional arguments (e.g., n_resamples for bootstrap methods,
             n_iterations for detection tasks)
 
         Returns:
         --------
-        Union[float, Tuple[float, Tuple[float, float]], Dict[str, Tuple[float, Tuple[float, float]]]]
-            For classification/regression:
-                If compute_ci=False: metric value
-                If compute_ci=True: (metric_value, (lower_bound, upper_bound))
-            For detection:
-                Dictionary with class names as keys and (mean_metric, (lower_CI, upper_CI)) as values
+        CIResult
+            For classification and regression: a :class:`~infer_ci.result.CIResult`
+            with ``estimate``, ``ci_lower``, ``ci_upper``, ``method``, ``confidence``,
+            ``n``, ``n_resamples``, ``seed`` and ``warnings``. It also unpacks like
+            the tuple returned up to 0.3.0: ``value, (lower, upper) = result``
+            (with ``plot=True`` and a saved plot: ``value, (lower, upper), plot_path``).
+            Undefined values are ``None`` in the named fields and NaN when unpacked.
+            With compute_ci=False the result holds the estimate only: ``ci_lower``,
+            ``ci_upper`` and ``method`` are ``None``.
+        For detection: what the detection function returns, for example
+            (mean_metric, (lower_CI, upper_CI)) or a dictionary with class names
+            as keys. Detection results are not a CIResult.
 
         Example:
         --------
@@ -363,6 +378,10 @@ class MetricEvaluator:
                 raise ValueError(f"Unknown detection metric: {metric}. Available: {available}")
 
             metric_func = self.detection_metrics[metric]
+            if seed is not None:
+                if kwargs.get('random_state') is not None:
+                    raise ValueError("Pass seed= or random_state=, not both.")
+                kwargs['random_state'] = resolve_seed(seed)
 
             # Call the detection metric function
             try:
@@ -423,8 +442,25 @@ class MetricEvaluator:
                 raise ValueError(f"Unknown regression method: {method}. Available: {available}")
 
         # Set default kwargs for different methods
-        if method.startswith('bootstrap') and 'n_resamples' not in kwargs:
+        is_bootstrap = method.startswith('bootstrap')
+        if is_bootstrap and 'n_resamples' not in kwargs:
             kwargs['n_resamples'] = 9999
+
+        # One seed per bootstrap run, recorded in the result. random_state= is
+        # the 0.3.0 name and keeps working; a generator object is passed on as
+        # it is, and its seed cannot be recorded.
+        random_state = kwargs.get('random_state')
+        if seed is not None and random_state is not None:
+            raise ValueError("Pass seed= or random_state=, not both.")
+        seed_used = None
+        if seed is not None:
+            seed = resolve_seed(seed)
+        if is_bootstrap and compute_ci:
+            if random_state is None:
+                seed_used = resolve_seed(seed)
+                kwargs['random_state'] = seed_used
+            elif isinstance(random_state, (int, np.integer)) and not isinstance(random_state, (bool, np.bool_)):
+                seed_used = int(random_state)
 
         # Pass plot only when a plot is asked for, and only to metrics that can
         # draw one: the bootstrap helpers behind some metrics reject plot=.
@@ -454,9 +490,43 @@ class MetricEvaluator:
             )
         except Exception as e:
             raise RuntimeError(f"Error computing {metric} with method {method}: {str(e)}")
-        if not compute_ci and not takes_compute_ci:
-            return result[0]
-        return result
+        return self._to_result(
+            result, metric=metric, method=method, confidence_level=confidence_level,
+            n=len(y_true), has_interval=compute_ci,
+            n_resamples=kwargs.get('n_resamples') if is_bootstrap else None,
+            seed=seed_used)
+
+    @staticmethod
+    def _to_result(result, metric, method, confidence_level, n, has_interval,
+                   n_resamples, seed) -> CIResult:
+        """Wrap what a metric function returned into a :class:`CIResult`.
+
+        ``result`` is ``(value, (lower, upper))``, with a plot path as a third
+        item when a plot was saved. Without an interval it is the value alone,
+        or the same tuple from a function that ignores ``compute_ci`` (for
+        example ``roc_auc_score``); then only the value is used.
+        An undefined value gets ``ZERO_DENOMINATOR``; a defined value with an
+        undefined bound gets ``INTERVAL_UNDEFINED``. The codes are also emitted
+        as ``InferCIWarning``.
+        """
+        extra = {}
+        if not has_interval:
+            value = result[0] if isinstance(result, tuple) else result
+            lower = upper = method = n_resamples = seed = None
+        else:
+            value, (lower, upper) = result[0], result[1]
+            if len(result) > 2:
+                extra['plot_path'] = result[2]
+        codes = []
+        if _optional_float(value) is None:
+            codes.append(ci_warnings.ZERO_DENOMINATOR)
+        elif has_interval and (_optional_float(lower) is None or _optional_float(upper) is None):
+            codes.append(ci_warnings.INTERVAL_UNDEFINED)
+        ci_warnings.emit(codes, stacklevel=4)
+        return CIResult(
+            estimate=value, ci_lower=lower, ci_upper=upper, method=method,
+            confidence=confidence_level, n=n, n_resamples=n_resamples, seed=seed,
+            warnings=codes, metric=metric, extra=extra)
     
     def evaluate_multiple(self,
                          y_true: List[Union[int, float]], 
@@ -467,21 +537,23 @@ class MetricEvaluator:
                          confidence_level: float = 0.95,
                          compute_ci: bool = True,
                          plot: bool = False,
-                         **kwargs) -> Dict[str, Union[float, Tuple[float, Tuple[float, float]]]]:
+                         seed: Optional[int] = None,
+                         **kwargs) -> Dict[str, CIResult]:
         """
         Evaluate multiple metrics at once.
         
         Parameters:
         -----------
-        y_true, y_pred, task, method, confidence_level, compute_ci, plot, **kwargs
-            Same as evaluate() method
+        y_true, y_pred, task, method, confidence_level, compute_ci, plot, seed, **kwargs
+            Same as evaluate() method. With a seed, every metric uses the same seed.
         metrics : List[str]
             List of metric names to evaluate
             
         Returns:
         --------
-        Dict[str, Union[float, Tuple[float, Tuple[float, float]]]]
-            Dictionary with metric names as keys and results as values
+        Dict[str, CIResult]
+            Dictionary with metric names as keys and the results of evaluate()
+            as values. Each result also unpacks as ``value, (lower, upper)``.
             
         Example:
         --------
@@ -507,6 +579,7 @@ class MetricEvaluator:
                 confidence_level=confidence_level,
                 compute_ci=compute_ci,
                 plot=plot,
+                seed=seed,
                 **kwargs
             )
         return results
@@ -577,7 +650,8 @@ def evaluate_metric(y_true: List[Union[int, float]],
                    confidence_level: float = 0.95,
                    compute_ci: bool = True,
                    plot: bool = False,
-                   **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
+                   seed: Optional[int] = None,
+                   **kwargs) -> CIResult:
     """
     Convenience function to evaluate a single metric with confidence intervals.
     
@@ -587,7 +661,7 @@ def evaluate_metric(y_true: List[Union[int, float]],
     
     Example:
     --------
-    >>> from confidenceinterval import evaluate_metric
+    >>> from infer_ci import evaluate_metric
     >>> 
     >>> # Quick regression evaluation  
     >>> mae_val, ci = evaluate_metric(
@@ -607,5 +681,6 @@ def evaluate_metric(y_true: List[Union[int, float]],
         confidence_level=confidence_level,
         compute_ci=compute_ci,
         plot=plot,
+        seed=seed,
         **kwargs
     )

@@ -18,6 +18,7 @@ ALL_ERRORS = "ALL_ERRORS"
 SINGLE_PERSON = "SINGLE_PERSON"
 SINGLE_CLASS = "SINGLE_CLASS"
 GROUPS_IGNORED = "GROUPS_IGNORED"
+INTERVAL_UNDEFINED = "INTERVAL_UNDEFINED"
 
 #: Code -> one-sentence message.
 WARNING_MESSAGES: Dict[str, str] = {
@@ -52,6 +53,11 @@ WARNING_MESSAGES: Dict[str, str] = {
         "groups was given with method='wilson', which treats every row as "
         "independent and ignores the groups; if the same people repeat, the "
         "interval can be too narrow."
+    ),
+    INTERVAL_UNDEFINED: (
+        "The method could not compute a confidence interval on this data (for "
+        "example bootstrap_bca with many equal values), so the interval is not "
+        "reported; try method='bootstrap_percentile'."
     ),
 }
 

@@ -54,7 +54,7 @@ def test_wilson_confidence_level_changes_interval(binary_data):
 def test_classification_point_scores(binary_data, metric, expected):
     truth, pred = binary_data
     value = MetricEvaluator().evaluate(truth, pred, task='classification',
-        metric=metric, method='wilson', compute_ci=False)
+        metric=metric, method='wilson', compute_ci=False).estimate
     assert np.isscalar(value)
     assert value == pytest.approx(expected(truth,pred), abs=1e-7)
 
@@ -75,7 +75,7 @@ def test_direct_f1_averages(binary_data, average):
 def test_regression_point_scores(regression_data,name,direct,expected):
     truth,pred=regression_data
     value=MetricEvaluator().evaluate(truth,pred,task='regression',metric=name,
-        method='jackknife',compute_ci=False)
+        method='jackknife',compute_ci=False).estimate
     assert np.isscalar(value)
     assert value == pytest.approx(expected(truth,pred))
     assert direct(truth,pred,compute_ci=False) == pytest.approx(expected(truth,pred))

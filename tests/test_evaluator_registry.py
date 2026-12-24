@@ -45,14 +45,14 @@ def test_unified_interface_matches_direct_call(metric):
 @pytest.mark.parametrize('metric', NEW_REGRESSION_METRICS)
 def test_unified_interface_without_ci(metric):
     y_true, y_pred = _data()
-    value = evaluate_metric(y_true, y_pred, task='regression', metric=metric, compute_ci=False)
+    value = evaluate_metric(y_true, y_pred, task='regression', metric=metric, compute_ci=False).estimate
     assert value == pytest.approx(getattr(infer_ci, metric)(y_true, y_pred, compute_ci=False))
 
 
 def test_huber_delta_is_passed_through():
     y_true, y_pred = _data()
     value = evaluate_metric(y_true, y_pred, task='regression', metric='huber_loss',
-                            compute_ci=False, delta=0.5)
+                            compute_ci=False, delta=0.5).estimate
     assert value == pytest.approx(infer_ci.huber_loss(y_true, y_pred, delta=0.5, compute_ci=False))
 
 

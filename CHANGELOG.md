@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrading from 0.3.0
+- `MetricEvaluator.evaluate()`, `evaluate_multiple()` and `evaluate_metric()` return a `CIResult` for classification and regression. Code that unpacks the result (`value, (lower, upper) = ...`), indexes it (`result[0]`), compares it to a tuple (`result == (value, (lower, upper))`) or loops over `evaluate_multiple()` keeps working. One thing does not carry over: `isinstance(result, tuple)` is `False`; use `tuple(result)` where a real tuple is needed.
+- **BREAKING**: with `compute_ci=False` these three calls return a `CIResult` without an interval, not a plain number. Read `result.estimate` or call `float(result)`. The metric functions, such as `accuracy_score(..., compute_ci=False)`, still return a plain number.
+
+### Changed
+- `MetricEvaluator.evaluate()`, `evaluate_multiple()` and `evaluate_metric()` return a `CIResult` for classification and regression tasks, with `estimate`, `ci_lower`, `ci_upper`, `method`, `confidence`, `n`, `n_resamples`, `seed`, `warnings` and `metric`, and `to_dict()` / `to_json()`. Detection tasks return what they returned before. With `compute_ci=False` the result holds the estimate only (`ci_lower`, `ci_upper` and `method` are `None`) (INF-113).
+- A `CIResult` reads like the tuple `(estimate, (ci_lower, ci_upper))`: it can be unpacked, indexed, passed to `len()` and compared to a tuple with `==`, and `float(result)` is the estimate. This applies to every `CIResult`, also from `binary_metric_ci()`, `continuous_stat_ci()`, `verification_rate_ci()` and the three results of `compare_models()`. In this tuple form an undefined value is NaN, so code written for the tuple can still format and test it as a number; the named fields and JSON keep `None` / `null`. With `plot=True` and a saved plot the tuple form has the plot path as a third item, as before, and the path is also in `result.extra["plot_path"]` (INF-113).
+- `CIResult.method` can be `None`, for a result without an interval.
+
+### Added
+- `seed=` in `MetricEvaluator.evaluate()`, `evaluate_multiple()` and `evaluate_metric()`. With a bootstrap method the result always records the seed that was used in `result.seed`; without a seed one is drawn, so every bootstrap result can be repeated. `random_state=` keeps working, and an integer `random_state` is recorded the same way; passing both raises a `ValueError` (INF-113).
+- Warning code `INTERVAL_UNDEFINED`: `evaluate()` computed the value but the method gave no interval, for example `bootstrap_bca` on data with many equal values. Up to 0.3.0 such an interval was `(nan, nan)` with no explanation. The bounds are `None` in the result and NaN in the tuple form. This does not fix the missing interval itself (INF-106).
+
 ## [0.3.0] - 2026-12-21
 
 The first release on PyPI since 0.2.1: `pip install -U infer-ci`. It contains everything in the three release candidates below, plus the changes in this section.

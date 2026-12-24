@@ -36,12 +36,12 @@ infer-ci는 Python 3.10 이상이 필요합니다. 가상환경 설정과 다른
 | `method` | `'bootstrap_bca'` | 신뢰구간 계산 방법입니다. `'wilson'` 같은 분석적 방법은 실행할 때마다 같은 결과를 냅니다. Bootstrap 방법(`'bootstrap_*'`)은 데이터를 무작위로 다시 뽑습니다. [사용 가능한 신뢰구간 방법](#available-ci-methods)을 참고하세요. |
 | `confidence_level` | `0.95` | 신뢰수준입니다. `0.95`이면 95% 신뢰구간을 계산합니다. |
 | `n_resamples` | `9999` | Bootstrap 재표집 횟수입니다. Bootstrap 방법에서만 사용합니다. |
-| `random_state` | `None` | Bootstrap 방법의 난수 시드입니다. 값을 지정하면(예: `random_state=42`) 같은 데이터와 라이브러리 버전에서 신뢰구간을 재현할 수 있습니다. |
-| `compute_ci` | `True` | `False`로 지정하면 지표값만 반환합니다. |
+| `seed` | `None` | Bootstrap 방법의 난수 시드입니다. 값을 지정하면(예: `seed=42`) 같은 데이터와 라이브러리 버전에서 신뢰구간을 재현할 수 있습니다. 지정하지 않으면 시드를 새로 뽑아 `result.seed`에 기록합니다. 0.3.0까지 쓰던 이름인 `random_state=42`도 그대로 동작합니다. |
+| `compute_ci` | `True` | `False`로 지정하면 신뢰구간을 계산하지 않고, 결과에는 지표값만 들어 있습니다. |
 
 ### 반환값
 
-아래 분류·회귀 예제에서 `compute_ci=True`(기본값)이면 `evaluate()`는 튜플을 반환합니다.
+아래 분류·회귀 예제에서 `evaluate()`는 결과 객체(`CIResult`)를 반환합니다. 다음과 같이 풀어서 받을 수 있습니다.
 
 ```python
 value, (lower, upper) = evaluator.evaluate(...)
@@ -50,7 +50,15 @@ value, (lower, upper) = evaluator.evaluate(...)
 - `value`: 입력 데이터로 계산한 지표값
 - `(lower, upper)`: 신뢰구간의 하한과 상한
 
-아래 예제에서는 신뢰구간을 `ci`로 받아 `ci[0]`(하한)과 `ci[1]`(상한)로 읽습니다. `compute_ci=False`이면 `value`만 반환합니다.
+객체를 그대로 받아 이름으로 읽을 수도 있습니다.
+
+```python
+result = evaluator.evaluate(...)
+result.estimate, result.ci_lower, result.ci_upper   # 위와 같은 세 값
+result.method, result.seed, result.warnings         # 계산에 사용한 방법, 시드, 경고 코드
+```
+
+아래 예제에서는 신뢰구간을 `ci`로 받아 `ci[0]`(하한)과 `ci[1]`(상한)로 읽습니다. `compute_ci=False`이면 결과에 지표값만 들어 있으므로 `result.estimate`로 읽습니다.
 
 ### 분류 예제
 
