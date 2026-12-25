@@ -90,7 +90,7 @@ def test_the_value_is_the_value_without_groups(task, metric):
     y, p = (Y_BIN, P_BIN) if task == "classification" else (Y_REG, P_REG)
     with_groups = EV.evaluate(y, p, task=task, metric=metric, groups=GROUPS, **BOOT)
     without = EV.evaluate(y, p, task=task, metric=metric, compute_ci=False)
-    assert with_groups.estimate == pytest.approx(without.estimate, rel=1e-7)
+    assert with_groups.estimate == pytest.approx(without.estimate, rel=1e-12)
 
 
 def test_groups_make_the_interval_wider_when_people_repeat():
@@ -128,7 +128,7 @@ def test_wilson_is_accepted_and_says_that_it_ignores_the_groups(metric):
     assert result.method == "wilson" and "GROUPS_IGNORED" in result.warnings
     assert (result.seed, result.n_resamples) == (None, None)
     without = EV.evaluate(Y_BIN, P_BIN, task="classification", metric=metric, method="wilson")
-    assert result.estimate == pytest.approx(without.estimate, rel=1e-7)
+    assert result.estimate == pytest.approx(without.estimate, rel=1e-12)
     assert (result.ci_lower, result.ci_upper) == pytest.approx(
         (without.ci_lower, without.ci_upper), rel=1e-6)
 
