@@ -25,6 +25,25 @@ proportion_conf_methods: List[str] = [
 
 
 
+def _ratio(numerator, denominator):
+    """Return numerator / denominator, or 0.0 when the denominator is 0.
+
+    The division is exact: 25 of 25 is 1.0.
+
+    The zero rule is for bootstrap resamples. A resample can lose every row
+    that the denominator counts (for example every positive prediction, for
+    precision); it then scores 0.0, as it did up to 0.3.0. A NaN there would
+    make SciPy return a NaN interval for data that has a usable one.
+
+    On the full data a zero denominator is handled before this is reached:
+    ppv_score and tpr_score raise a ValueError; npv_score, fpr_score and
+    tnr_score warn and return 0.0.
+    """
+    if denominator == 0:
+        return np.float64(0.0)
+    return numerator / denominator
+
+
 def _warn_zero_denominator(metric: str, denominator: str) -> None:
     """Warn that a zero denominator returns 0.0 now and None in the next minor release."""
     warnings.warn(
@@ -178,7 +197,7 @@ def ppv_score_binomial_ci(y_true: List[int],
     FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred)
     TP, FP = TP[1], FP[1]
 
-    result = TP / (TP + FP + 1e-7)
+    result = _ratio(TP, TP + FP)
     if compute_ci:
         interval = proportion_confint(
             TP, TP + FP, alpha=1 - confidence_level, method=method)
@@ -255,7 +274,7 @@ def npv_score_binomial_ci(y_true: List[int],
     FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred)
     TN, FN = TN[1], FN[1]
 
-    result = TN / (TN + FN + 1e-7)
+    result = _ratio(TN, TN + FN)
     if compute_ci:
         interval = proportion_confint(
             TN, TN + FN, alpha=1 - confidence_level, method=method)
@@ -332,7 +351,7 @@ def tpr_score_binomial_ci(y_true: List[int],
     FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred)
     TP, FN = TP[1], FN[1]
 
-    result = TP / (TP + FN + 1e-7)
+    result = _ratio(TP, TP + FN)
     if compute_ci:
         interval = proportion_confint(
             TP, TP + FN, alpha=1 - confidence_level, method=method)
@@ -409,7 +428,7 @@ def fpr_score_binomial_ci(y_true: List[int],
     FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred)
     FP, TN = FP[1], TN[1]
 
-    result = FP / (FP + TN + 1e-7)
+    result = _ratio(FP, FP + TN)
     if compute_ci:
         interval = proportion_confint(
             FP, FP + TN, alpha=1 - confidence_level, method=method)
@@ -486,7 +505,7 @@ def tnr_score_binomial_ci(y_true: List[int],
     FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred)
     TN, FP = TN[1], FP[1]
 
-    result = TN / (TN + FP + 1e-7)
+    result = _ratio(TN, TN + FP)
     if compute_ci:
         interval = proportion_confint(
             TN, TN + FP, alpha=1 - confidence_level, method=method)
