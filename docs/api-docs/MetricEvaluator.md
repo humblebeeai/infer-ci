@@ -359,7 +359,7 @@ The value is the same; the interval is wider, because it now reflects 30 people 
 - **groups** (*array-like, optional*): One group ID per row, for example the person a row belongs to. The bootstrap then draws whole groups. See [Repeated Observations](#repeated-observations-groups) for the metrics and methods it works with.
 - **compute_ci** (*bool, optional*): If `False`, no interval is computed and nothing is resampled (default: True). The result then holds the value only.
 - **plot** (*bool, optional*): Generate visualization (default: False)
-- **pos_label** (*optional*): The positive class for binary classification metrics (precision, recall, specificity, npv, fpr, jaccard, f1, precision_takahashi, recall_takahashi). By default (`None`) the labels must be 0 and 1 and class 1 is positive. Pass it for other labels, for example `pos_label="yes"` or `pos_label=0`. Accuracy does not depend on it; auc, regression and detection raise a `ValueError`.
+- **pos_label** (*optional*): The positive class for binary classification metrics (precision, recall, specificity, npv, fpr, jaccard, f1, precision_takahashi, recall_takahashi, auc). By default (`None`) the labels must be 0 and 1 and class 1 is positive. Pass it for other labels, for example `pos_label="yes"` or `pos_label=0`. For auc it is the class that the scores in `y_pred` belong to. Accuracy does not depend on it; regression and detection raise a `ValueError`.
 - **\*\*kwargs**: Additional metric-specific parameters
 
 **Returns:**

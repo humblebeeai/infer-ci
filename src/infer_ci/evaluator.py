@@ -57,6 +57,28 @@ class TaskType(Enum):
     DETECTION = "detection"
 
 
+#: Remembers which recorded warnings were shown, as Python does for a module.
+_SHOWN_WARNINGS: dict = {}
+
+
+def _emit_again(caught, metric: str, method: str) -> list:
+    """Emit recorded warnings again; return the infer-ci codes among them, in order.
+
+    When the caller has turned warnings into errors, the warning is raised as
+    the same ``RuntimeError`` that an error inside the metric function gives.
+    """
+    codes = []
+    for item in caught:
+        if isinstance(item.message, ci_warnings.InferCIWarning) and item.message.code not in codes:
+            codes.append(item.message.code)
+        try:
+            warnings.warn_explicit(item.message, item.category, item.filename, item.lineno,
+                                   registry=_SHOWN_WARNINGS)
+        except Warning as error:
+            raise RuntimeError(f"Error computing {metric} with method {method}: {error}")
+    return codes
+
+
 class MetricEvaluator:
     """
     Unified evaluator for classification and regression metrics with confidence intervals.
@@ -502,27 +524,36 @@ class MetricEvaluator:
             for name in ('n_resamples', 'random_state'):
                 kwargs.pop(name, None)
 
-        # Call the metric function
+        # Call the metric function. Its warnings are recorded, so that the
+        # infer-ci codes among them go into the result, and then emitted again.
+        caught = []
         try:
-            if value_only and metric == 'auc':
-                result = sklearn.metrics.roc_auc_score(
-                    y_true, y_pred, **{k: kwargs[k] for k in ('average', 'multi_class', 'labels')
-                                       if k in kwargs})
-            else:
-                result = metric_func(
-                    y_true=y_true,
-                    y_pred=y_pred,
-                    confidence_level=confidence_level,
-                    method=call_method,
-                    **kwargs
-                )
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                if value_only and metric == 'auc':
+                    auc_true = y_true
+                    if kwargs.get('pos_label') is not None:
+                        auc_true = binarize_labels(y_true, y_true, kwargs['pos_label'])[0]
+                    result = sklearn.metrics.roc_auc_score(
+                        auc_true, y_pred, **{k: kwargs[k] for k in ('average', 'multi_class', 'labels')
+                                             if k in kwargs})
+                else:
+                    result = metric_func(
+                        y_true=y_true,
+                        y_pred=y_pred,
+                        confidence_level=confidence_level,
+                        method=call_method,
+                        **kwargs
+                    )
         except Exception as e:
+            _emit_again(caught, metric, method)
             raise RuntimeError(f"Error computing {metric} with method {method}: {str(e)}")
+        function_codes = _emit_again(caught, metric, method)
         return self._to_result(
             result, metric=metric, method=method, confidence_level=confidence_level,
             n=len(y_true), has_interval=compute_ci,
             n_resamples=kwargs.get('n_resamples') if is_bootstrap else None,
-            seed=seed_used, depth=depth)
+            seed=seed_used, depth=depth, function_codes=function_codes)
 
     def _check_groups_metric(self, task_str: str, metric: str) -> None:
         """Raise ``ValueError`` unless ``metric`` of this task accepts ``groups=``."""
@@ -665,7 +696,7 @@ class MetricEvaluator:
 
     @staticmethod
     def _to_result(result, metric, method, confidence_level, n, has_interval,
-                   n_resamples, seed, depth=0) -> CIResult:
+                   n_resamples, seed, depth=0, function_codes=()) -> CIResult:
         """Wrap what a metric function returned into a :class:`CIResult`.
 
         ``result`` is ``(value, (lower, upper))``, with a plot path as a third
@@ -690,6 +721,8 @@ class MetricEvaluator:
         elif has_interval and (_optional_float(lower) is None or _optional_float(upper) is None):
             codes.append(ci_warnings.INTERVAL_UNDEFINED)
         ci_warnings.emit(codes, stacklevel=4 + depth)
+        # Codes the metric function warned with itself come first.
+        codes = list(function_codes) + [code for code in codes if code not in function_codes]
         return CIResult(
             estimate=value, ci_lower=lower, ci_upper=upper, method=method,
             confidence=confidence_level, n=n, n_resamples=n_resamples, seed=seed,

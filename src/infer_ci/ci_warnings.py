@@ -20,6 +20,7 @@ SINGLE_CLASS = "SINGLE_CLASS"
 GROUPS_IGNORED = "GROUPS_IGNORED"
 INTERVAL_UNDEFINED = "INTERVAL_UNDEFINED"
 VALUE_UNDEFINED = "VALUE_UNDEFINED"
+EMPTY_CLASS = "EMPTY_CLASS"
 
 #: Code -> one-sentence message.
 WARNING_MESSAGES: Dict[str, str] = {
@@ -64,6 +65,12 @@ WARNING_MESSAGES: Dict[str, str] = {
         "The metric could not be computed on this data (for example missing or "
         "infinite values in the input, empty input, or AUC with one class), so it "
         "is reported as null."
+    ),
+    EMPTY_CLASS: (
+        "A class has a zero denominator in a macro average (for precision it is "
+        "never predicted, for recall it is not in the true labels), so it counts "
+        "as 0 in the average, as in scikit-learn; the interval does not cover the "
+        "uncertainty of that class."
     ),
 }
 

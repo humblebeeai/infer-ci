@@ -332,6 +332,7 @@ it.
 | `GROUPS_IGNORED` | `groups` was given with `method='wilson'`, so every row was treated as independent |
 | `INTERVAL_UNDEFINED` | The value was computed, but the method gave no interval (for example `bootstrap_bca` on many equal values) |
 | `VALUE_UNDEFINED` | The value could not be computed (for example missing values in the input) |
+| `EMPTY_CLASS` | A class counts as 0 in a macro average because its denominator is zero (for example it is never predicted) |
 
 What to do for each code is on the
 [Warning codes](../getting-started/error-codes.md) page.

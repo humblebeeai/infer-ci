@@ -1,7 +1,7 @@
 """Precision: ``ppv_score`` for binary labels, ``precision_score`` with binary, micro or macro averaging."""
 
 from functools import partial
-from typing import Any, List, Optional, Tuple, Union
+from typing import Any, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -10,8 +10,10 @@ from ..intervals.bootstrap import bootstrap_ci, bootstrap_methods
 from ..intervals.proportion import proportion_conf_methods, proportion_confint
 from .._validation import binarize_labels
 from ..visualize import bootstrap_with_plot
-from ._formulas import binary_value, get_positive_negative_counts, macro_rates, micro_value
-from ._shared import default_average
+from ._formulas import (
+    binary_value, class_labels, get_positive_negative_counts, macro_rates, micro_value,
+)
+from ._shared import default_average, warn_empty_classes
 
 
 def ppv_score_binomial_ci(y_true: List[int],
@@ -95,7 +97,8 @@ def precision_score_takahashi(y_true: List[int],
                               y_pred: List[int],
                               confidence_level: float = 0.95,
                               average: str = 'micro',
-                              compute_ci: bool = True) -> Union[float, Tuple[float, Tuple[float, float]]]:
+                              compute_ci: bool = True,
+                              labels: Optional[Sequence] = None) -> Union[float, Tuple[float, Tuple[float, float]]]:
     """Compute the precision score according to the takahasi paper.
     https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8936911/#APP1
 
@@ -129,6 +132,10 @@ def precision_score_takahashi(y_true: List[int],
     compute_ci : bool, optional
         If tue, the confidence level will be computed as well, otherwise only the metric.
         By default True
+    labels : optional
+        The classes. By default the labels that appear in y_true or y_pred.
+        The bootstrap passes the labels of the full data, so that every
+        resample is averaged over the same classes.
 
     Returns
     -------
@@ -136,15 +143,16 @@ def precision_score_takahashi(y_true: List[int],
         The metric, and (optionally) the confidence interval low, high tuple.
     """
     assert average in ['micro', 'macro']
-
-    FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred)
+    if labels is None:
+        labels = class_labels(y_true, y_pred)
 
     if average == 'micro':
+        FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred, labels)
         precision = micro_value(TP, len(y_pred))
         if compute_ci:
             return precision, takahashi.micro_interval(precision, len(y_pred), confidence_level)
         return precision
-    precision_macro, P_i, totals, p = macro_rates(y_true, y_pred, axis=0)
+    precision_macro, P_i, totals, p = macro_rates(y_true, y_pred, axis=0, labels=labels)
     if compute_ci:
         return precision_macro, takahashi.macro_rate_interval(
             precision_macro, P_i, totals, p, len(y_true), confidence_level, axis=0)
@@ -185,7 +193,8 @@ def precision_score_bootstrap(y_true: List[int],
     precision_score_no_ci = partial(
         precision_score_takahashi,
         average=average,
-        compute_ci=False)
+        compute_ci=False,
+        labels=class_labels(y_true, y_pred))
     return bootstrap_ci(y_true=y_true,
                         y_pred=y_pred,
                         metric=precision_score_no_ci,
@@ -201,8 +210,12 @@ def precision_score(y_true: List[int],
                     average: Optional[str] = None,
                     method: str = 'takahashi',
                     compute_ci: bool = True,
+                    pos_label: Any = None,
                     **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
-    """Return the precision score. Supports micro/binary precision methods.
+    """Return the precision score with binary, micro or macro averaging.
+
+    With average='macro', a class that is never predicted counts as 0 in the
+    average, as in scikit-learn, and a ZERO_DENOMINATOR warning is emitted.
 
     Parameters
     ----------
@@ -226,6 +239,11 @@ def precision_score(y_true: List[int],
     compute_ci : bool, optional
         If tue, the confidence level will be computed as well, otherwise only the metric.
         By default True
+    pos_label : optional
+        The positive class of binary labels, for example ``pos_label="yes"`` or
+        ``pos_label=0``. The labels are mapped to 0 and 1 first, so the default
+        average is then 'binary'. By default (None) only the labels 0 and 1
+        are read as binary, with class 1 positive.
 
     Returns
     -------
@@ -233,7 +251,11 @@ def precision_score(y_true: List[int],
         The metric, and (optionally) the confidence interval low, high tuple.
     """
 
+    if pos_label is not None:
+        y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     average = default_average(y_true, y_pred, average)
+    if average == 'macro':
+        warn_empty_classes(y_true, y_pred, 'precision')
 
     if average == 'binary':
         # Binary precision/recall is a single proportion. The delta method

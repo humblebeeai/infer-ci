@@ -101,7 +101,7 @@ METRICS: Tuple[Metric, ...] = (
                     'Recall (binary, micro or macro)', _WITH_TAKAHASHI,
                     pos_label='binarize', plot='binary'),
     _classification('auc', roc_auc_score, 'ROC AUC', ('delong',) + BOOTSTRAP_METHODS,
-                    plot='never'),
+                    pos_label='function', plot='never'),
     _classification('jaccard', jaccard_score, 'Jaccard score',
                     pos_label='function', groups='jaccard'),
 

@@ -5,7 +5,7 @@ functions, the report table, ``binary_metric_ci()``, ``groups=`` in
 ``evaluate()`` and ``compare_models()``.
 """
 
-from typing import Callable, Dict, List, Sequence
+from typing import Callable, Dict, List, Optional, Sequence
 
 import numpy as np
 from sklearn.metrics import confusion_matrix
@@ -40,21 +40,34 @@ assert BINARY_METRICS == tuple(BINARY_FORMULAS)
 PROPORTIONS = {name: formula for name, formula in BINARY_FORMULAS.items() if name != "f1"}
 
 
+def class_labels(y_true, y_pred) -> np.ndarray:
+    """Every label that appears in ``y_true`` or ``y_pred``, sorted."""
+    return np.union1d(np.unique(np.asarray(y_true)), np.unique(np.asarray(y_pred)))
+
+
 def get_positive_negative_counts(y_true: List,
-                                 y_pred: List):
+                                 y_pred: List,
+                                 labels: Optional[Sequence] = None):
     """ Return the False positives, false negatives, true positives, true negatives.
         Taken from
         https://stackoverflow.com/questions/31324218/scikit-learn-how-to-obtain-true-positive-true-negative-false-positive-and-fal
         answered by lucidv01d
+
+        ``labels`` are the classes, in the order of the returned arrays. Without
+        it the classes are 0, 1, ..., the largest label (the binary functions
+        use this: class 1 is at index 1). The micro and macro averages pass the
+        labels of the data, so that labels such as {1, 2, 3}, {-1, 1} or
+        strings are counted as they are.
     """
 
-    max_category = max(np.max(y_true), np.max(y_pred))
-    # There are always at least two categories:
-    if max_category == 0:
-        max_category = 1
+    if labels is None:
+        max_category = max(np.max(y_true), np.max(y_pred))
+        # There are always at least two categories:
+        if max_category == 0:
+            max_category = 1
+        labels = np.arange(0, 1 + max_category)
 
-    cm = np.array(confusion_matrix(y_true, y_pred,
-                  labels=np.arange(0, 1 + max_category)))
+    cm = np.array(confusion_matrix(y_true, y_pred, labels=labels))
     FP = cm.sum(axis=0) - np.diag(cm)
     FN = cm.sum(axis=1) - np.diag(cm)
     TP = np.diag(cm)
@@ -109,20 +122,31 @@ def micro_value(TP, n_rows):
     return TP.sum() / n_rows
 
 
-def macro_rates(y_true, y_pred, axis: int):
+def macro_rates(y_true, y_pred, axis: int, labels: Optional[Sequence] = None):
     """Macro precision (``axis=0``) or macro recall (``axis=1``).
 
     Returns the macro value, the per-class rates, the column or row sums of
     the confusion matrix as proportions, and that matrix.
+
+    A class with a zero denominator (never predicted, for precision; not in
+    ``y_true``, for recall) has the rate 0 and stays in the average, as in
+    scikit-learn. Its entry in the returned sums is 0.
     """
-    p = confusion_matrix(y_true, y_pred)
+    p = confusion_matrix(y_true, y_pred, labels=labels)
     p = p / p.sum()
     totals = p.sum(axis=axis)
-    per_class = np.diag(p / totals)
+    per_class = np.zeros(len(p))
+    np.divide(np.diag(p), totals, out=per_class, where=totals > 0)
     return per_class.sum() / len(p), per_class, totals, p
 
 
 def macro_f1(FP, FN, TP):
-    """Macro F1 and the per-class F1 values it averages."""
-    f1i = 2 * TP / (TP + FP + TP + FN + 1e-7)
+    """Macro F1 and the per-class F1 values it averages.
+
+    The division is exact. A class with no true rows and no predictions
+    (possible only in a bootstrap resample) has the F1 value 0.
+    """
+    denominator = TP + FP + TP + FN
+    f1i = np.zeros(len(TP))
+    np.divide(2 * TP, denominator, out=f1i, where=denominator > 0)
     return f1i.mean(), f1i
