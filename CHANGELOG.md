@@ -70,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - text labels raised an error with `average="micro"` or `"macro"`.
 
   The values now equal scikit-learn's. Results for labels `0..K-1` do not change, except macro F1 after about the 8th digit (next point).
+- `f1_score(..., average="binary")` with labels other than 0 and 1 and no `pos_label` raises the same `ValueError` as `precision_score` and `recall_score` ("Labels must be binary values (0 or 1), or pass pos_label..."). Up to 0.3.0 it returned a wrong number without a warning: 1.0 for the labels `{-1, 1}` or `{1, 2}` on data whose F1 is 0.75 (INF-107).
 - Macro F1 divides by the real denominator; the `1e-7` that was added to it is gone, as for the binary metrics. Macro F1 values and intervals change after about the 8th digit.
 - Macro `precision_score` with a class that is never predicted, and macro `recall_score` with a class that is predicted but not in `y_true`, return a number: that class counts as 0, as in scikit-learn, with an `EMPTY_CLASS` warning. Up to 0.3.0 the value and the interval were NaN.
 - A bootstrap interval for a macro average uses the classes of the full data in every resample. Before, a resample that missed a class was averaged over fewer classes, or returned NaN and made the whole interval NaN.
