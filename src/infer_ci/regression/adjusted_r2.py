@@ -4,7 +4,7 @@ from typing import List, Tuple, Union
 
 import numpy as np
 
-from ._shared import compute_metric_with_optional_ci
+from ._shared import check_not_constant, compute_metric_with_optional_ci, is_constant
 
 
 def adjusted_r2_score(num_features: int,
@@ -52,14 +52,20 @@ def adjusted_r2_score(num_features: int,
             f"Adjusted R² needs more than num_features + 1 samples: got {n_samples} samples "
             f"and num_features={num_features}")
 
+    check_not_constant(y_true, "Adjusted R²")
+
     def adjusted_r2_metric(y_true, y_pred):
         y_true_arr = np.array(y_true)
         y_pred_arr = np.array(y_pred)
+        n = len(y_true)
+        if is_constant(y_true_arr) or n <= num_features + 1:
+            # a resample in which every y_true is the same, or leave-one-out
+            # data with too few rows for the formula
+            return np.float64('nan')
         ss_nominator = np.sum(np.square(y_true_arr - y_pred_arr))
         ss_denominator = np.sum(np.square(y_true_arr - np.mean(y_true_arr)))
-        r2_val = 1 - (ss_nominator/(ss_denominator + 1e-15))
-        n = len(y_true)
-        return 1 - (1 - r2_val) * (n - 1) / (n - num_features - 1 + 1e-15)
+        r2_val = 1 - (ss_nominator / ss_denominator)
+        return 1 - (1 - r2_val) * (n - 1) / (n - num_features - 1)
 
     return compute_metric_with_optional_ci(
         y_true=y_true,

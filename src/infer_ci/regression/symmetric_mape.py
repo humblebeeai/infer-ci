@@ -38,7 +38,13 @@ def sym_mean_abs_per_error(
     def smape_metric(y_true, y_pred):
         y_true_arr = np.array(y_true)
         y_pred_arr = np.array(y_pred)
-        return np.mean(2 * np.abs(y_pred_arr - y_true_arr) / (np.abs(y_true_arr) + np.abs(y_pred_arr) + 1e-15)) * 100
+        difference = 2 * np.abs(y_pred_arr - y_true_arr)
+        total = np.abs(y_true_arr) + np.abs(y_pred_arr)
+        # A row where both values are 0 is a 0% error: nothing was missed.
+        # NaN in the input stays NaN.
+        ratio = np.divide(difference, total, out=np.zeros(np.shape(total), dtype=np.float64),
+                          where=total != 0)
+        return np.mean(ratio) * 100
 
     return compute_metric_with_optional_ci(
         y_true=y_true,

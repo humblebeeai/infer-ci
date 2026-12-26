@@ -4,7 +4,7 @@ from typing import List, Tuple, Union
 
 import numpy as np
 
-from ._shared import compute_metric_with_optional_ci
+from ._shared import check_not_constant, compute_metric_with_optional_ci, is_constant
 
 
 def exp_var_score(y_true: List[float],
@@ -34,11 +34,15 @@ def exp_var_score(y_true: List[float],
     Union[float, Tuple[float, Tuple[float, float]]]
         The Explained Variance Score and optionally the confidence interval.
     """
+    check_not_constant(y_true, "The explained variance score")
+
     def exp_var_metric(y_true, y_pred):
         y_true_arr = np.array(y_true)
         y_pred_arr = np.array(y_pred)
+        if is_constant(y_true_arr) or not y_true_arr.size:
+            return np.float64('nan')      # a resample in which every y_true is the same
         numerator = np.var(y_true_arr - y_pred_arr)
-        denominator = np.var(y_true_arr) + 1e-15
+        denominator = np.var(y_true_arr)
         return 1 - (numerator / denominator)
 
     return compute_metric_with_optional_ci(
