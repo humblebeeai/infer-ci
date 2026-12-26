@@ -228,6 +228,8 @@ def f1_score(y_true: List[int],
         Labels such as {1, 2} or the strings '0' and '1' use 'micro'.
         With average='binary', a ValueError is raised when TP + FP + FN is 0
         (no positive labels and no positive predictions).
+        With average='binary', labels other than 0 and 1 raise a ValueError
+        unless pos_label is given.
     method : str, optional
         The method for the confidence interval, by default 'takahashi'.
         A bootstrap method ('bootstrap_bca', 'bootstrap_percentile',
@@ -253,6 +255,9 @@ def f1_score(y_true: List[int],
     average = default_average(y_true, y_pred, average)
     assert average in ['micro', 'macro',
                        'binary'], f'average method {average} not supported'
+    if average == 'binary' and pos_label is None:
+        # Labels other than 0 and 1 need pos_label, as for precision and recall.
+        y_true, y_pred = binarize_labels(y_true, y_pred)
 
     if method in bootstrap_methods:
         # Filter out parameters that bootstrap functions don't accept

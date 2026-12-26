@@ -225,3 +225,38 @@ def test_a_warning_turned_into_an_error_is_raised_as_before():
         warnings.simplefilter("error")
         with pytest.raises(RuntimeError, match="Error computing accuracy with method bootstrap_bca"):
             EV.evaluate(y, y, task="classification", metric="accuracy", n_resamples=200, seed=1)
+
+
+# --- binary F1 needs 0/1 labels or pos_label (INF-107) --------------------------
+
+ISSUE_TRUE = np.array([1, 1, 1, -1, -1, -1, 1, -1] * 5)
+ISSUE_PRED = np.array([1, 1, -1, -1, -1, 1, 1, -1] * 5)
+
+
+@pytest.mark.parametrize("y_true,y_pred", [
+    (ISSUE_TRUE, ISSUE_PRED),
+    (ISSUE_TRUE + 2, ISSUE_PRED + 2),                                   # labels 1 and 3
+    (np.where(ISSUE_TRUE > 0, "b", "a"), np.where(ISSUE_PRED > 0, "b", "a")),
+], ids=["-1/1", "1/3", "text"])
+@pytest.mark.parametrize("method", ["takahashi", "bootstrap_percentile"])
+def test_binary_f1_without_pos_label_raises_for_labels_other_than_0_and_1(y_true, y_pred, method):
+    with pytest.raises(ValueError, match="or pass pos_label"):
+        infer_ci.f1_score(y_true, y_pred, average="binary", method=method, n_resamples=50)
+    with pytest.raises((ValueError, RuntimeError), match="or pass pos_label"):
+        EV.evaluate(y_true, y_pred, task="classification", metric="f1", average="binary",
+                    method=method, n_resamples=50)
+
+
+def test_the_case_of_inf_107():
+    for options in ({}, {"average": "micro"}, {"average": "macro"}, {"pos_label": 1},
+                    {"average": "binary", "pos_label": 1}):
+        assert infer_ci.f1_score(ISSUE_TRUE, ISSUE_PRED, compute_ci=False, **options) == pytest.approx(0.75)
+        assert EV.evaluate(ISSUE_TRUE, ISSUE_PRED, task="classification", metric="f1",
+                           method="takahashi", **options).estimate == pytest.approx(0.75)
+
+
+def test_binary_f1_with_0_1_labels_is_unchanged():
+    assert infer_ci.f1_score(Y_BIN, P_BIN, average="binary", compute_ci=False) == pytest.approx(
+        sk.f1_score(Y_BIN, P_BIN))
+    assert infer_ci.f1_score(Y_BIN == 1, P_BIN == 1, compute_ci=False) == pytest.approx(
+        sk.f1_score(Y_BIN, P_BIN))
