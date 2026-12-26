@@ -156,6 +156,28 @@ def test_same_random_state_gives_same_interval(dataset):
     assert first[1] == pytest.approx(second[1])
 
 
+def test_seed_is_random_state(dataset):
+    root, ground_truth = dataset
+    predictions = _imperfect_predictions(root, ground_truth)
+    options = {k: v for k, v in BOOTSTRAP.items() if k != 'random_state'}
+    by_seed = recall(str(root), predictions, seed=7, **options)
+    assert by_seed == recall(str(root), predictions, random_state=7, **options)
+    with pytest.raises(ValueError, match='not both'):
+        recall(str(root), predictions, seed=7, random_state=8, **options)
+    with pytest.raises(ValueError, match='pass 0.95'):
+        recall(str(root), predictions, confidence_level=95, **options)
+
+
+@pytest.mark.parametrize('metric', [map, map50, precision, recall])
+def test_per_class_uses_random_state(dataset, metric, monkeypatch):
+    import infer_ci.detection.metrics as module
+    seen = {}
+    monkeypatch.setattr(module, '_compute_per_class_ci', lambda **kwargs: seen.update(kwargs))
+    root, ground_truth = dataset
+    metric(str(root), _imperfect_predictions(root, ground_truth), plot_per_class=True, seed=7)
+    assert seen['random_state'] == 7
+
+
 def test_empty_predictions_raise(dataset):
     root, _ = dataset
     with pytest.raises(ValueError, match='empty'):

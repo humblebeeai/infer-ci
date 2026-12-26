@@ -189,7 +189,15 @@ def calc_pvalue(aucs, sigma):
 
 
 def compute_ground_truth_statistics(ground_truth, sample_weight):
-    assert np.array_equal(np.unique(ground_truth), [0, 1])
+    labels = np.unique(ground_truth)
+    if not np.array_equal(labels, [0, 1]):
+        found = labels[:5].tolist()
+        if labels.size < 2:
+            raise ValueError(f"ROC AUC needs both classes in y_true, but the labels are {found}.")
+        raise ValueError(
+            "The DeLong method needs the labels 0 and 1 in y_true"
+            + (", or pass pos_label to choose the positive class" if labels.size == 2 else "")
+            + f"; the labels are {found}{' and more' if labels.size > 5 else ''}.")
     order = (~ground_truth).argsort(kind='stable')
     label_1_count = int(ground_truth.sum())
     if sample_weight is None:
@@ -212,6 +220,7 @@ def delong_roc_variance(ground_truth, predictions, sample_weight=None):
     predictions_sorted_transposed = predictions[np.newaxis, order]
     aucs, delongcov = fastDeLong(
         predictions_sorted_transposed, label_1_count, ordered_sample_weight)
+    # An internal check: one row of scores goes in, so one AUC comes out.
     assert len(
         aucs) == 1, "There is a bug in the code, please forward this to the developers"
     return aucs[0], delongcov

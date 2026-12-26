@@ -8,7 +8,9 @@ import numpy as np
 from ..intervals.bootstrap import bootstrap_methods
 from ..intervals.proportion import proportion_conf_methods, proportion_confint
 from ..visualize import bootstrap_with_plot
-from .._validation import one_dimensional
+from .._validation import (
+    check_arguments, check_confidence, check_method, one_dimensional,
+)
 from ._formulas import BINARY_FORMULAS
 
 
@@ -42,8 +44,8 @@ def accuracy_score_binomial_ci(y_true: List[int],
         The accuracy score and optionally the confidence interval.
     """
 
-    assert method in proportion_conf_methods, f'Proportion CI method {method} not in {proportion_conf_methods}'
-    assert 0 <= confidence_level <= 1, f'confidence_level has to be between 0 and 1 but is {confidence_level}'
+    check_method(method, proportion_conf_methods)
+    check_confidence(confidence_level)
 
     # Accuracy is defined for any labels: the correct rows over all rows. In
     # the formula table the correct rows are tp + tn and the wrong ones fp + fn.
@@ -142,6 +144,7 @@ def accuracy_score(y_true: List[int],
         Union[float, Tuple[float, Tuple[float, float]]]
             The accuracy score and optionally the confidence interval.
     """
+    kwargs = check_arguments(kwargs, confidence_level, strict=method in bootstrap_methods)
     if method in bootstrap_methods:
         return accuracy_score_bootstrap(
             y_true, y_pred, confidence_level, method, **kwargs)

@@ -54,7 +54,7 @@ from scipy.stats import bootstrap
 from tqdm import tqdm
 
 from ..ci_warnings import LOW_VALID_RESAMPLES, InferCIWarning
-from .._validation import SeedLike, check_confidence, check_counts, resolve_seed
+from .._validation import SeedLike, check_confidence, check_counts, check_method, resolve_seed
 
 
 # --- SciPy bootstrap and jackknife: one call of the metric per resample ------
@@ -131,6 +131,9 @@ def bootstrap_ci(y_true: List[int],
         (metric_value, (lower, upper)) or (metric_value, (lower, upper), bootstrap_samples)
     """
 
+    check_method(method, bootstrap_methods)
+    check_confidence(confidence_level)
+
     # Progress bar setup
     # For BCA method, total iterations = n_resamples + len(data) + 1
     # (bootstrap samples + jackknife for acceleration + original)
@@ -160,7 +163,6 @@ def bootstrap_ci(y_true: List[int],
 
         return result
 
-    assert method in bootstrap_methods, f'Bootstrap ci method {method} not in {bootstrap_methods}'
 
     # If plot=True, automatically enable return_samples
     if plot:
@@ -309,6 +311,7 @@ def jackknife_ci(y_true: List[float],
     --------
     Tuple[float, Tuple[float, float]]: (metric_value, (lower_bound, upper_bound))
     """
+    check_confidence(confidence_level)
     y_true = np.array(y_true)
     y_pred = np.array(y_pred)
     n = len(y_true)

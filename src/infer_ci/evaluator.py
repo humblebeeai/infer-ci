@@ -27,7 +27,9 @@ from ._registry import (
     CLASSIFICATION_METHODS, DEFAULT_GROUPS_METHOD, DEFAULT_METHOD, DETECTION_METHODS,
     REGRESSION_METHODS, metrics_for)
 from .result import CIResult, _optional_float, single_class_codes
-from ._validation import check_seed, draw_seed, binarize_labels, resolve_seed
+from ._validation import (
+    binarize_labels, check_arguments, check_confidence, check_seed, draw_seed, resolve_seed,
+)
 
 
 #: Metrics that accept ``groups=`` in ``evaluate()``. Classification metrics go to
@@ -383,6 +385,7 @@ class MetricEvaluator:
         # evaluate_multiple() and evaluate_metric() call this method; they pass how
         # many frames deeper they are, so warnings point at the user's line.
         depth = kwargs.pop('_stacklevel', 0)
+        check_confidence(confidence_level)
 
         if groups is not None or (task_str == 'regression' and metric in CONTINUOUS_ONLY_METRICS):
             return self._evaluate_with_groups(
@@ -531,6 +534,7 @@ class MetricEvaluator:
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter("always")
                 if value_only and metric == 'auc':
+                    check_arguments(kwargs, confidence_level)
                     auc_true = y_true
                     if kwargs.get('pos_label') is not None:
                         auc_true = binarize_labels(y_true, y_true, kwargs['pos_label'])[0]

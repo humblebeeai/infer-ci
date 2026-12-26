@@ -119,7 +119,7 @@ print(f"Accuracy: {acc:.3f}")
 - **confidence_level** (*float, optional*): Confidence level (0 < CI < 1). Default: 0.95
 - **n_resamples** (*int, optional*): Number of bootstrap resamples. Default: 2000
 - **compute_ci** (*bool, optional*): Whether to compute CI. Default: True
-- **random_state** (*int, optional*): Random seed for reproducibility
+- **random_state** (*int, optional*): Random seed for reproducibility. `seed` is another name for it; pass one of the two.
 
 ## Returns
 

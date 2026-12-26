@@ -4,7 +4,7 @@ from typing import Callable, List, Tuple, Union
 
 import numpy as np
 
-from .._validation import flatten_column
+from .._validation import check_arguments, flatten_column
 from ..intervals.bootstrap import (
     ResampledTuple,
     bootstrap_ci,
@@ -138,6 +138,7 @@ def compute_metric_with_optional_ci(y_true: List[float],
     Union[float, Tuple[float, Tuple[float, float]]]
         The metric value or (metric_value, (lower, upper)) if compute_ci=True
     """
+    kwargs = check_arguments(kwargs, confidence_level)
     y_true, y_pred = regression_arrays(y_true, y_pred)
     if compute_ci:
         # Check if plotting is requested and method is bootstrap

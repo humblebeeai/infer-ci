@@ -32,6 +32,7 @@ BINARY_METRICS = ("accuracy", "precision", "recall", "f1",
                   "specificity", "npv", "fpr", "jaccard")
 
 
+# An internal check on the two tables above, not on user input.
 assert BINARY_METRICS == tuple(BINARY_FORMULAS)
 
 

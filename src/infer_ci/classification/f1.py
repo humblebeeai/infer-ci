@@ -9,7 +9,7 @@ from sklearn.metrics import confusion_matrix
 
 from ..intervals import takahashi
 from ..intervals.bootstrap import bootstrap_ci, bootstrap_methods
-from .._validation import binarize_labels
+from .._validation import binarize_labels, check_arguments
 from ._formulas import binary_value, class_labels, get_positive_negative_counts, macro_f1
 from ._shared import default_average
 from .precision import precision_score_bootstrap, precision_score_takahashi
@@ -250,11 +250,12 @@ def f1_score(y_true: List[int],
         The F1 score, and (optionally) the confidence interval low, high tuple.
     """
 
+    kwargs = check_arguments(kwargs, confidence_level)
     if pos_label is not None:
         y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     average = default_average(y_true, y_pred, average)
-    assert average in ['micro', 'macro',
-                       'binary'], f'average method {average} not supported'
+    if average not in ('micro', 'macro', 'binary'):
+        raise ValueError(f"average={average!r} is not supported. Available: binary, micro, macro")
     if average == 'binary' and pos_label is None:
         # Labels other than 0 and 1 need pos_label, as for precision and recall.
         y_true, y_pred = binarize_labels(y_true, y_pred)
