@@ -149,7 +149,7 @@ print(f"MAE: {mae_val:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]")
 - **method** (*str, optional*): CI calculation method. Default: 'bootstrap_bca'
   - Bootstrap: 'bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic'
   - Other: 'jackknife'
-- **confidence_interval** (*float, optional*): Confidence level (0 < CI < 1). Default: 0.95
+- **confidence_level** (*float, optional*): Confidence level (0 < CI < 1). Default: 0.95
 - **n_resamples** (*int, optional*): Number of bootstrap resamples. Default: 2000
 - **compute_ci** (*bool, optional*): Whether to compute CI. Default: True
 - **random_state** (*int, optional*): Random seed for reproducibility

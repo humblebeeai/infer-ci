@@ -316,8 +316,8 @@ Tests: `test_compare_models_groups_widen_interval` and
 
 ## Warning codes
 
-The newer functions (`binary_metric_ci`, `continuous_stat_ci`, `compare_models`,
-`verification_rate_ci`) return a result with a `warnings` list
+`evaluate()` and the newer functions (`binary_metric_ci`, `continuous_stat_ci`,
+`compare_models`, `verification_rate_ci`) return a result with a `warnings` list
 and also emit an `InferCIWarning`. A code means the number needs care when you read
 it.
 
@@ -330,6 +330,8 @@ it.
 | `SINGLE_PERSON` | Only one person or group; a person-level interval cannot be computed |
 | `SINGLE_CLASS` | Only one class in the true labels; check `pos_label` |
 | `GROUPS_IGNORED` | `groups` was given with `method='wilson'`, so every row was treated as independent |
+| `INTERVAL_UNDEFINED` | The value was computed, but the method gave no interval (for example `bootstrap_bca` on many equal values) |
+| `VALUE_UNDEFINED` | The value could not be computed (for example missing values in the input) |
 
 What to do for each code is on the
 [Warning codes](../getting-started/error-codes.md) page.

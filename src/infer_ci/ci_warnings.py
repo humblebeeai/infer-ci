@@ -19,6 +19,7 @@ SINGLE_PERSON = "SINGLE_PERSON"
 SINGLE_CLASS = "SINGLE_CLASS"
 GROUPS_IGNORED = "GROUPS_IGNORED"
 INTERVAL_UNDEFINED = "INTERVAL_UNDEFINED"
+VALUE_UNDEFINED = "VALUE_UNDEFINED"
 
 #: Code -> one-sentence message.
 WARNING_MESSAGES: Dict[str, str] = {
@@ -58,6 +59,11 @@ WARNING_MESSAGES: Dict[str, str] = {
         "The method could not compute a confidence interval on this data (for "
         "example bootstrap_bca with many equal values), so the interval is not "
         "reported; try method='bootstrap_percentile'."
+    ),
+    VALUE_UNDEFINED: (
+        "The metric could not be computed on this data (for example missing or "
+        "infinite values in the input, empty input, or AUC with one class), so it "
+        "is reported as null."
     ),
 }
 

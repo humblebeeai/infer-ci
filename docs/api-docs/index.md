@@ -84,7 +84,7 @@ Most metric functions share these common parameters:
 - `y_true` (array-like): Ground truth labels/values
 - `y_pred` (array-like): Predicted labels/values
 - `method` (str): Method for computing CI (default: 'bootstrap_bca')
-- `confidence_interval` (float): Confidence level between 0 and 1 (default: 0.95)
+- `confidence_level` (float): Confidence level between 0 and 1 (default: 0.95)
 - `n_resamples` (int): Number of bootstrap resamples (default: 2000)
 - `compute_ci` (bool): Whether to compute confidence interval (default: True)
 - `random_state` (int, optional): Random seed for reproducibility
