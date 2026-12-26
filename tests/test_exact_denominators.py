@@ -136,12 +136,81 @@ def test_precision_and_recall_still_raise_on_the_full_data():
     (infer_ci.fpr_score, [1, 1, 1], [1, 0, 1]),
     (infer_ci.tnr_score, [1, 1, 1], [1, 0, 1]),
 ], ids=["npv", "fpr", "specificity"])
-def test_npv_fpr_and_tnr_still_warn_and_return_zero_on_the_full_data(func, y_true, y_pred):
-    with pytest.warns(FutureWarning, match="ZERO_DENOMINATOR"):
+def test_npv_fpr_and_tnr_have_no_value_on_the_full_data(func, y_true, y_pred):
+    # Up to 0.3.0 this was 0.0 with a FutureWarning (INF-108).
+    with pytest.warns(InferCIWarning, match="ZERO_DENOMINATOR"):
         value, (lower, upper) = func(y_true, y_pred)
-    assert value == 0.0 and math.isnan(lower) and math.isnan(upper)
-    with pytest.warns(FutureWarning):
-        assert func(y_true, y_pred, compute_ci=False) == 0.0
+    assert math.isnan(value) and math.isnan(lower) and math.isnan(upper)
+    with pytest.warns(InferCIWarning, match="ZERO_DENOMINATOR"):
+        assert math.isnan(func(y_true, y_pred, compute_ci=False))
+
+
+ZERO = [("npv", [1, 0, 1], [1, 1, 1]), ("fpr", [1, 1, 1], [1, 0, 1]),
+        ("specificity", [1, 1, 1], [1, 0, 1])]
+ZERO_FUNCS = {"npv": infer_ci.npv_score, "fpr": infer_ci.fpr_score,
+              "specificity": infer_ci.tnr_score}
+
+
+@pytest.mark.parametrize("name,y_true,y_pred", ZERO, ids=[z[0] for z in ZERO])
+@pytest.mark.parametrize("options", [
+    {}, {"method": "wilson"}, {"method": "bootstrap_percentile", "n_resamples": 50, "seed": 1},
+    {"compute_ci": False},
+], ids=["default", "wilson", "bootstrap", "no interval"])
+def test_evaluate_has_no_value_for_a_zero_denominator(name, y_true, y_pred, options):
+    with pytest.warns(InferCIWarning, match="ZERO_DENOMINATOR") as caught:
+        result = EV.evaluate(y_true, y_pred, task="classification", metric=name, **options)
+    assert (result.estimate, result.ci_lower, result.ci_upper) == (None, None, None)
+    assert result.warnings == ["ZERO_DENOMINATOR"]              # and not VALUE_UNDEFINED
+    assert [w.message.code for w in caught
+            if isinstance(w.message, InferCIWarning)] == ["ZERO_DENOMINATOR"]
+    assert (result.n_resamples, result.seed) == (None, None)    # nothing was resampled
+    assert result.metric == name and result.n == 3
+    assert result.to_dict()["estimate"] is None
+    value, (lower, upper) = result
+    assert math.isnan(value) and math.isnan(lower) and math.isnan(upper)
+
+
+@pytest.mark.parametrize("name,y_true,y_pred", ZERO, ids=[z[0] for z in ZERO])
+@pytest.mark.parametrize("method", ["wilson", "bootstrap_bca"])
+def test_a_direct_call_returns_a_result_with_no_value(name, y_true, y_pred, method):
+    with pytest.warns(InferCIWarning, match="ZERO_DENOMINATOR"):
+        result = ZERO_FUNCS[name](y_true, y_pred, method=method)
+    assert isinstance(result, infer_ci.CIResult)
+    assert (result.estimate, result.ci_lower, result.ci_upper) == (None, None, None)
+    assert result.warnings == ["ZERO_DENOMINATOR"]
+    assert (result.method, result.metric, result.n) == (method, name, 3)
+
+
+@pytest.mark.parametrize("name,y_true,y_pred", ZERO, ids=[z[0] for z in ZERO])
+def test_a_zero_denominator_is_the_same_as_in_the_grouped_function(name, y_true, y_pred):
+    with pytest.warns(InferCIWarning):
+        grouped = infer_ci.binary_metric_ci(y_true, y_pred, name, method="wilson")
+    with pytest.warns(InferCIWarning):
+        direct = ZERO_FUNCS[name](y_true, y_pred)
+    assert grouped.estimate is None and direct.estimate is None
+    assert "ZERO_DENOMINATOR" in grouped.warnings
+
+
+def test_the_warning_points_at_the_callers_line():
+    with pytest.warns(InferCIWarning, match="FP \\+ TN is 0") as caught:
+        infer_ci.fpr_score([1, 1, 1], [1, 0, 1])
+    assert caught[0].filename == __file__
+
+
+def test_no_future_warning_is_left():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        warnings.simplefilter("ignore", InferCIWarning)
+        infer_ci.npv_score([1, 0, 1], [1, 1, 1])
+
+
+def test_a_zero_denominator_with_warnings_as_errors_is_a_runtime_error_in_evaluate():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(RuntimeError, match="Error computing fpr with method wilson: "
+                                               "ZERO_DENOMINATOR"):
+            EV.evaluate([1, 1, 1], [1, 0, 1], task="classification", metric="fpr",
+                        method="wilson")
 
 
 # --- a perfect score with the bootstrap ---------------------------------------

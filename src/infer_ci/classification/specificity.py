@@ -10,7 +10,7 @@ from ..intervals.proportion import proportion_conf_methods, proportion_confint
 from .._validation import binarize_labels
 from ..visualize import bootstrap_with_plot
 from ._formulas import binary_value, get_positive_negative_counts
-from ._shared import warn_zero_denominator
+from ._shared import zero_denominator_result
 
 
 def tnr_score_binomial_ci(y_true: List[int],
@@ -69,8 +69,11 @@ def tnr_score(y_true: List[int],
               **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
     """Specificity (TNR) for binary labels.
 
-    When TN + FP is 0, it returns 0.0 with a NaN interval and a FutureWarning:
-    in the next minor release it will return None with a ZERO_DENOMINATOR warning.
+    When TN + FP is 0, the value is undefined: the result is a ``CIResult`` with
+    ``estimate``, ``ci_lower`` and ``ci_upper`` set to ``None`` and the
+    ``ZERO_DENOMINATOR`` code, which unpacks as ``(nan, (nan, nan))``; with
+    ``compute_ci=False`` it is NaN. A ``ZERO_DENOMINATOR`` warning is emitted.
+    Up to 0.3.0 the value was 0.0.
 
     Parameters
     ----------
@@ -81,7 +84,8 @@ def tnr_score(y_true: List[int],
     """
     y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     if np.sum(y_true == 0) == 0:
-        warn_zero_denominator("tnr_score", "TN + FP")
+        return zero_denominator_result(
+            "specificity", "tnr_score", "TN + FP", len(y_true), method, confidence_level, compute_ci)
     if method in bootstrap_methods:
         return tnr_score_bootstrap(
             y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, method=method, **kwargs)

@@ -703,7 +703,8 @@ class MetricEvaluator:
         item when a plot was saved. Without an interval it is the value alone,
         or the same tuple from a function that ignores ``compute_ci`` (for
         example ``roc_auc_score``); then only the value is used.
-        A value that is NaN or infinite gets ``VALUE_UNDEFINED``; a defined
+        A value that is NaN or infinite gets ``VALUE_UNDEFINED``, unless the
+        function already gave ``ZERO_DENOMINATOR`` as the reason; a defined
         value with an undefined bound gets ``INTERVAL_UNDEFINED``. The codes are
         also emitted as ``InferCIWarning``.
         """
@@ -717,7 +718,11 @@ class MetricEvaluator:
                 extra['plot_path'] = result[2]
         codes = []
         if _optional_float(value) is None:
-            codes.append(ci_warnings.VALUE_UNDEFINED)
+            if ci_warnings.ZERO_DENOMINATOR in function_codes:
+                # The function said why there is no value; nothing was resampled.
+                n_resamples = seed = None
+            else:
+                codes.append(ci_warnings.VALUE_UNDEFINED)
         elif has_interval and (_optional_float(lower) is None or _optional_float(upper) is None):
             codes.append(ci_warnings.INTERVAL_UNDEFINED)
         ci_warnings.emit(codes, stacklevel=4 + depth)
