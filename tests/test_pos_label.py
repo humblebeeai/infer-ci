@@ -153,8 +153,6 @@ def test_evaluate_pos_label_errors():
     with pytest.raises((ValueError, RuntimeError), match="is not one of the labels"):
         EVALUATOR.evaluate(y_true=_as_strings(Y_TRUE), y_pred=_as_strings(Y_PRED),
                            task="classification", metric="precision", method="wilson", pos_label="maybe")
-    with pytest.raises(ValueError, match="not supported for metric 'auc'"):
-        EVALUATOR.evaluate(y_true=Y_TRUE, y_pred=Y_PRED, task="classification", metric="auc", pos_label=1)
     with pytest.raises(ValueError, match="only used for classification"):
         EVALUATOR.evaluate(y_true=[1.0, 2.0], y_pred=[1.5, 2.5], task="regression", metric="mae",
                            method="jackknife", pos_label=1)

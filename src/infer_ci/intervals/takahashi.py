@@ -36,13 +36,21 @@ def macro_rate_interval(value, per_class, totals, p, n, confidence_level, axis):
     (precision) or row sums (recall), ``per_class`` the per-class rates and
     ``n`` the number of rows.
     """
-    derivative = np.diag((1 - per_class) / (len(p) * totals))
+    # A class with a zero total has the fixed rate 0: it adds nothing to the
+    # derivative, so the interval does not cover the uncertainty of that class.
+    scale = len(p) * totals
+    defined = scale > 0
+    on_diagonal = np.zeros(len(p))
+    np.divide(1 - per_class, scale, out=on_diagonal, where=defined)
+    off_diagonal = np.zeros(len(p))
+    np.divide(per_class, scale, out=off_diagonal, where=defined)
+    derivative = np.diag(on_diagonal)
     for i in range(len(p)):
         indices = [j for j in range(len(p)) if i != j]
         if axis == 0:
-            derivative[indices, i] -= per_class[i] / (len(p) * totals[i])
+            derivative[indices, i] -= off_diagonal[i]
         else:
-            derivative[i, indices] -= per_class[i] / (len(p) * totals[i])
+            derivative[i, indices] -= off_diagonal[i]
     p = p.flatten()
     derivative = derivative.flatten()
     variance = np.diag(p) - np.outer(p, p)
@@ -74,15 +82,19 @@ def macro_f1_interval(f1, f1i, FP, FN, TP, CM, n_rows, confidence_level):
     # a_i = p_i. + p_.i - 2 p_ii, b_i = p_i. + p_.i
     n = CM.sum()
     a = (FP + FN) / n
-    b = (TP + FP + TP + FN) / n + 1e-7
-    first_term = f1i * a / (b**2) * (f1i / 2 + a / b)
+    b = (TP + FP + TP + FN) / n
+    # A class with b = 0 has no rows at all; its F1 is the fixed value 0 and
+    # it adds nothing to the variance.
+    inverse_b = np.zeros(len(b))
+    np.divide(1, b, out=inverse_b, where=b > 0)
+    first_term = f1i * a * inverse_b**2 * (f1i / 2 + a * inverse_b)
 
     second_term = 0
     for i in range(CM.shape[0]):
         for j in range(CM.shape[1]):
             if i == j:
                 continue
-            second_term += (CM[j][i] / n) * f1i[i] * f1i[j] / (b[i] * b[j])
+            second_term += (CM[j][i] / n) * f1i[i] * f1i[j] * inverse_b[i] * inverse_b[j]
 
     variance = 2 * (first_term.sum() + second_term) / (len(f1i) ** 2)
     variance = variance / n_rows

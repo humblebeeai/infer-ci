@@ -1,6 +1,6 @@
 """ROC AUC."""
 
-from typing import Callable, List, Optional, Tuple
+from typing import Any, Callable, List, Optional, Tuple
 
 import numpy as np
 import sklearn.metrics
@@ -9,6 +9,7 @@ from scipy.stats import norm
 from ..intervals.clipping import clip_unit_interval
 from ..intervals.bootstrap import bootstrap_ci, bootstrap_methods
 from ..intervals.delong import delong_roc_variance
+from .._validation import binarize_labels
 
 
 def roc_auc_score_bootstrap(y_true: List,
@@ -34,7 +35,19 @@ def roc_auc_score(y_true: List,
                   y_pred: List,
                   confidence_level: float = 0.95,
                   method: str = 'delong',
-                  *args, **kwargs) -> Tuple[float, float]:
+                  *args, pos_label: Any = None, **kwargs) -> Tuple[float, float]:
+    """ROC AUC and its confidence interval.
+
+    Parameters
+    ----------
+    pos_label : optional
+        The positive class of binary labels in y_true, for example
+        ``pos_label="yes"`` or ``pos_label=0``. The scores in y_pred are read
+        as scores of this class. By default (None) the labels are used as they
+        are: 0 and 1 for 'delong'.
+    """
+    if pos_label is not None:
+        y_true = binarize_labels(y_true, y_true, pos_label)[0]
     assert method in [
         'delong'] + bootstrap_methods, f"Method {method} not in {['delong'] + bootstrap_methods}"
 

@@ -2,14 +2,15 @@
 
 import warnings
 from functools import partial
-from typing import List, Optional, Tuple, Union
+from typing import Any, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 from sklearn.metrics import confusion_matrix
 
 from ..intervals import takahashi
 from ..intervals.bootstrap import bootstrap_ci, bootstrap_methods
-from ._formulas import binary_value, get_positive_negative_counts, macro_f1
+from .._validation import binarize_labels
+from ._formulas import binary_value, class_labels, get_positive_negative_counts, macro_f1
 from ._shared import default_average
 from .precision import precision_score_bootstrap, precision_score_takahashi
 
@@ -84,7 +85,8 @@ def binary_f1_score_takahashi(y_true: List[int],
 def macro_f1_score_takahashi(y_true: List[int],
                              y_pred: List[int],
                              confidence_level: float = 0.95,
-                             compute_ci=True) -> Union[float, Tuple[float, Tuple[float, float]]]:
+                             compute_ci=True,
+                             labels: Optional[Sequence] = None) -> Union[float, Tuple[float, Tuple[float, float]]]:
     """Compute the Macro F1 score using the Takahashi method:
     https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8936911/#APP1
 
@@ -99,13 +101,19 @@ def macro_f1_score_takahashi(y_true: List[int],
     compute_ci : bool, optional
         If tue, the confidence level will be computed as well, otherwise only the metric.
         By default True
+    labels : optional
+        The classes. By default the labels that appear in y_true or y_pred.
+        The bootstrap passes the labels of the full data, so that every
+        resample is averaged over the same classes.
 
     Returns
     -------
     Union[float, Tuple[float, Tuple[float, float]]]
         The metric, and (optionally) the confidence interval low, high tuple.
     """
-    FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred)
+    if labels is None:
+        labels = class_labels(y_true, y_pred)
+    FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred, labels)
     f1, f1i = macro_f1(FP, FN, TP)
     if compute_ci:
         return f1, takahashi.macro_f1_interval(
@@ -180,7 +188,8 @@ def macro_f1_score_bootstrap(y_true: List[int],
         The F1 macro score, and (optionally) the confidence interval low, high tuple.
     """
 
-    f1_score_no_ci = partial(macro_f1_score_takahashi, compute_ci=False)
+    f1_score_no_ci = partial(macro_f1_score_takahashi, compute_ci=False,
+                             labels=class_labels(y_true, y_pred))
     return bootstrap_ci(y_true=y_true,
                         y_pred=y_pred,
                         metric=f1_score_no_ci,
@@ -196,6 +205,7 @@ def f1_score(y_true: List[int],
              average: Optional[str] = None,
              method: str = 'takahashi',
              compute_ci: bool = True,
+             pos_label: Any = None,
              **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
     """Compute the F1 score and optionally the confidence interval.
     For non bootstrapping methods, the micro and macro F1 averaging modes, this following the method described in the paper:
@@ -226,6 +236,11 @@ def f1_score(y_true: List[int],
         is ignored with a warning.
     compute_ci : bool, optional
         _description_, by default True
+    pos_label : optional
+        The positive class of binary labels, for example ``pos_label="yes"`` or
+        ``pos_label=0``. The labels are mapped to 0 and 1 first, so the default
+        average is then 'binary'. By default (None) only the labels 0 and 1
+        are read as binary, with class 1 positive.
 
     Returns
     -------
@@ -233,6 +248,8 @@ def f1_score(y_true: List[int],
         The F1 score, and (optionally) the confidence interval low, high tuple.
     """
 
+    if pos_label is not None:
+        y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     average = default_average(y_true, y_pred, average)
     assert average in ['micro', 'macro',
                        'binary'], f'average method {average} not supported'
