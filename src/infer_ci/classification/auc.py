@@ -1,11 +1,14 @@
+"""ROC AUC."""
+
+from typing import Callable, List, Optional, Tuple
+
 import numpy as np
-from typing import Callable, List, Tuple, Optional
-from .delong import delong_roc_variance
-from .utils import _clip_unit_interval
 import sklearn.metrics
 from scipy.stats import norm
 
-from .methods import bootstrap_ci, bootstrap_methods
+from ..intervals.clipping import clip_unit_interval
+from ..intervals.bootstrap import bootstrap_ci, bootstrap_methods
+from ..intervals.delong import delong_roc_variance
 
 
 def roc_auc_score_bootstrap(y_true: List,
@@ -40,7 +43,7 @@ def roc_auc_score(y_true: List,
         alpha = 1 - confidence_level
         z = norm.ppf(1 - alpha / 2)
         ci = auc - z * np.sqrt(variance), auc + z * np.sqrt(variance)
-        return auc, _clip_unit_interval(ci)
+        return auc, clip_unit_interval(ci)
     elif method in bootstrap_methods:
         return roc_auc_score_bootstrap(
             y_true, y_pred, confidence_level, method, *args, **kwargs)

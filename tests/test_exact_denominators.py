@@ -9,18 +9,22 @@ import pytest
 
 import infer_ci
 from infer_ci import InferCIWarning, MetricEvaluator
-from infer_ci import binary_metrics
-from infer_ci.binary_metrics import _ratio
+from infer_ci.classification.fpr import fpr_score_binomial_ci
+from infer_ci.classification.npv import npv_score_binomial_ci
+from infer_ci.classification.precision import ppv_score_binomial_ci
+from infer_ci.classification.recall import tpr_score_binomial_ci
+from infer_ci.classification.specificity import tnr_score_binomial_ci
+from infer_ci.classification._formulas import binary_value
 
 EV = MetricEvaluator()
 
 # function, evaluate() name, internal function that a bootstrap resample is scored with
 METRICS = [
-    (infer_ci.ppv_score, "precision", binary_metrics.ppv_score_binomial_ci),
-    (infer_ci.npv_score, "npv", binary_metrics.npv_score_binomial_ci),
-    (infer_ci.tpr_score, "recall", binary_metrics.tpr_score_binomial_ci),
-    (infer_ci.fpr_score, "fpr", binary_metrics.fpr_score_binomial_ci),
-    (infer_ci.tnr_score, "specificity", binary_metrics.tnr_score_binomial_ci),
+    (infer_ci.ppv_score, "precision", ppv_score_binomial_ci),
+    (infer_ci.npv_score, "npv", npv_score_binomial_ci),
+    (infer_ci.tpr_score, "recall", tpr_score_binomial_ci),
+    (infer_ci.fpr_score, "fpr", fpr_score_binomial_ci),
+    (infer_ci.tnr_score, "specificity", tnr_score_binomial_ci),
 ]
 IDS = [name for _, name, _ in METRICS]
 
@@ -86,20 +90,21 @@ def test_the_wilson_interval_is_unchanged(func, name, _inner):
 
 # --- a zero denominator ------------------------------------------------------
 
-def test_ratio_is_exact_and_zero_for_a_zero_denominator():
-    assert _ratio(np.int64(25), np.int64(25)) == 1.0
-    assert _ratio(np.int64(2), np.int64(3)) == 2 / 3
+def test_a_value_is_exact_and_zero_for_a_zero_denominator():
+    zero = np.int64(0)
+    assert binary_value("precision", np.int64(25), zero, zero, zero) == 1.0     # 25 of 25
+    assert binary_value("precision", np.int64(2), np.int64(1), zero, zero) == 2 / 3
     with warnings.catch_warnings():
         warnings.simplefilter("error")                               # no divide-by-zero warning
-        assert _ratio(np.int64(0), np.int64(0)) == 0.0
+        assert binary_value("precision", zero, zero, np.int64(3), zero) == 0.0
 
 
 @pytest.mark.parametrize("inner,y_true,y_pred", [
-    (binary_metrics.ppv_score_binomial_ci, [1, 0, 1], [0, 0, 0]),    # no positive predictions
-    (binary_metrics.npv_score_binomial_ci, [1, 0, 1], [1, 1, 1]),    # no negative predictions
-    (binary_metrics.tpr_score_binomial_ci, [0, 0, 0], [1, 0, 1]),    # no positive labels
-    (binary_metrics.fpr_score_binomial_ci, [1, 1, 1], [1, 0, 1]),    # no negative labels
-    (binary_metrics.tnr_score_binomial_ci, [1, 1, 1], [1, 0, 1]),
+    (ppv_score_binomial_ci, [1, 0, 1], [0, 0, 0]),    # no positive predictions
+    (npv_score_binomial_ci, [1, 0, 1], [1, 1, 1]),    # no negative predictions
+    (tpr_score_binomial_ci, [0, 0, 0], [1, 0, 1]),    # no positive labels
+    (fpr_score_binomial_ci, [1, 1, 1], [1, 0, 1]),    # no negative labels
+    (tnr_score_binomial_ci, [1, 1, 1], [1, 0, 1]),
 ], ids=IDS)
 def test_a_resample_with_a_zero_denominator_scores_zero(inner, y_true, y_pred):
     with warnings.catch_warnings():

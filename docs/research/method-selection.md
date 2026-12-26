@@ -266,7 +266,7 @@ directly. Leave `method` unset: with `groups`, `method='wilson'` ignores the
 groups and adds `GROUPS_IGNORED`. For any other number per row (for example a
 timing error in minutes), use `continuous_stat_ci(values, "mean", groups=...)`. To get several metrics from the same
 resamples, use `bootstrap_binary_metrics(..., groups=...)` from
-`infer_ci.bootstrap_engine`; it returns the intervals without warning codes.
+`infer_ci.classification.grouped`; it returns the intervals without warning codes.
 
 Tests: `test_compare_models_groups_widen_interval` and
 `test_verification_person_level_is_wider` in

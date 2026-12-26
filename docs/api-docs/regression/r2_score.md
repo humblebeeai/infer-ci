@@ -4,7 +4,7 @@ Compute the coefficient of determination (R²) with a bootstrap confidence inter
 
 [한국어](r2_score.ko.md)
 
-::: infer_ci.regression_metrics.r2_score
+::: infer_ci.regression.r2.r2_score
     options:
       show_root_heading: true
       show_source: true

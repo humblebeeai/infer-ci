@@ -4,4 +4,4 @@ This page documents the `tnr_score` API provided by infer-ci.
 
 ## API Reference
 
-::: infer_ci.binary_metrics.tnr_score
+::: infer_ci.classification.specificity.tnr_score

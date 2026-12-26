@@ -48,7 +48,7 @@ Precision: 0.800
 
 ## API Reference
 
-::: infer_ci.takahashi_methods.precision_score
+::: infer_ci.classification.precision.precision_score
 
 ## 관련 지표
 

@@ -7,7 +7,7 @@ import yaml
 import warnings
 import logging
 
-from .visualize import bootstrap_with_plot
+from ..visualize import bootstrap_with_plot
 
 # Setup logger
 logger = logging.getLogger(__name__)
@@ -886,7 +886,7 @@ def _compute_per_class_ci(predictions: List[np.ndarray],
 
         # Plot if requested (generate all plots)        
         if plot:
-            from .visualize import create_bootstrap_histogram_plot
+            from ..visualize import create_bootstrap_histogram_plot
             plot_name = f"{metric_name} - class_{class_id}_{class_name}"
             create_bootstrap_histogram_plot(
                 samples, class_value, class_ci,

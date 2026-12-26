@@ -1,4 +1,14 @@
-"""Vectorized bootstrap engine.
+"""Bootstrap and jackknife intervals.
+
+Two bootstraps live here.
+
+``bootstrap_ci`` resamples rows with SciPy and calls a metric function on every
+resample. It offers the BCa, percentile and basic intervals, and is what the
+metric functions use when called without ``groups=``. ``jackknife_ci`` is the
+leave-one-out interval for the regression metrics.
+
+The rest of the module is the vectorized percentile bootstrap, which draws
+resample counts per unit (a row or a whole group) in chunks:
 
 The engine resamples *units* (rows, or groups such as persons) with replacement
 and records, for every resample, how many times each unit was drawn. Any
@@ -35,20 +45,199 @@ were drawn) is NaN and is excluded; ``n_valid`` reports how many were kept.
 """
 
 from dataclasses import dataclass
-from typing import Callable, Dict, Iterator, Optional, Sequence, Tuple, Union
+from typing import Callable, Iterator, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
+from scipy import stats
+from scipy.stats import bootstrap
+from tqdm import tqdm
+
+from .._validation import SeedLike, check_confidence, check_counts, resolve_seed
+
+
+# --- SciPy bootstrap and jackknife: one call of the metric per resample ------
+
+bootstrap_methods = [
+    'bootstrap_bca',
+    'bootstrap_percentile',
+    'bootstrap_basic']
+
+
+# Available methods: ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic', 'jackknife']
+regression_conf_methods: List[str] = bootstrap_methods + ['jackknife']
+
+
+class BootstrapParams:
+    n_resamples: int
+    random_state: Optional[np.random.RandomState]
+
+
+def bootstrap_ci(y_true: List[int],
+                 y_pred: List[int],
+                 metric: Callable,
+                 confidence_level: float = 0.95,
+                 n_resamples: int = 9999,
+                 method: str = 'bootstrap_bca',
+                 random_state: Optional[np.random.RandomState] = None,
+                 return_samples: bool = False,
+                 plot: bool = False,
+                 show_progress: bool = True) -> Union[Tuple[float, Tuple[float, float]], Tuple[float, Tuple[float, float], np.ndarray]]:
+    """
+    Compute bootstrap confidence interval for a metric.
+    
+    Parameters
+    ----------
+    y_true : List[int]
+        The ground truth labels
+    y_pred : List[int] 
+        The predicted labels
+    metric : Callable
+        Function that computes the metric from y_true and y_pred
+    confidence_level : float, optional
+        Confidence level, by default 0.95
+    n_resamples : int, optional
+        Number of bootstrap resamples, by default 9999
+    method : str, optional
+        Bootstrap method, by default 'bootstrap_bca'
+    random_state : Optional[np.random.RandomState], optional
+        Random state for reproducibility, by default None
+    return_samples : bool, optional
+        Whether to return bootstrap samples, by default False
+    plot : bool, optional
+        Whether plotting is intended (automatically sets return_samples=True), by default False
+    show_progress : bool, optional
+        Whether to show progress bar, by default True
+
+    Returns
+    -------
+    Union[Tuple[float, Tuple[float, float]], Tuple[float, Tuple[float, float], np.ndarray]]
+        (metric_value, (lower, upper)) or (metric_value, (lower, upper), bootstrap_samples)
+    """
+
+    # Progress bar setup
+    # For BCA method, total iterations = n_resamples + len(data) + 1
+    # (bootstrap samples + jackknife for acceleration + original)
+    # For other methods, total iterations = n_resamples
+    if method == 'bootstrap_bca':
+        # BCA requires additional jackknife iterations for acceleration constant
+        # Total = n_resamples + n_data_points + 1
+        n_data_points = len(y_true)
+        total_iterations = n_resamples + n_data_points + 1
+        bar_format = '{desc} (BCA): {percentage:3.0f}%|{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}]'
+    else:
+        total_iterations = n_resamples
+        bar_format = '{desc}: {percentage:3.0f}%|{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}]'
+
+    pbar = tqdm(total=total_iterations, desc="Bootstrap CI", disable=not show_progress,
+                bar_format=bar_format)
+
+    call_count = [0]  # Use list to allow modification in nested function
+
+    def statistic(*indices):
+        indices = np.array(indices)[0, :]
+        result = metric(np.array(y_true)[indices], np.array(y_pred)[indices])
+
+        # Update progress bar
+        call_count[0] += 1
+        pbar.update(1)
+
+        return result
+
+    assert method in bootstrap_methods, f'Bootstrap ci method {method} not in {bootstrap_methods}'
+
+    # If plot=True, automatically enable return_samples
+    if plot:
+        return_samples = True
+
+    indices = (np.arange(len(y_true)), )
+    bootstrap_res = bootstrap(indices,
+                              statistic=statistic,
+                              n_resamples=n_resamples,
+                              confidence_level=confidence_level,
+                              method=method.split('bootstrap_')[1],
+                              random_state=random_state)
+
+    pbar.close()
+
+    result = metric(y_true, y_pred)
+    ci = bootstrap_res.confidence_interval.low, bootstrap_res.confidence_interval.high
+
+    if return_samples:
+        # Get bootstrap samples for plotting
+        bootstrap_samples = bootstrap_res.bootstrap_distribution
+        return result, ci, bootstrap_samples
+    else:
+        return result, ci
+
+
+def jackknife_ci(y_true: List[float], 
+                 y_pred: List[float], 
+                 metric: Callable,
+                 confidence_level: float = 0.95) -> Tuple[float, Tuple[float, float]]:
+    """
+    Compute jackknife confidence interval for a regression metric.
+    
+    Parameters:
+    -----------
+    y_true : List[float]
+        The ground truth target values
+    y_pred : List[float] 
+        The predicted target values
+    metric : Callable
+        Function that computes the metric from y_true and y_pred
+    confidence_level : float
+        Confidence level (default 0.95)
+    
+    Returns:
+    --------
+    Tuple[float, Tuple[float, float]]: (metric_value, (lower_bound, upper_bound))
+    """
+    y_true = np.array(y_true)
+    y_pred = np.array(y_pred)
+    n = len(y_true)
+    
+    # Compute the original metric
+    original_metric = metric(y_true, y_pred)
+    
+    # Compute jackknife samples (leave-one-out)
+    jackknife_metrics = []
+    for i in range(n):
+        # Remove the i-th element
+        y_true_jack = np.delete(y_true, i)
+        y_pred_jack = np.delete(y_pred, i)
+        jack_metric = metric(y_true_jack, y_pred_jack)
+        jackknife_metrics.append(jack_metric)
+    
+    jackknife_metrics = np.array(jackknife_metrics)
+    
+    # Compute pseudo-values
+    pseudo_values = n * original_metric - (n - 1) * jackknife_metrics
+    
+    # Compute standard error using pseudo-values
+    pseudo_mean = np.mean(pseudo_values)
+    pseudo_var = np.var(pseudo_values, ddof=1)
+    se = np.sqrt(pseudo_var / n)
+    
+    # Compute confidence interval using t-distribution
+    alpha = 1 - confidence_level
+    t_val = stats.t.ppf(1 - alpha/2, df=n-1)
+    
+    lower = pseudo_mean - t_val * se
+    upper = pseudo_mean + t_val * se
+    
+    return original_metric, (lower, upper)
+
+
+# --- vectorized percentile bootstrap: rows or whole groups -------------------
 
 QUANTILE_METHOD = "linear"
+
+
 DEFAULT_CHUNK_SIZE = 500
+
+
 #: Upper bound on resamples x units held in one chunk when chunk_size is automatic.
 MAX_CHUNK_ELEMENTS = 4_000_000
-
-SeedLike = Optional[Union[int, np.integer]]
-
-#: Binary metrics computable from confusion counts (tp, fp, fn, tn).
-BINARY_METRICS = ("accuracy", "precision", "recall", "f1",
-                  "specificity", "npv", "fpr", "jaccard")
 
 
 @dataclass(frozen=True, eq=False)
@@ -75,37 +264,13 @@ class BootstrapResult:
     n_groups: Optional[int] = None
 
 
-def resolve_seed(seed: SeedLike = None) -> int:
-    """Return a concrete integer seed; with ``None``, draw a fresh one below 2**32."""
-    if seed is None:
-        return int(np.random.SeedSequence().generate_state(1, np.uint32)[0])
-    if isinstance(seed, (bool, np.bool_)) or not isinstance(seed, (int, np.integer)):
-        raise TypeError(f"seed must be an int or None, got {type(seed).__name__}")
-    if seed < 0:
-        raise ValueError("seed must be non-negative")
-    return int(seed)
-
-
-def _is_count(value) -> bool:
-    """A positive integer that is not a bool (``True`` is an int in Python)."""
-    return (isinstance(value, (int, np.integer))
-            and not isinstance(value, (bool, np.bool_)) and value >= 1)
-
-
-def _check_counts(n_resamples: int, chunk_size: Optional[int]) -> None:
-    if not _is_count(n_resamples):
-        raise ValueError("n_resamples must be a positive integer")
-    if chunk_size is not None and not _is_count(chunk_size):
-        raise ValueError("chunk_size must be a positive integer or None")
-
-
 def resolve_chunk_size(chunk_size: Optional[int], width: int) -> int:
     """``chunk_size`` if given, else as many resamples as fit in ``MAX_CHUNK_ELEMENTS``.
 
     ``width`` is the number of columns one resample occupies (units or rows).
     """
     if chunk_size is not None:
-        _check_counts(1, chunk_size)
+        check_counts(1, chunk_size)
         return int(chunk_size)
     return max(1, min(DEFAULT_CHUNK_SIZE, MAX_CHUNK_ELEMENTS // max(width, 1)))
 
@@ -119,7 +284,7 @@ def _has_missing(values: np.ndarray) -> bool:
     return False
 
 
-def _unit_index(n_rows: int, groups: Optional[Sequence]) -> Tuple[np.ndarray, int]:
+def unit_index(n_rows: int, groups: Optional[Sequence]) -> Tuple[np.ndarray, int]:
     """Map each row to a resampling unit; return (row -> unit index, number of units)."""
     if n_rows < 1:
         raise ValueError("need at least one row to resample")
@@ -152,7 +317,7 @@ def iter_resample_indices(n_units: int,
     """
     if n_units < 1:
         raise ValueError("need at least one unit to resample")
-    _check_counts(n_resamples, chunk_size)
+    check_counts(n_resamples, chunk_size)
     chunk_size = resolve_chunk_size(chunk_size, n_units)
     rng = np.random.default_rng(seed)
     done = 0
@@ -172,7 +337,7 @@ def unit_counts(indices: np.ndarray, n_units: int) -> np.ndarray:
                        minlength=b * n_units).reshape(b, n_units)
 
 
-def _resample_counts(n_units: int,
+def resample_counts(n_units: int,
                      n_resamples: int,
                      seed: int,
                      chunk_size: int,
@@ -197,10 +362,10 @@ def iter_resample_weights(n_rows: int,
     With ``groups`` the units are the distinct group labels: as many groups as
     exist are drawn with replacement, and every row gets its group's count.
     """
-    _check_counts(n_resamples, chunk_size)
-    row_unit, n_units = _unit_index(n_rows, groups)
+    check_counts(n_resamples, chunk_size)
+    row_unit, n_units = unit_index(n_rows, groups)
     chunk_size = resolve_chunk_size(chunk_size, max(n_rows, n_units))
-    for counts in _resample_counts(n_units, n_resamples, seed, chunk_size, False):
+    for counts in resample_counts(n_units, n_resamples, seed, chunk_size, False):
         weights = counts if groups is None else counts[:, row_unit]
         yield weights.astype(np.float64)
 
@@ -213,11 +378,6 @@ def percentile_interval(values: np.ndarray, confidence: float) -> Tuple[float, f
     alpha = 1.0 - confidence
     lo, hi = np.quantile(valid, [alpha / 2, 1 - alpha / 2], method=QUANTILE_METHOD)
     return float(lo), float(hi), int(valid.size)
-
-
-def _check_confidence(confidence: float) -> None:
-    if not 0 < confidence < 1:
-        raise ValueError("confidence must be between 0 and 1")
 
 
 def bootstrap_weighted(statistic: Callable[[np.ndarray], np.ndarray],
@@ -238,116 +398,16 @@ def bootstrap_weighted(statistic: Callable[[np.ndarray], np.ndarray],
     ``(k,)`` (or ``()``), ``distribution`` has shape ``(n_resamples, k)`` (or
     ``(n_resamples,)``) and ``seed`` is the seed actually used.
     """
-    _check_confidence(confidence)
-    _check_counts(n_resamples, chunk_size)
+    check_confidence(confidence)
+    check_counts(n_resamples, chunk_size)
     used_seed = resolve_seed(seed)
-    row_unit, n_units = _unit_index(n_rows, groups)
+    row_unit, n_units = unit_index(n_rows, groups)
     chunk_size = resolve_chunk_size(chunk_size, max(n_rows, n_units))
     estimate = np.asarray(statistic(np.ones((1, n_rows))), dtype=np.float64)[0]
 
     parts = []
-    for counts in _resample_counts(n_units, n_resamples, used_seed, chunk_size,
+    for counts in resample_counts(n_units, n_resamples, used_seed, chunk_size,
                                    show_progress):
         weights = counts if groups is None else counts[:, row_unit]
         parts.append(np.asarray(statistic(weights.astype(np.float64)), dtype=np.float64))
     return estimate, np.concatenate(parts, axis=0), used_seed
-
-
-def _check_binary(y_true, y_pred, pos_label) -> Tuple[np.ndarray, np.ndarray]:
-    y_true = np.asarray(y_true)
-    y_pred = np.asarray(y_pred)
-    if y_true.ndim != 1 or y_true.shape != y_pred.shape:
-        raise ValueError("y_true and y_pred must be one-dimensional and of equal length")
-    if y_true.size == 0:
-        raise ValueError("y_true and y_pred must not be empty")
-    labels = np.unique(np.concatenate([y_true, y_pred])).tolist()
-    if len(labels) > 2:
-        raise ValueError(f"binary metrics need at most two labels, got {labels}")
-    if len(labels) == 2 and not any(label == pos_label for label in labels):
-        raise ValueError(f"pos_label={pos_label!r} is not one of the labels {labels}")
-    return y_true == pos_label, y_pred == pos_label
-
-
-def confusion_indicators(y_true, y_pred, pos_label=1) -> np.ndarray:
-    """``(n, 4)`` float indicator matrix with columns tp, fp, fn, tn."""
-    t, p = _check_binary(y_true, y_pred, pos_label)
-    return np.column_stack([t & p, ~t & p, t & ~p, ~t & ~p]).astype(np.float64)
-
-
-def _ratio(num: np.ndarray, den: np.ndarray) -> np.ndarray:
-    out = np.full(np.broadcast(num, den).shape, np.nan)
-    np.divide(num, den, out=out, where=den > 0)
-    return out
-
-
-def binary_metrics_from_counts(counts: np.ndarray, metrics: Sequence[str]) -> np.ndarray:
-    """Binary metrics from ``(b, 4)`` weighted counts (tp, fp, fn, tn); NaN where undefined."""
-    tp, fp, fn, tn = (counts[:, i] for i in range(4))
-    formulas: Dict[str, Callable[[], np.ndarray]] = {
-        "accuracy": lambda: _ratio(tp + tn, tp + fp + fn + tn),
-        "precision": lambda: _ratio(tp, tp + fp),
-        "recall": lambda: _ratio(tp, tp + fn),
-        "f1": lambda: _ratio(2 * tp, 2 * tp + fp + fn),
-        "specificity": lambda: _ratio(tn, tn + fp),
-        "npv": lambda: _ratio(tn, tn + fn),
-        "fpr": lambda: _ratio(fp, fp + tn),
-        "jaccard": lambda: _ratio(tp, tp + fp + fn),
-    }
-    unknown = [m for m in metrics if m not in formulas]
-    if unknown:
-        raise ValueError(f"unknown metric(s) {unknown}; choose from {list(BINARY_METRICS)}")
-    return np.column_stack([formulas[m]() for m in metrics])
-
-
-def bootstrap_binary_metrics(y_true,
-                             y_pred,
-                             metrics: Sequence[str] = ("accuracy", "precision", "recall", "f1"),
-                             n_resamples: int = 9999,
-                             confidence: float = 0.95,
-                             seed: SeedLike = None,
-                             groups: Optional[Sequence] = None,
-                             pos_label=1,
-                             chunk_size: Optional[int] = None,
-                             show_progress: bool = False) -> Dict[str, BootstrapResult]:
-    """Percentile bootstrap CIs for binary metrics, all from the same resamples.
-
-    Metrics are computed directly from confusion counts with ``pos_label`` as
-    the positive class: no averaging, and no small constant added to any
-    denominator. A metric that is undefined (zero denominator) is NaN.
-    Raises ``ValueError`` if two labels are present and neither is ``pos_label``.
-    """
-    metrics = tuple(metrics)
-    _check_confidence(confidence)
-    _check_counts(n_resamples, chunk_size)
-    binary_metrics_from_counts(np.zeros((1, 4)), metrics)  # validate names early
-    indicators = confusion_indicators(y_true, y_pred, pos_label)
-    used_seed = resolve_seed(seed)
-
-    # Aggregate tp/fp/fn/tn per resampling unit, so each resample is just
-    # (draw counts per unit) @ (counts per unit).
-    row_unit, n_units = _unit_index(len(indicators), groups)
-    per_unit = np.zeros((n_units, 4))
-    np.add.at(per_unit, row_unit, indicators)
-    chunk_size = resolve_chunk_size(chunk_size, n_units)
-
-    estimate = binary_metrics_from_counts(per_unit.sum(axis=0, keepdims=True), metrics)[0]
-    dist = np.concatenate([
-        binary_metrics_from_counts(counts @ per_unit, metrics)
-        for counts in _resample_counts(n_units, n_resamples, used_seed, chunk_size,
-                                       show_progress)])
-
-    results = {}
-    for j, name in enumerate(metrics):
-        lo, hi, n_valid = percentile_interval(dist[:, j], confidence)
-        results[name] = BootstrapResult(
-            estimate=float(estimate[j]), ci_lower=lo, ci_upper=hi,
-            distribution=dist[:, j], n_valid=n_valid, n_resamples=int(n_resamples),
-            confidence=confidence, seed=used_seed,
-            resampling_unit="row" if groups is None else "group",
-            n_groups=None if groups is None else n_units)
-    return results
-
-
-def bootstrap_binary_metric(y_true, y_pred, metric: str = "f1", **kwargs) -> BootstrapResult:
-    """Single-metric convenience wrapper around :func:`bootstrap_binary_metrics`."""
-    return bootstrap_binary_metrics(y_true, y_pred, metrics=(metric,), **kwargs)[metric]

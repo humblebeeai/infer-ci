@@ -9,9 +9,9 @@ import numpy as np
 import pytest
 from scipy.stats import norm
 
-from infer_ci.takahashi_methods import (
-    binary_f1_score_takahashi, macro_f1_score_takahashi,
-    precision_score_takahashi, recall_score_takahashi)
+from infer_ci.classification.f1 import binary_f1_score_takahashi, macro_f1_score_takahashi
+from infer_ci.classification.precision import precision_score_takahashi
+from infer_ci.classification.recall import recall_score_takahashi
 
 
 def _labels(cm):

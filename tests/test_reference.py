@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 from infer_ci import InferCIWarning, compare_models, verification_rate_ci
-from infer_ci.bootstrap_engine import iter_resample_indices
+from infer_ci.intervals.bootstrap import iter_resample_indices
 from infer_ci.ci_warnings import (
     ALL_ERRORS,
     LOW_VALID_RESAMPLES,

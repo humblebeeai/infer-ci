@@ -12,17 +12,15 @@ from typing import Any, Dict, Optional, Sequence
 import numpy as np
 
 from . import ci_warnings
-from .bootstrap_engine import (
-    BINARY_METRICS,
+from .classification._formulas import BINARY_METRICS, binary_metrics_from_counts
+from .intervals.bootstrap import (
     BootstrapResult,
-    _check_counts,
-    _resample_counts,
-    _unit_index,
-    binary_metrics_from_counts,
+    resample_counts,
+    unit_index,
     percentile_interval,
     resolve_chunk_size,
-    resolve_seed,
 )
+from ._validation import check_counts, resolve_seed
 from .result import CIResult, ci_result_from_bootstrap, single_class_codes
 
 #: Metrics ``compare_models`` supports (binary, computed from confusion counts).
@@ -129,12 +127,12 @@ def compare_models(y_true,
         raise ValueError(f"unknown metric {metric!r}; choose from {list(COMPARISON_METRICS)}")
     if not 0 < confidence < 1:
         raise ValueError("confidence must be between 0 and 1")
-    _check_counts(n_resamples, chunk_size)
+    check_counts(n_resamples, chunk_size)
     y, a, b = _check_inputs(y_true, pred_a, pred_b, pos_label)
     used_seed = resolve_seed(seed)
 
     t = y == pos_label
-    row_unit, n_units = _unit_index(len(y), groups)
+    row_unit, n_units = unit_index(len(y), groups)
     per_unit = {}
     for name, pred in (("a", a), ("b", b)):
         counts = np.zeros((n_units, 4))
@@ -147,7 +145,7 @@ def compare_models(y_true,
 
     est = {k: evaluate(v.sum(axis=0, keepdims=True))[0] for k, v in per_unit.items()}
     dist_a, dist_b = [], []
-    for draws in _resample_counts(n_units, n_resamples, used_seed, chunk, False):
+    for draws in resample_counts(n_units, n_resamples, used_seed, chunk, False):
         dist_a.append(evaluate(draws @ per_unit["a"]))
         dist_b.append(evaluate(draws @ per_unit["b"]))
     dist = {"a": np.concatenate(dist_a), "b": np.concatenate(dist_b)}

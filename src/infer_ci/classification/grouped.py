@@ -1,27 +1,79 @@
-"""Binary metrics with a Wilson or a (person-level) bootstrap interval."""
+"""Binary metrics with a row- or group-level percentile bootstrap: ``binary_metric_ci()``."""
 
-from typing import Optional, Sequence
+from typing import Dict, Optional, Sequence
 
-from statsmodels.stats.proportion import proportion_confint
+import numpy as np
 
-from . import ci_warnings
-from .bootstrap_engine import (
-    BINARY_METRICS, _check_confidence, bootstrap_binary_metric, confusion_indicators)
-from .result import CIResult, ci_result_from_bootstrap, single_class_codes
+from .. import ci_warnings
+from ..intervals.bootstrap import (
+    BootstrapResult,
+    percentile_interval,
+    resample_counts,
+    resolve_chunk_size,
+    unit_index,
+)
+from ..intervals.proportion import proportion_confint
+from ..result import CIResult, ci_result_from_bootstrap, single_class_codes
+from .._validation import SeedLike, check_confidence, check_counts, resolve_seed
+from ._formulas import BINARY_METRICS, PROPORTIONS, binary_metrics_from_counts, confusion_indicators
+
+
+def bootstrap_binary_metrics(y_true,
+                             y_pred,
+                             metrics: Sequence[str] = ("accuracy", "precision", "recall", "f1"),
+                             n_resamples: int = 9999,
+                             confidence: float = 0.95,
+                             seed: SeedLike = None,
+                             groups: Optional[Sequence] = None,
+                             pos_label=1,
+                             chunk_size: Optional[int] = None,
+                             show_progress: bool = False) -> Dict[str, BootstrapResult]:
+    """Percentile bootstrap CIs for binary metrics, all from the same resamples.
+
+    Metrics are computed directly from confusion counts with ``pos_label`` as
+    the positive class: no averaging, and no small constant added to any
+    denominator. A metric that is undefined (zero denominator) is NaN.
+    Raises ``ValueError`` if two labels are present and neither is ``pos_label``.
+    """
+    metrics = tuple(metrics)
+    check_confidence(confidence)
+    check_counts(n_resamples, chunk_size)
+    binary_metrics_from_counts(np.zeros((1, 4)), metrics)  # validate names early
+    indicators = confusion_indicators(y_true, y_pred, pos_label)
+    used_seed = resolve_seed(seed)
+
+    # Aggregate tp/fp/fn/tn per resampling unit, so each resample is just
+    # (draw counts per unit) @ (counts per unit).
+    row_unit, n_units = unit_index(len(indicators), groups)
+    per_unit = np.zeros((n_units, 4))
+    np.add.at(per_unit, row_unit, indicators)
+    chunk_size = resolve_chunk_size(chunk_size, n_units)
+
+    estimate = binary_metrics_from_counts(per_unit.sum(axis=0, keepdims=True), metrics)[0]
+    dist = np.concatenate([
+        binary_metrics_from_counts(counts @ per_unit, metrics)
+        for counts in resample_counts(n_units, n_resamples, used_seed, chunk_size,
+                                       show_progress)])
+
+    results = {}
+    for j, name in enumerate(metrics):
+        lo, hi, n_valid = percentile_interval(dist[:, j], confidence)
+        results[name] = BootstrapResult(
+            estimate=float(estimate[j]), ci_lower=lo, ci_upper=hi,
+            distribution=dist[:, j], n_valid=n_valid, n_resamples=int(n_resamples),
+            confidence=confidence, seed=used_seed,
+            resampling_unit="row" if groups is None else "group",
+            n_groups=None if groups is None else n_units)
+    return results
+
+
+def bootstrap_binary_metric(y_true, y_pred, metric: str = "f1", **kwargs) -> BootstrapResult:
+    """Single-metric convenience wrapper around :func:`bootstrap_binary_metrics`."""
+    return bootstrap_binary_metrics(y_true, y_pred, metrics=(metric,), **kwargs)[metric]
+
 
 #: Interval methods of :func:`binary_metric_ci`.
 METHODS = ("wilson", "bootstrap_percentile")
-
-#: Metrics that are a share of events: metric -> (successes, events) from tp, fp, fn, tn.
-PROPORTIONS = {
-    "accuracy": lambda tp, fp, fn, tn: (tp + tn, tp + fp + fn + tn),
-    "precision": lambda tp, fp, fn, tn: (tp, tp + fp),
-    "recall": lambda tp, fp, fn, tn: (tp, tp + fn),
-    "specificity": lambda tp, fp, fn, tn: (tn, tn + fp),
-    "npv": lambda tp, fp, fn, tn: (tn, tn + fn),
-    "fpr": lambda tp, fp, fn, tn: (fp, fp + tn),
-    "jaccard": lambda tp, fp, fn, tn: (tp, tp + fp + fn),
-}
 
 
 def _class_codes(y_true, metric: str):
@@ -96,7 +148,7 @@ def binary_metric_ci(y_true, y_pred, metric: str,
 def _wilson_ci(y_true, y_pred, metric: str, confidence: float, pos_label,
                extra_codes=()) -> CIResult:
     """Wilson score interval for a metric that is a share of events."""
-    _check_confidence(confidence)
+    check_confidence(confidence)
     tp, fp, fn, tn = (int(c) for c in confusion_indicators(y_true, y_pred, pos_label).sum(axis=0))
     successes, events = PROPORTIONS[metric](tp, fp, fn, tn)
     codes = _class_codes(y_true, metric) + list(extra_codes)

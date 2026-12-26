@@ -8,7 +8,7 @@ import pytest
 
 import infer_ci
 from infer_ci import CIResult, InferCIWarning, MetricEvaluator, continuous_stat_ci, evaluate_metric
-from infer_ci.continuous_stats import STATISTICS
+from infer_ci.regression._formulas import STATISTICS
 from infer_ci.evaluator import CONTINUOUS_ONLY_METRICS, GROUPS_REGRESSION_STATISTICS
 
 RNG = np.random.default_rng(31)

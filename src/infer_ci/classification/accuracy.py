@@ -1,0 +1,143 @@
+"""Accuracy."""
+
+from functools import partial
+from typing import List, Optional, Tuple, Union
+
+import numpy as np
+
+from ..intervals.bootstrap import bootstrap_methods
+from ..intervals.proportion import proportion_conf_methods, proportion_confint
+from ..visualize import bootstrap_with_plot
+from ._formulas import BINARY_FORMULAS
+
+
+def accuracy_score_binomial_ci(y_true: List[int],
+                               y_pred: List[int],
+                               confidence_level: float = 0.95,
+                               method: str = 'wilson',
+                               compute_ci: bool = True
+                               ) -> Union[float, Tuple[float, Tuple[float, float]]]:
+    """Compute the accuracy score and the confidence interval.
+        The confidence interval is computed as a binomial proportion,
+        for more information see
+        https://www.statsmodels.org/devel/generated/statsmodels.stats.proportion.proportion_confint.html
+
+    Parameters
+    ----------
+    y_true : List[int]
+        The grount truth labels.
+    y_pred : List[int]
+        The predicted categories.
+    confidence_level : float, optional
+        The confidence interval level, by default 0.95
+    method : str, optional
+        The method for the stats model proportion method, by default 'wilson'
+    compute_ci : bool, optional
+        If true return the confidence interval as well as the accuract score, by default True
+
+    Returns
+    -------
+    Union[float, Tuple[float, Tuple[float, float]]]
+        The accuracy score and optionally the confidence interval.
+    """
+
+    assert method in proportion_conf_methods, f'Proportion CI method {method} not in {proportion_conf_methods}'
+    assert 0 <= confidence_level <= 1, f'confidence_level has to be between 0 and 1 but is {confidence_level}'
+
+    # Accuracy is defined for any labels: the correct rows over all rows. In
+    # the formula table the correct rows are tp + tn and the wrong ones fp + fn.
+    correct = np.sum(np.array(y_pred) == np.array(y_true))
+    numerator, denominator = BINARY_FORMULAS['accuracy'](correct, len(y_pred) - correct, 0, 0)
+    acc = numerator / denominator
+    if compute_ci:
+        interval = proportion_confint(
+            correct,
+            len(y_pred),
+            alpha=1 - confidence_level,
+            method=method)
+        return acc, interval
+    else:
+        return acc
+
+
+def accuracy_score_bootstrap(y_true: List[int],
+                             y_pred: List[int],
+                             confidence_level: float = 0.95,
+                             method: str = 'bootstrap_bca',
+                             n_resamples: int = 9999,
+                             random_state: Optional[np.random.RandomState] = None,
+                             plot: bool = False) -> Tuple[float, Tuple[float, float]]:
+    """Compute the accuray score confidence interval using the bootstrap method.
+
+    Parameters
+    ----------
+    y_true : List[int]
+        The grount truth labels.
+    y_pred : List[int]
+        The predicted categories.
+    confidence_level : float, optional
+        The confidence interval level , by default 0.95
+    method : str, optional
+        The bootstrapping method, by default 'bootstrap_bca'
+    n_resamples : int, optional
+        The number of bootstrap resamples, by default 9999
+    random_state : Optional[np.random.RandomState], optional
+        The random state for reproducability, by default None
+    plot : bool, optional
+        Whether to create histogram plot, by default False
+
+    Returns
+    -------
+    Tuple[float, Tuple[float, float]]
+        The accuracy score and the confidence interval.
+    """
+
+    accuracy_score_no_ci = partial(
+        accuracy_score_binomial_ci,
+        compute_ci=False)
+    
+    return bootstrap_with_plot(
+        y_true=y_true,
+        y_pred=y_pred,
+        metric_func=accuracy_score_no_ci,
+        metric_name="accuracy",
+        confidence_level=confidence_level,
+        method=method,
+        n_resamples=n_resamples,
+        random_state=random_state,
+        plot=plot
+    )
+
+
+def accuracy_score(y_true: List[int],
+                   y_pred: List[int],
+                   confidence_level: float = 0.95,
+                   method: str = 'wilson',
+                   compute_ci: bool = True,
+                   **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
+    """
+        Compute the accuracy score and optionally the confidence interval.
+        Parameters
+        ----------
+        y_true : List[int]
+            The grount truth labels.
+        y_pred : List[int]
+            The predicted categories.
+        confidence_level : float, optional
+            The confidence interval level, by default 0.95
+        method : str, optional
+            The method for the stats model proportion method, by default 'wilson'
+        compute_ci : bool, optional
+            If true return the confidence interval as well as the accuract score, by default True
+
+        Returns
+        -------
+        Union[float, Tuple[float, Tuple[float, float]]]
+            The accuracy score and optionally the confidence interval.
+    """
+    if method in bootstrap_methods:
+        return accuracy_score_bootstrap(
+            y_true, y_pred, confidence_level, method, **kwargs)
+    else:
+        return accuracy_score_binomial_ci(
+            y_true, y_pred, confidence_level, method, compute_ci)

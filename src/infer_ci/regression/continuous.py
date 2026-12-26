@@ -1,62 +1,29 @@
-"""A statistic of a numeric value per row, with a (person-level) bootstrap interval.
-
-:func:`continuous_stat_ci` covers the mean, the mean of absolute values, the
-median and the 95th percentile of any numeric value per row, for example the
-timing error of an attendance event in minutes. With ``groups`` (one group ID
-per row, for example the person), each draw samples whole groups with
-replacement, so repeated values of the same person are kept together.
-"""
+"""Statistics of a column of numbers with a row- or group-level bootstrap: ``continuous_stat_ci()``."""
 
 from typing import Optional, Sequence
 
 import numpy as np
 
-from .bootstrap_engine import (
-    BootstrapResult, _check_confidence, _check_counts, _resample_counts, _unit_index,
-    percentile_interval, resolve_chunk_size, resolve_seed)
-from .result import CIResult, ci_result_from_bootstrap
-
-#: Statistics of :func:`continuous_stat_ci`: name -> (use absolute values, quantile or None for the mean).
-STATISTICS = {
-    "mean": (False, None),
-    "mean_abs": (True, None),
-    "median": (False, 0.5),
-    "median_abs": (True, 0.5),
-    "p95_abs": (True, 0.95),
-}
-
-
-def _values(values) -> np.ndarray:
-    raw = np.asarray(values)
-    # True/False or text are not numbers here: float(True) would silently be 1.0.
-    # A list like [1.0, True] already becomes float64 in numpy, so check its items.
-    items = raw.ravel() if raw.dtype.kind == "O" else (
-        values if isinstance(values, (list, tuple)) else ())
-    if raw.dtype.kind in "bUSa" or any(
-            isinstance(v, (bool, np.bool_, str, bytes)) for v in items):
-        raise ValueError("values must be numbers, not booleans or text")
-    try:
-        x = raw.astype(np.float64)
-    except (TypeError, ValueError):
-        raise ValueError("values must be numbers") from None
-    if x.ndim != 1:
-        raise ValueError("values must be one-dimensional")
-    if x.size and not np.isfinite(x).all():
-        raise ValueError("values must not contain missing or infinite values")
-    return x
+from ..intervals.bootstrap import (
+    BootstrapResult,
+    percentile_interval,
+    resample_counts,
+    resolve_chunk_size,
+    unit_index,
+)
+from ..result import CIResult, ci_result_from_bootstrap
+from .._validation import check_confidence, check_counts, numeric_values, resolve_seed
+from ._formulas import STATISTICS, statistic_value
 
 
 def point_estimate(values, statistic: str) -> float:
     """The statistic of ``values`` without an interval (see :func:`continuous_stat_ci`)."""
     if statistic not in STATISTICS:
         raise ValueError(f"unknown statistic {statistic!r}; choose from {list(STATISTICS)}")
-    x = _values(values)
+    x = numeric_values(values)
     if x.size == 0:
         raise ValueError("need at least one row")
-    use_abs, q = STATISTICS[statistic]
-    if use_abs:
-        x = np.abs(x)
-    return float(x.mean()) if q is None else float(np.quantile(x, q, method="linear"))
+    return float(statistic_value(x, statistic))
 
 
 def _weighted_quantile(sorted_values: np.ndarray, weights: np.ndarray, q: float) -> np.ndarray:
@@ -107,11 +74,12 @@ def continuous_stat_ci(values, statistic: str = "mean",
     """
     if statistic not in STATISTICS:
         raise ValueError(f"unknown statistic {statistic!r}; choose from {list(STATISTICS)}")
-    _check_confidence(confidence)
-    _check_counts(n_resamples, chunk_size)
-    x = _values(values)
-    row_unit, n_units = _unit_index(len(x), groups)
+    check_confidence(confidence)
+    check_counts(n_resamples, chunk_size)
+    x = numeric_values(values)
+    row_unit, n_units = unit_index(len(x), groups)
     used_seed = resolve_seed(seed)
+    estimate = float(statistic_value(x, statistic))
     use_abs, q = STATISTICS[statistic]
     if use_abs:
         x = np.abs(x)
@@ -121,19 +89,17 @@ def continuous_stat_ci(values, statistic: str = "mean",
         sums = np.zeros(n_units)
         np.add.at(sums, row_unit, x)
         counts = np.bincount(row_unit, minlength=n_units).astype(np.float64)
-        estimate = float(x.mean())
         chunk = resolve_chunk_size(chunk_size, n_units)
         dist = np.concatenate([
             (draws @ sums) / (draws @ counts)
-            for draws in _resample_counts(n_units, n_resamples, used_seed, chunk, False)])
+            for draws in resample_counts(n_units, n_resamples, used_seed, chunk, False)])
     else:
         order = np.argsort(x, kind="stable")
         sorted_x, sorted_unit = x[order], row_unit[order]
-        estimate = float(np.quantile(x, q, method="linear"))
         chunk = resolve_chunk_size(chunk_size, max(len(x), n_units))
         dist = np.concatenate([
             _weighted_quantile(sorted_x, draws[:, sorted_unit].astype(np.float64), q)
-            for draws in _resample_counts(n_units, n_resamples, used_seed, chunk, False)])
+            for draws in resample_counts(n_units, n_resamples, used_seed, chunk, False)])
 
     lo, hi, n_valid = percentile_interval(dist, confidence)
     boot = BootstrapResult(
@@ -143,3 +109,32 @@ def continuous_stat_ci(values, statistic: str = "mean",
         n_groups=None if groups is None else n_units)
     return ci_result_from_bootstrap(boot, n=len(x), min_valid_ratio=min_valid_ratio,
                                     metric=statistic, keep_distribution=return_distribution)
+
+
+def continuous_metric(statistic: str):
+    """A function with the signature of the regression metric functions for a
+    statistic of ``continuous_stat_ci()`` on ``y_pred - y_true``.
+
+    It keeps every entry of ``MetricEvaluator.regression_metrics`` callable in
+    the same way. ``evaluate()`` does not use it; it calls
+    ``continuous_stat_ci()`` and keeps the whole result.
+    """
+    def metric(y_true, y_pred, confidence_level: float = 0.95,
+               method: str = 'bootstrap_percentile', compute_ci: bool = True, **kwargs):
+        if method != 'bootstrap_percentile':
+            raise ValueError(
+                f"method={method!r} is not supported for this metric. Available: {'bootstrap_percentile'}.")
+        errors = np.asarray(y_pred, dtype=np.float64) - np.asarray(y_true, dtype=np.float64)
+        if not compute_ci:
+            return point_estimate(errors, statistic)
+        seed = kwargs.pop('seed', None)
+        random_state = kwargs.pop('random_state', None)
+        result = continuous_stat_ci(
+            errors, statistic, n_resamples=kwargs.pop('n_resamples', 9999),
+            seed=seed if seed is not None else random_state, confidence=confidence_level)
+        nan = float('nan')
+        return (result.estimate,
+                (nan if result.ci_lower is None else result.ci_lower,
+                 nan if result.ci_upper is None else result.ci_upper))
+    metric.__name__ = metric.__qualname__ = f"{statistic}_of_errors"
+    return metric
