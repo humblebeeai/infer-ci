@@ -17,6 +17,30 @@ MAX_SEED = 2 ** 32 - 1
 
 # --- labels ---
 
+def flatten_column(values) -> np.ndarray:
+    """``values`` as an array, with a single column of shape (n, 1) flattened to (n,).
+
+    A column holds one value per row, so it can only be read one way. Other
+    shapes are returned as they are.
+    """
+    values = np.asarray(values)
+    if values.ndim == 2 and values.shape[1] == 1:
+        return values.ravel()
+    return values
+
+
+def one_dimensional(values, name: str) -> np.ndarray:
+    """``values`` as a one-dimensional array, accepting a single column of shape (n, 1).
+
+    Anything with more columns or more dimensions raises ``ValueError``.
+    """
+    values = flatten_column(values)
+    if values.ndim > 1:
+        raise ValueError(
+            f"{name} must be one-dimensional or a single column, got shape {values.shape}.")
+    return values
+
+
 def binarize_labels(y_true: List, y_pred: List, pos_label: Any = None) -> Tuple[np.ndarray, np.ndarray]:
     """Map binary labels to 0/1, with ``pos_label`` as 1.
 
@@ -30,14 +54,17 @@ def binarize_labels(y_true: List, y_pred: List, pos_label: Any = None) -> Tuple[
     two labels appear, ``pos_label`` must be one of them; when only one label
     appears, it is positive if it equals ``pos_label`` and negative otherwise.
 
+    A single column of shape (n, 1) is read as n labels and returned flat.
+
     Raises
     ------
     ValueError
         If ``pos_label`` is None and a label is not 0 or 1, if more than two
-        labels appear, or if two labels appear and neither is ``pos_label``.
+        labels appear, if two labels appear and neither is ``pos_label``, or
+        if an input has more than one column.
     """
-    y_true = np.asarray(y_true)
-    y_pred = np.asarray(y_pred)
+    y_true = one_dimensional(y_true, "y_true")
+    y_pred = one_dimensional(y_pred, "y_pred")
     labels = set(y_true.tolist()) | set(y_pred.tolist())
     if pos_label is None:
         if len(labels) > 2:
@@ -69,8 +96,8 @@ def sorted_labels(labels) -> list:
 
 
 def check_binary(y_true, y_pred, pos_label) -> Tuple[np.ndarray, np.ndarray]:
-    y_true = np.asarray(y_true)
-    y_pred = np.asarray(y_pred)
+    y_true = flatten_column(y_true)
+    y_pred = flatten_column(y_pred)
     if y_true.ndim != 1 or y_true.shape != y_pred.shape:
         raise ValueError("y_true and y_pred must be one-dimensional and of equal length")
     if y_true.size == 0:

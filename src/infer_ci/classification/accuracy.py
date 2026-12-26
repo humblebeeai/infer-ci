@@ -8,6 +8,7 @@ import numpy as np
 from ..intervals.bootstrap import bootstrap_methods
 from ..intervals.proportion import proportion_conf_methods, proportion_confint
 from ..visualize import bootstrap_with_plot
+from .._validation import one_dimensional
 from ._formulas import BINARY_FORMULAS
 
 
@@ -46,7 +47,11 @@ def accuracy_score_binomial_ci(y_true: List[int],
 
     # Accuracy is defined for any labels: the correct rows over all rows. In
     # the formula table the correct rows are tp + tn and the wrong ones fp + fn.
-    correct = np.sum(np.array(y_pred) == np.array(y_true))
+    # A column of shape (n, 1) is read as n labels; compared with a flat array
+    # as it is, numpy would compare every row with every row.
+    y_true = one_dimensional(y_true, "y_true")
+    y_pred = one_dimensional(y_pred, "y_pred")
+    correct = np.sum(y_pred == y_true)
     numerator, denominator = BINARY_FORMULAS['accuracy'](correct, len(y_pred) - correct, 0, 0)
     acc = numerator / denominator
     if compute_ci:
@@ -92,10 +97,12 @@ def accuracy_score_bootstrap(y_true: List[int],
         The accuracy score and the confidence interval.
     """
 
+    y_true = one_dimensional(y_true, "y_true")
+    y_pred = one_dimensional(y_pred, "y_pred")
     accuracy_score_no_ci = partial(
         accuracy_score_binomial_ci,
         compute_ci=False)
-    
+
     return bootstrap_with_plot(
         y_true=y_true,
         y_pred=y_pred,

@@ -9,7 +9,7 @@ from scipy.stats import norm
 from ..intervals.clipping import clip_unit_interval
 from ..intervals.bootstrap import bootstrap_ci, bootstrap_methods
 from ..intervals.delong import delong_roc_variance
-from .._validation import binarize_labels
+from .._validation import binarize_labels, flatten_column
 
 
 def roc_auc_score_bootstrap(y_true: List,
@@ -46,6 +46,10 @@ def roc_auc_score(y_true: List,
         as scores of this class. By default (None) the labels are used as they
         are: 0 and 1 for 'delong'.
     """
+    # A column of shape (n, 1) is read as n labels or n scores. Scores with
+    # one column per class (multi-class, bootstrap methods) stay as they are.
+    y_true = flatten_column(y_true)
+    y_pred = flatten_column(y_pred)
     if pos_label is not None:
         y_true = binarize_labels(y_true, y_true, pos_label)[0]
     assert method in [
