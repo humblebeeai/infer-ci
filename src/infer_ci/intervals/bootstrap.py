@@ -44,6 +44,7 @@ the statistic is undefined (for example precision when no positive predictions
 were drawn) is NaN and is excluded; ``n_valid`` reports how many were kept.
 """
 
+import warnings
 from dataclasses import dataclass
 from typing import Callable, Iterator, List, Optional, Sequence, Tuple, Union
 
@@ -52,6 +53,7 @@ from scipy import stats
 from scipy.stats import bootstrap
 from tqdm import tqdm
 
+from ..ci_warnings import LOW_VALID_RESAMPLES, InferCIWarning
 from .._validation import SeedLike, check_confidence, check_counts, resolve_seed
 
 
@@ -81,7 +83,9 @@ def bootstrap_ci(y_true: List[int],
                  random_state: Optional[np.random.RandomState] = None,
                  return_samples: bool = False,
                  plot: bool = False,
-                 show_progress: bool = True) -> Union[Tuple[float, Tuple[float, float]], Tuple[float, Tuple[float, float], np.ndarray]]:
+                 show_progress: bool = True,
+                 drop_undefined: bool = False,
+                 min_valid_ratio: float = 0.9) -> Union[Tuple[float, Tuple[float, float]], Tuple[float, Tuple[float, float], np.ndarray]]:
     """
     Compute bootstrap confidence interval for a metric.
     
@@ -107,6 +111,19 @@ def bootstrap_ci(y_true: List[int],
         Whether plotting is intended (automatically sets return_samples=True), by default False
     show_progress : bool, optional
         Whether to show progress bar, by default True
+    drop_undefined : bool, optional
+        What to do when the metric has a value on the data but is NaN on some
+        resamples (for example R² on a resample in which every ``y_true`` is
+        the same). By default (False) the interval is what scipy gives, which
+        is NaN. With True the undefined resamples are left out and the
+        interval is computed from the others; the result is then a
+        :class:`ResampledTuple`, which records ``n_resamples`` and
+        ``n_valid``. If fewer than ``min_valid_ratio`` of the resamples are
+        defined, both bounds are NaN and a ``LOW_VALID_RESAMPLES`` warning is
+        emitted.
+    min_valid_ratio : float, optional
+        The share of resamples that must be defined, by default 0.9. Used
+        only with ``drop_undefined=True``.
 
     Returns
     -------
@@ -150,16 +167,40 @@ def bootstrap_ci(y_true: List[int],
         return_samples = True
 
     indices = (np.arange(len(y_true)), )
-    bootstrap_res = bootstrap(indices,
-                              statistic=statistic,
-                              n_resamples=n_resamples,
-                              confidence_level=confidence_level,
-                              method=method.split('bootstrap_')[1],
-                              random_state=random_state)
+    # scipy's own warnings are recorded: when undefined resamples are dropped
+    # below, they describe an interval that is not returned.
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        bootstrap_res = bootstrap(indices,
+                                  statistic=statistic,
+                                  n_resamples=n_resamples,
+                                  confidence_level=confidence_level,
+                                  method=method.split('bootstrap_')[1],
+                                  random_state=random_state)
 
     pbar.close()
 
     result = metric(y_true, y_pred)
+    distribution = np.asarray(bootstrap_res.bootstrap_distribution)
+    undefined = np.isnan(distribution)
+    if drop_undefined and undefined.any() and np.isfinite(result):
+        valid = distribution[~undefined]
+        if valid.size < min_valid_ratio * distribution.size:
+            ci = (np.float64('nan'), np.float64('nan'))
+            warnings.warn(InferCIWarning(
+                LOW_VALID_RESAMPLES,
+                f"The metric was undefined on {distribution.size - valid.size} of "
+                f"{distribution.size} resamples, which leaves fewer than "
+                f"{min_valid_ratio:.0%} defined, so the confidence interval is not reported."),
+                stacklevel=2)
+        else:
+            ci = interval_from_resamples(valid, result, method, confidence_level,
+                                         lambda: _leave_one_out(y_true, y_pred, metric))
+        if return_samples:
+            return ResampledTuple((result, ci, valid), distribution.size, valid.size)
+        return ResampledTuple((result, ci), distribution.size, valid.size)
+    for item in caught:
+        warnings.warn_explicit(item.message, item.category, item.filename, item.lineno)
     ci = bootstrap_res.confidence_interval.low, bootstrap_res.confidence_interval.high
 
     if return_samples:
@@ -168,6 +209,64 @@ def bootstrap_ci(y_true: List[int],
         return result, ci, bootstrap_samples
     else:
         return result, ci
+
+
+class ResampledTuple(tuple):
+    """``(value, (lower, upper))`` from a bootstrap in which resamples were dropped.
+
+    It is the plain tuple, and also records how many resamples were drawn
+    (``n_resamples``) and how many gave a defined value (``n_valid``).
+    """
+
+    def __new__(cls, items, n_resamples: int, n_valid: int):
+        self = tuple.__new__(cls, items)
+        self.n_resamples = int(n_resamples)
+        self.n_valid = int(n_valid)
+        return self
+
+    def __reduce__(self):
+        return (ResampledTuple, (tuple(self), self.n_resamples, self.n_valid))
+
+
+def _leave_one_out(y_true, y_pred, metric: Callable) -> np.ndarray:
+    """The metric on the data with each row left out in turn."""
+    y_true, y_pred = np.array(y_true), np.array(y_pred)
+    return np.array([metric(np.delete(y_true, i, axis=0), np.delete(y_pred, i, axis=0))
+                     for i in range(len(y_true))], dtype=np.float64)
+
+
+def interval_from_resamples(resampled: np.ndarray, estimate: float, method: str,
+                            confidence_level: float,
+                            leave_one_out: Callable[[], np.ndarray]) -> Tuple[float, float]:
+    """A bootstrap interval from resampled values, with the formulas scipy uses.
+
+    Used when undefined resamples were dropped, which scipy's ``bootstrap``
+    cannot do. ``leave_one_out`` returns the metric with each row left out; it
+    is called only for ``bootstrap_bca``, and undefined values in it are left
+    out of the acceleration. Bounds are NaN when BCa cannot be computed.
+    """
+    alpha = (1 - confidence_level) / 2
+    if method == 'bootstrap_bca':
+        below = (resampled < estimate).sum() + (resampled <= estimate).sum()
+        z0 = stats.norm.ppf(below / (2 * resampled.size))
+        jackknife = leave_one_out()
+        jackknife = jackknife[~np.isnan(jackknife)]
+        spread = jackknife.mean() - jackknife if jackknife.size else jackknife
+        denominator = 6 * np.sum(spread ** 2) ** 1.5
+        if not np.isfinite(z0) or jackknife.size < 2 or denominator == 0:
+            return np.float64('nan'), np.float64('nan')
+        acceleration = np.sum(spread ** 3) / denominator
+        z_alpha = stats.norm.ppf(alpha)
+        low = stats.norm.cdf(z0 + (z0 + z_alpha) / (1 - acceleration * (z0 + z_alpha)))
+        high = stats.norm.cdf(z0 + (z0 - z_alpha) / (1 - acceleration * (z0 - z_alpha)))
+        if not (np.isfinite(low) and np.isfinite(high)):
+            return np.float64('nan'), np.float64('nan')
+    else:
+        low, high = alpha, 1 - alpha
+    lower, upper = np.percentile(resampled, [low * 100, high * 100])
+    if method == 'bootstrap_basic':
+        lower, upper = 2 * estimate - upper, 2 * estimate - lower
+    return lower, upper
 
 
 def jackknife_ci(y_true: List[float], 

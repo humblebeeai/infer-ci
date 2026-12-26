@@ -37,10 +37,17 @@ def mape(y_true: List[float],
     Union[float, Tuple[float, Tuple[float, float]]]
         The MAPE score and optionally the confidence interval.
     """
+    zeros = int(np.sum(np.asarray(y_true) == 0))
+    if zeros:
+        raise ValueError(
+            f"MAPE is undefined when y_true contains 0 ({zeros} of {np.asarray(y_true).size} "
+            "values are 0): each error is divided by its y_true. Use sym_mean_abs_per_error or "
+            "mae for data with zeros.")
+
     def mape_metric(y_true, y_pred):
         y_true_arr = np.array(y_true)
         y_pred_arr = np.array(y_pred)
-        return np.mean(np.abs((y_true_arr - y_pred_arr) / (y_true_arr + 1e-15))) * 100
+        return np.mean(np.abs((y_true_arr - y_pred_arr) / y_true_arr)) * 100
 
     return compute_metric_with_optional_ci(
         y_true=y_true,

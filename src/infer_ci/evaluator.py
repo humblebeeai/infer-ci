@@ -705,8 +705,10 @@ class MetricEvaluator:
         example ``roc_auc_score``); then only the value is used.
         A value that is NaN or infinite gets ``VALUE_UNDEFINED``, unless the
         function already gave ``ZERO_DENOMINATOR`` as the reason; a defined
-        value with an undefined bound gets ``INTERVAL_UNDEFINED``. The codes are
-        also emitted as ``InferCIWarning``.
+        value with an undefined bound gets ``INTERVAL_UNDEFINED``, unless the
+        function already gave ``LOW_VALID_RESAMPLES``. The codes are also
+        emitted as ``InferCIWarning``. ``n_valid`` is recorded when the
+        bootstrap dropped undefined resamples.
         """
         extra = {}
         if not has_interval:
@@ -724,13 +726,16 @@ class MetricEvaluator:
             else:
                 codes.append(ci_warnings.VALUE_UNDEFINED)
         elif has_interval and (_optional_float(lower) is None or _optional_float(upper) is None):
-            codes.append(ci_warnings.INTERVAL_UNDEFINED)
+            # LOW_VALID_RESAMPLES from the function already says why there is no interval.
+            if ci_warnings.LOW_VALID_RESAMPLES not in function_codes:
+                codes.append(ci_warnings.INTERVAL_UNDEFINED)
         ci_warnings.emit(codes, stacklevel=4 + depth)
         # Codes the metric function warned with itself come first.
         codes = list(function_codes) + [code for code in codes if code not in function_codes]
         return CIResult(
             estimate=value, ci_lower=lower, ci_upper=upper, method=method,
             confidence=confidence_level, n=n, n_resamples=n_resamples, seed=seed,
+            n_valid=getattr(result, 'n_valid', None) if has_interval else None,
             warnings=codes, metric=metric, extra=extra)
     
     def evaluate_multiple(self,

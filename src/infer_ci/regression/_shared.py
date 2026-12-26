@@ -4,12 +4,52 @@ from typing import Callable, List, Tuple, Union
 
 import numpy as np
 
+from .._validation import flatten_column
 from ..intervals.bootstrap import (
+    ResampledTuple,
     bootstrap_ci,
     bootstrap_methods,
     jackknife_ci,
     regression_conf_methods,
 )
+
+
+def regression_arrays(y_true, y_pred) -> Tuple[np.ndarray, np.ndarray]:
+    """``y_true`` and ``y_pred`` as arrays that the metric formulas can subtract.
+
+    - A single column of shape (n, 1) is flattened: subtracted from a flat
+      array as it is, numpy would pair every row with every row.
+    - Integers become float64: small integer types wrap around on subtraction
+      and squaring (``uint8`` 10 - 20 is 246).
+
+    Other inputs are returned as arrays without change.
+    """
+    arrays = []
+    for values in (y_true, y_pred):
+        values = flatten_column(values)
+        if values.dtype.kind in 'iu':
+            values = values.astype(np.float64)
+        arrays.append(values)
+    return arrays[0], arrays[1]
+
+
+def is_constant(values) -> bool:
+    """True when ``values`` is not empty and all its values are equal.
+
+    Compared value by value: the variance of equal values such as 0.1 is not
+    always exactly 0 in floating point.
+    """
+    values = np.asarray(values)
+    return values.size > 0 and bool(np.all(values == values.flat[0]))
+
+
+def check_not_constant(y_true, name: str) -> None:
+    """Raise ``ValueError`` when every value of ``y_true`` is the same."""
+    if is_constant(y_true):
+        raise ValueError(
+            f"{name} is undefined when every value in y_true is the same "
+            f"({np.asarray(y_true).flat[0].item()!r}): it divides by the variation of y_true, "
+            "which is 0.")
 
 
 def compute_confidence_interval(y_true: List[float],
@@ -54,7 +94,8 @@ def compute_confidence_interval(y_true: List[float],
                             n_resamples=kwargs.get('n_resamples', 9999),
                             method=method,
                             random_state=kwargs.get('random_state', None),
-                            return_samples=return_samples)
+                            return_samples=return_samples,
+                            drop_undefined=True)
     else:
         raise ValueError(f"Unknown method: {method}. Available methods: {regression_conf_methods}")
 
@@ -97,6 +138,7 @@ def compute_metric_with_optional_ci(y_true: List[float],
     Union[float, Tuple[float, Tuple[float, float]]]
         The metric value or (metric_value, (lower, upper)) if compute_ci=True
     """
+    y_true, y_pred = regression_arrays(y_true, y_pred)
     if compute_ci:
         # Check if plotting is requested and method is bootstrap
         if plot and method.startswith('bootstrap'):
@@ -117,6 +159,9 @@ def compute_metric_with_optional_ci(y_true: List[float],
             print(f"Histogram plot saved to: {plot_path}")
 
             # Return metric_value, ci, and filepath when plot=True
+            if isinstance(result_with_samples, ResampledTuple):
+                return ResampledTuple((metric_value, ci, plot_path),
+                                      result_with_samples.n_resamples, result_with_samples.n_valid)
             return metric_value, ci, plot_path
         else:
             return compute_confidence_interval(y_true, y_pred, metric_func, confidence_level, method, **kwargs)

@@ -304,9 +304,14 @@ Tests: `test_compare_models_groups_widen_interval` and
   exactly 0 or 1 usually means the approximation is poor for these data; use a
   bootstrap or a proportion method instead.
 - **Bootstrap with very small samples.** Many resamples can leave the metric
-  undefined (for example a resample with no positives). Then the grouped
-  functions return no interval with `LOW_VALID_RESAMPLES`. `bootstrap_bca` also
-  runs a jackknife over all rows, which is slow for large data.
+  undefined (for example a resample with no positives, or for R² a resample in
+  which every `y_true` is the same). Then the grouped functions, and R², adjusted
+  R² and explained variance, return no interval with `LOW_VALID_RESAMPLES`.
+  `bootstrap_bca` also runs a jackknife over all rows, which is slow for large
+  data.
+- **Some regression metrics are undefined on some data.** `mape` raises an error
+  when `y_true` contains 0, and R², adjusted R² and explained variance raise one
+  when every `y_true` is the same.
 - **A zero denominator differs between the direct functions.** `ppv_score` and
   `tpr_score` raise a `ValueError`. `npv_score`, `fpr_score` and `tnr_score`
   return a result with no value (`estimate` is `None`, NaN in the tuple) and the
