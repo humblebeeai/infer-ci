@@ -188,8 +188,8 @@ def test_plot_with_groups_is_an_error():
 
 
 def test_other_arguments_are_named_in_the_error():
-    with pytest.raises(ValueError, match=r"not supported with groups=: \['delta'\]"):
-        _regression("mae", delta=1.0)
+    with pytest.raises(ValueError, match=r"not supported with groups=: \['tolerance'\]"):
+        _regression("mae", tolerance=1.0)
 
 
 def test_f1_average_other_than_binary_is_an_error():

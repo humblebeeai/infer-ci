@@ -48,6 +48,10 @@ def binarize_labels(y_true: List, y_pred: List, pos_label: Any = None) -> Tuple[
     y_pred = np.asarray(y_pred)
     labels = set(y_true.tolist()) | set(y_pred.tolist())
     if pos_label is None:
+        if len(labels) > 2:
+            raise ValueError(
+                f"Labels must be binary values, but there are {len(labels)} classes: "
+                f"{_sorted_labels(labels)}.")
         if not labels <= {0, 1}:
             raise ValueError(
                 "Labels must be binary values (0 or 1), or pass pos_label to choose the positive "

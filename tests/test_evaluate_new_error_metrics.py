@@ -137,7 +137,7 @@ def test_the_seed_repeats_the_result_and_is_recorded_when_not_given():
 
 @pytest.mark.parametrize("kwargs,message", [
     (dict(plot=True), "plot=True is not supported for the metric 'median_err'"),
-    (dict(delta=1.0), r"not supported for the metric 'median_err': \['delta'\]"),
+    (dict(tolerance=1.0), r"not supported for the metric 'median_err': \['tolerance'\]"),
     (dict(average="micro"), r"not supported for the metric 'median_err': \['average'\]"),
     (dict(random_state=np.random.RandomState(0)), "random_state must be an integer"),
     (dict(seed=1, random_state=1), "seed= or random_state=, not both"),

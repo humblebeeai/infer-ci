@@ -132,8 +132,7 @@ def test_results_still_compare_field_by_field():
     same = _call("regression", "mae", seed=1, **BOOT)
     other_seed = _call("regression", "mae", seed=2, **BOOT)
     assert first == same and first != other_seed
-    with pytest.raises(TypeError):
-        hash(first)
+    assert hash(first) == hash(same)               # hashable, as the 0.3.0 tuple was
 
 
 def test_an_undefined_value_never_equals_as_with_tuples():
@@ -144,10 +143,10 @@ def test_an_undefined_value_never_equals_as_with_tuples():
     assert result != (1.0, (float("nan"), float("nan")))
 
 
-def test_what_does_not_carry_over_from_the_tuple():
+def test_a_result_is_a_tuple():
     result = _call("classification", "accuracy", method="wilson")
-    assert not isinstance(result, tuple)    # use tuple(result) where a real tuple is needed
-    assert isinstance(tuple(result), tuple)
+    assert isinstance(result, tuple)
+    assert type(tuple(result)) is tuple            # a plain tuple, without the fields
 
 
 # --- seed --------------------------------------------------------------------

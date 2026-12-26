@@ -352,12 +352,12 @@ The value is the same; the interval is wider, because it now reflects 30 people 
 - **task** (*str*): Type of task - 'classification', 'regression', or 'detection'
 - **metric** (*str*): Name of the metric to compute
 - **method** (*str, optional*): CI calculation method. The default is 'bootstrap_bca', and 'bootstrap_percentile' when `groups` is given.
-- **confidence_interval** (*float, optional*): Confidence level (default: 0.95)
+- **confidence_level** (*float, optional*): Confidence level (default: 0.95)
 - **n_resamples** (*int, optional*): Bootstrap resamples (default: 9999)
-- **seed** (*int, optional*): Seed for the bootstrap methods. With a bootstrap method the result always records the seed that was used in `result.seed`; if you give none, one is drawn. Pass that seed again to repeat the run.
-- **random_state** (*int, optional*): The name of `seed` up to 0.3.0. It still works. Passing both `seed` and `random_state` raises a `ValueError`.
+- **seed** (*int, optional*): Seed for the bootstrap methods. With a bootstrap method the result records the seed that was used in `result.seed`; if you give none, one is drawn from numpy's global generator. To repeat the run, pass that seed again, or call `np.random.seed(...)` before both runs.
+- **random_state** (*int, optional*): The name of `seed` up to 0.3.0. It still works. Passing both `seed` and `random_state` raises a `ValueError`. A random generator object is also accepted where 0.3.0 accepted it; its seed cannot be recorded, so `result.seed` is `None`.
 - **groups** (*array-like, optional*): One group ID per row, for example the person a row belongs to. The bootstrap then draws whole groups. See [Repeated Observations](#repeated-observations-groups) for the metrics and methods it works with.
-- **compute_ci** (*bool, optional*): If `False`, no interval is computed (default: True). The result then holds the value only.
+- **compute_ci** (*bool, optional*): If `False`, no interval is computed and nothing is resampled (default: True). The result then holds the value only.
 - **plot** (*bool, optional*): Generate visualization (default: False)
 - **pos_label** (*optional*): The positive class for binary classification metrics (precision, recall, specificity, npv, fpr, jaccard, f1, precision_takahashi, recall_takahashi). By default (`None`) the labels must be 0 and 1 and class 1 is positive. Pass it for other labels, for example `pos_label="yes"` or `pos_label=0`. Accuracy does not depend on it; auc, regression and detection raise a `ValueError`.
 - **\*\*kwargs**: Additional metric-specific parameters
@@ -383,20 +383,23 @@ For classification and regression, a `CIResult`. For detection, what the detecti
 
 `result.to_dict()` and `result.to_json()` give all fields, with the versions of infer-ci, numpy, scipy and Python.
 
-**Reading the result the old way.** Up to 0.3.0 `evaluate()` returned a tuple. Code written for the tuple keeps working:
+**Reading the result the old way.** Up to 0.3.0 `evaluate()` returned a tuple. A `CIResult` is that tuple, with the named fields added, so code written for the tuple keeps working:
 
 ```python
 value, (lower, upper) = evaluator.evaluate(...)
 value, ci = evaluator.evaluate(...)
 result[0], result[1][0], len(result)
 result == (value, (lower, upper))
+isinstance(result, tuple)          # True
+json.dumps(result)                 # '[0.9, [0.6, 0.98]]'
+sorted(results.values())           # by value
 ```
 
-One thing does not carry over: `isinstance(result, tuple)` is `False`. Use `tuple(result)` where a real tuple is needed.
+The numbers in the tuple are `numpy.float64`; the named fields are plain Python floats. The tuple is fixed when the result is created, so `result.estimate`, `result.ci_lower`, `result.ci_upper` and `result.extra` cannot be assigned; use `dataclasses.replace(result, estimate=...)` for a changed copy. `tuple(result)` gives the plain tuple without the fields.
 
-**A value that is missing.** When a value or a bound cannot be computed, the named field is `None` and JSON has `null`. The result then carries a warning code that says why, for example `INTERVAL_UNDEFINED`. Read the old way, a missing value is NaN, so that `f"{lower:.3f}"` and `np.isnan(lower)` keep working.
+**A value that is missing.** When a value or a bound cannot be computed, the named field is `None` and JSON has `null`. The result then carries a warning code that says why: `VALUE_UNDEFINED` when the value itself could not be computed, `INTERVAL_UNDEFINED` when only the interval is missing. Read the old way, a missing value is NaN, so that `f"{lower:.3f}"` and `np.isnan(lower)` keep working. For JSON without NaN, use `result.to_json()`; `json.dumps(result)` writes the tuple, with `NaN`.
 
-**Without an interval.** With `compute_ci=False` the result holds the value only: `ci_lower`, `ci_upper` and `method` are `None`. Up to 0.3.0 this call returned a plain number. Read `result.estimate`, or call `float(result)`.
+**Without an interval.** With `compute_ci=False` the result holds the value only: `ci_lower`, `ci_upper` and `method` are `None`, and nothing is resampled. Read `result.estimate`, or call `float(result)`. Up to 0.3.0 this call returned a plain number for some metrics and, for most classification metrics with a bootstrap method, the value with an interval; see the changelog.
 
 **With a plot.** With `plot=True` and a bootstrap method, the result unpacks into three items, `value, (lower, upper), plot_path`, as before. The path is also in `result.extra["plot_path"]`.
 

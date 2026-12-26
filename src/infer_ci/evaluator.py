@@ -10,6 +10,7 @@ import inspect
 import warnings
 from typing import List, Union, Tuple, Optional, Dict, Any, Sequence
 import numpy as np
+import sklearn.metrics
 from enum import Enum
 import os
 from datetime import datetime
@@ -25,7 +26,7 @@ from .bootstrap_engine import (
     _unit_index, binary_metrics_from_counts, confusion_indicators, resolve_seed)
 from .continuous_stats import continuous_stat_ci, point_estimate
 from .grouped_metrics import binary_metric_ci
-from .result import CIResult, _optional_float
+from .result import CIResult, _optional_float, single_class_codes
 from .auc import roc_auc_score
 
 # Import regression metrics
@@ -89,6 +90,31 @@ def _continuous_metric(statistic: str):
                  nan if result.ci_upper is None else result.ci_upper))
     metric.__name__ = metric.__qualname__ = f"{statistic}_of_errors"
     return metric
+
+
+MAX_SEED = 2 ** 32 - 1
+# Arguments that belong to one regression metric (adjusted_r2_score, huber_loss).
+# The other regression metrics ignore them, so that one call or loop can cover
+# every metric.
+SINGLE_METRIC_ARGUMENTS = ('num_features', 'delta')
+
+
+def _check_seed(seed) -> int:
+    """A seed= value as a plain int; ``TypeError``/``ValueError`` if it cannot be a seed."""
+    seed = resolve_seed(seed)
+    if seed > MAX_SEED:
+        raise ValueError("seed must be between 0 and 2**32 - 1")
+    return seed
+
+
+def _draw_seed() -> int:
+    """A seed for a run that was given none, drawn from numpy's global generator.
+
+    Up to 0.3.0 an unseeded bootstrap used the global generator directly, so
+    ``np.random.seed(...)`` before the call made it repeatable. Drawing the
+    seed from the same generator keeps that, and the seed can be recorded.
+    """
+    return int(np.random.randint(0, 2 ** 32, dtype=np.uint32))
 
 
 class TaskType(Enum):
@@ -317,6 +343,14 @@ class MetricEvaluator:
         else:
             raise ValueError(f"Unknown task type: {task}. Use 'classification', 'regression', or 'detection'")
     
+    @staticmethod
+    def _task_name(task) -> str:
+        """The task as lower-case text; ``ValueError`` for an unknown task."""
+        task_str = task.value if isinstance(task, TaskType) else str(task).lower()
+        if task_str not in ('classification', 'regression', 'detection'):
+            raise ValueError(f"Unknown task type: {task}. Use 'classification', 'regression', or 'detection'")
+        return task_str
+
     def evaluate(self,
                  y_true: Optional[List[Union[int, float]]] = None,
                  y_pred: Optional[List[Union[int, float]]] = None,
@@ -430,14 +464,15 @@ class MetricEvaluator:
         """
 
         # Validate and normalize task type
-        task_str = task.value if isinstance(task, TaskType) else task.lower()
-        if task_str not in ['classification', 'regression', 'detection']:
-            raise ValueError(f"Unknown task type: {task}. Use 'classification', 'regression', or 'detection'")
+        task_str = self._task_name(task)
+        # evaluate_multiple() and evaluate_metric() call this method; they pass how
+        # many frames deeper they are, so warnings point at the user's line.
+        depth = kwargs.pop('_stacklevel', 0)
 
         if groups is not None or (task_str == 'regression' and metric in CONTINUOUS_ONLY_METRICS):
             return self._evaluate_with_groups(
                 y_true, y_pred, task_str, metric, method, confidence_level,
-                compute_ci, plot, pos_label, seed, groups, kwargs)
+                compute_ci, plot, pos_label, seed, groups, kwargs, depth)
         if method is None:
             method = DEFAULT_METHOD
 
@@ -534,23 +569,27 @@ class MetricEvaluator:
             raise ValueError("Pass seed= or random_state=, not both.")
         seed_used = None
         if seed is not None:
-            seed = resolve_seed(seed)
+            seed = _check_seed(seed)
         if is_bootstrap and compute_ci:
             if random_state is None:
-                seed_used = resolve_seed(seed)
+                seed_used = seed if seed is not None else _draw_seed()
                 kwargs['random_state'] = seed_used
             elif isinstance(random_state, (int, np.integer)) and not isinstance(random_state, (bool, np.bool_)):
                 seed_used = int(random_state)
 
         # Pass plot only when a plot is asked for, and only to metrics that can
         # draw one: the bootstrap helpers behind some metrics reject plot=.
-        if plot:
+        if plot and not compute_ci:
+            warnings.warn("plot=True draws the bootstrap distribution behind an interval; with "
+                          "compute_ci=False nothing is resampled, so no plot is drawn.",
+                          UserWarning, stacklevel=2 + depth)
+        elif plot:
             binary = set(np.unique(y_true)) | set(np.unique(y_pred)) <= {0, 1}
             if task_str == 'classification' and (
                     metric in self.no_plot_metrics
                     or (metric in self.binary_plot_only_metrics and not binary)):
                 warnings.warn(f"plot=True is not supported for {metric!r} with these labels; "
-                              "no plot is drawn.", UserWarning, stacklevel=2)
+                              "no plot is drawn.", UserWarning, stacklevel=2 + depth)
             else:
                 kwargs['plot'] = True
 
@@ -559,22 +598,38 @@ class MetricEvaluator:
         if takes_compute_ci:
             kwargs['compute_ci'] = compute_ci
 
+        # Without an interval nothing is resampled. The classification functions
+        # run their bootstrap whatever compute_ci says, so the value is taken
+        # from their formula path (the same value), or from scikit-learn for AUC.
+        value_only = not compute_ci and is_bootstrap and task_str == 'classification'
+        call_method = method
+        if value_only and metric != 'auc':
+            call_method = 'takahashi' if 'takahashi' in allowed else next(
+                m for m in allowed if not m.startswith('bootstrap'))
+            for name in ('n_resamples', 'random_state'):
+                kwargs.pop(name, None)
+
         # Call the metric function
         try:
-            result = metric_func(
-                y_true=y_true,
-                y_pred=y_pred,
-                confidence_level=confidence_level,
-                method=method,
-                **kwargs
-            )
+            if value_only and metric == 'auc':
+                result = sklearn.metrics.roc_auc_score(
+                    y_true, y_pred, **{k: kwargs[k] for k in ('average', 'multi_class', 'labels')
+                                       if k in kwargs})
+            else:
+                result = metric_func(
+                    y_true=y_true,
+                    y_pred=y_pred,
+                    confidence_level=confidence_level,
+                    method=call_method,
+                    **kwargs
+                )
         except Exception as e:
             raise RuntimeError(f"Error computing {metric} with method {method}: {str(e)}")
         return self._to_result(
             result, metric=metric, method=method, confidence_level=confidence_level,
             n=len(y_true), has_interval=compute_ci,
             n_resamples=kwargs.get('n_resamples') if is_bootstrap else None,
-            seed=seed_used)
+            seed=seed_used, depth=depth)
 
     def _check_groups_metric(self, task_str: str, metric: str) -> None:
         """Raise ``ValueError`` unless ``metric`` of this task accepts ``groups=``."""
@@ -598,7 +653,7 @@ class MetricEvaluator:
                 f"{list(GROUPS_REGRESSION_STATISTICS)}.")
 
     def _evaluate_with_groups(self, y_true, y_pred, task_str, metric, method, confidence_level,
-                              compute_ci, plot, pos_label, seed, groups, kwargs) -> CIResult:
+                              compute_ci, plot, pos_label, seed, groups, kwargs, depth=0) -> CIResult:
         """``evaluate()`` with ``groups=``: pass the call on to ``binary_metric_ci()``
         (classification) or ``continuous_stat_ci()`` (regression), which draw whole groups.
 
@@ -634,6 +689,9 @@ class MetricEvaluator:
         n_resamples = kwargs.pop('n_resamples', 9999)
         random_state = kwargs.pop('random_state', None)
         average = kwargs.pop('average', None) if classification else None
+        if not classification:
+            for name in SINGLE_METRIC_ARGUMENTS:
+                kwargs.pop(name, None)
         if average not in (None, 'binary'):
             raise ValueError(
                 f"average={average!r} is not supported with groups=: {metric!r} with groups= "
@@ -651,9 +709,13 @@ class MetricEvaluator:
                     f"random_state must be an integer {where} (or pass seed=); "
                     "a random generator object is not supported.")
             seed = int(random_state)
+        if seed is not None:
+            seed = _check_seed(seed)
+        elif compute_ci and method == DEFAULT_GROUPS_METHOD:
+            seed = _draw_seed()
 
         if classification:
-            # The same label rules as without groups: 0/1 labels, or pos_label.
+            # Binary labels: 0/1, or any two labels with pos_label.
             y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
         else:
             if pos_label is not None:
@@ -661,20 +723,31 @@ class MetricEvaluator:
             y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
             if y_true.ndim != 1 or y_true.shape != y_pred.shape:
                 raise ValueError("y_true and y_pred must be one-dimensional and of equal length")
+            # The same input rules as continuous_stat_ci(), checked before the
+            # subtraction: converting first would let text such as '1' through.
+            if y_true.dtype.kind not in 'iuf' or y_pred.dtype.kind not in 'iuf':
+                raise ValueError("y_true and y_pred must be numbers, not booleans or text")
             statistic = GROUPS_REGRESSION_STATISTICS[metric]
             errors = y_pred.astype(np.float64) - y_true.astype(np.float64)
+            if not np.isfinite(errors).all():
+                raise ValueError("y_true and y_pred must not contain missing or infinite values")
+        # Checked here for every method: 'wilson' and compute_ci=False do not
+        # resample, so nothing later would notice a groups array of the wrong length.
+        _, n_units = _unit_index(len(y_true), groups)
 
         if not compute_ci:
-            # The groups do not change the value; they are only checked.
-            _, n_units = _unit_index(len(y_true), groups)
+            # The groups do not change the value; nothing is resampled.
             n_groups = None if groups is None else n_units
             if classification:
                 counts = confusion_indicators(y_true, y_pred, 1).sum(axis=0)
                 value = binary_metrics_from_counts(counts[None, :], [metric])[0, 0]
+                codes = single_class_codes(y_true)
             else:
                 value = point_estimate(errors, statistic)
-            codes = [] if _optional_float(value) is not None else [ci_warnings.ZERO_DENOMINATOR]
-            ci_warnings.emit(codes, stacklevel=4)
+                codes = []
+            if _optional_float(value) is None:
+                codes.append(ci_warnings.ZERO_DENOMINATOR)
+            ci_warnings.emit(codes, stacklevel=4 + depth)
             return CIResult(
                 estimate=value, ci_lower=None, ci_upper=None, method=None,
                 confidence=confidence_level, n=len(y_true), warnings=codes, metric=metric,
@@ -694,21 +767,21 @@ class MetricEvaluator:
                     confidence=confidence_level)
                 result = dataclasses.replace(
                     result, metric=metric, extra={**result.extra, 'statistic': statistic})
-        ci_warnings.emit(result.warnings, stacklevel=4)
+        ci_warnings.emit(result.warnings, stacklevel=4 + depth)
         return result
 
     @staticmethod
     def _to_result(result, metric, method, confidence_level, n, has_interval,
-                   n_resamples, seed) -> CIResult:
+                   n_resamples, seed, depth=0) -> CIResult:
         """Wrap what a metric function returned into a :class:`CIResult`.
 
         ``result`` is ``(value, (lower, upper))``, with a plot path as a third
         item when a plot was saved. Without an interval it is the value alone,
         or the same tuple from a function that ignores ``compute_ci`` (for
         example ``roc_auc_score``); then only the value is used.
-        An undefined value gets ``ZERO_DENOMINATOR``; a defined value with an
-        undefined bound gets ``INTERVAL_UNDEFINED``. The codes are also emitted
-        as ``InferCIWarning``.
+        A value that is NaN or infinite gets ``VALUE_UNDEFINED``; a defined
+        value with an undefined bound gets ``INTERVAL_UNDEFINED``. The codes are
+        also emitted as ``InferCIWarning``.
         """
         extra = {}
         if not has_interval:
@@ -720,10 +793,10 @@ class MetricEvaluator:
                 extra['plot_path'] = result[2]
         codes = []
         if _optional_float(value) is None:
-            codes.append(ci_warnings.ZERO_DENOMINATOR)
+            codes.append(ci_warnings.VALUE_UNDEFINED)
         elif has_interval and (_optional_float(lower) is None or _optional_float(upper) is None):
             codes.append(ci_warnings.INTERVAL_UNDEFINED)
-        ci_warnings.emit(codes, stacklevel=4)
+        ci_warnings.emit(codes, stacklevel=4 + depth)
         return CIResult(
             estimate=value, ci_lower=lower, ci_upper=upper, method=method,
             confidence=confidence_level, n=n, n_resamples=n_resamples, seed=seed,
@@ -772,8 +845,8 @@ class MetricEvaluator:
         >>> for metric, (value, ci) in results.items():
         ...     print(f"{metric}: {value:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]")
         """
+        task_str = self._task_name(task)
         if groups is not None:
-            task_str = task.value if isinstance(task, TaskType) else task.lower()
             for metric in metrics:
                 self._check_groups_metric(task_str, metric)
         results = {}
@@ -789,6 +862,7 @@ class MetricEvaluator:
                 plot=plot,
                 seed=seed,
                 groups=groups,
+                _stacklevel=1,
                 **kwargs
             )
         return results
@@ -894,5 +968,6 @@ def evaluate_metric(y_true: List[Union[int, float]],
         plot=plot,
         seed=seed,
         groups=groups,
+        _stacklevel=1,
         **kwargs
     )
