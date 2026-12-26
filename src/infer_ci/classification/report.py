@@ -1,14 +1,18 @@
-""" Classification report similar to https://scikit-learn.org/stable/modules/generated/sklearn.metrics.classification_report.html
-"""
+"""Report table: precision, recall and F1 per class and averaged, each with its interval."""
 
-from typing import List, Dict, Optional
+from typing import Dict, List, Optional
 
-import pandas as pd
 import numpy as np
-from .takahashi_methods import precision_score, recall_score, f1_score
+import pandas as pd
+
+from .f1 import f1_score
+from .precision import precision_score
+from .recall import recall_score
+
 
 def round_tuple(t, decimals=3):
     return tuple(round(num, decimals) for num in t)
+
 
 def classification_report_with_ci(y_true: List[int], y_pred: List[int], 
                                   binary_method: str = 'wilson',

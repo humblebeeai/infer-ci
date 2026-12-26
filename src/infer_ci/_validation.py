@@ -1,0 +1,156 @@
+"""Input checks, written once and used by every metric.
+
+Labels, shapes, numbers, the confidence level, resample counts and seeds are
+checked here, so that the same input gets the same answer whichever function
+it is passed to.
+"""
+
+from typing import Any, List, Optional, Tuple, Union
+
+import numpy as np
+
+SeedLike = Optional[Union[int, np.integer]]
+
+
+MAX_SEED = 2 ** 32 - 1
+
+
+# --- labels ---
+
+def binarize_labels(y_true: List, y_pred: List, pos_label: Any = None) -> Tuple[np.ndarray, np.ndarray]:
+    """Map binary labels to 0/1, with ``pos_label`` as 1.
+
+    With ``pos_label=None`` (the default), the labels must be 0 and 1 and class 1
+    is positive, as before. Other labels, such as strings or ``{1, 2}``, need an
+    explicit ``pos_label``, so that two labels are never treated as binary by
+    accident.
+
+    With an explicit ``pos_label``, labels can be numbers, strings or booleans.
+    At most two distinct labels may appear across ``y_true`` and ``y_pred``. When
+    two labels appear, ``pos_label`` must be one of them; when only one label
+    appears, it is positive if it equals ``pos_label`` and negative otherwise.
+
+    Raises
+    ------
+    ValueError
+        If ``pos_label`` is None and a label is not 0 or 1, if more than two
+        labels appear, or if two labels appear and neither is ``pos_label``.
+    """
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+    labels = set(y_true.tolist()) | set(y_pred.tolist())
+    if pos_label is None:
+        if len(labels) > 2:
+            raise ValueError(
+                f"Labels must be binary values, but there are {len(labels)} classes: "
+                f"{sorted_labels(labels)}.")
+        if not labels <= {0, 1}:
+            raise ValueError(
+                "Labels must be binary values (0 or 1), or pass pos_label to choose the positive "
+                f"class; the labels are {sorted_labels(labels)}.")
+        return y_true.astype(int), y_pred.astype(int)
+    if len(labels) > 2:
+        raise ValueError(
+            f"This metric is supported only for binary classification, but the labels are {sorted_labels(labels)}.")
+    if len(labels) == 2 and pos_label not in labels:
+        raise ValueError(f"pos_label={pos_label!r} is not one of the labels {sorted_labels(labels)}.")
+    if y_true.size == 0 or y_pred.size == 0:
+        return y_true.astype(int), y_pred.astype(int)
+    to_binary = np.vectorize(lambda label: int(label == pos_label), otypes=[int])
+    return to_binary(y_true), to_binary(y_pred)
+
+
+def sorted_labels(labels) -> list:
+    """Labels in a stable order for error messages (mixed types sort by repr)."""
+    try:
+        return sorted(labels)
+    except TypeError:
+        return sorted(labels, key=repr)
+
+
+def check_binary(y_true, y_pred, pos_label) -> Tuple[np.ndarray, np.ndarray]:
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+    if y_true.ndim != 1 or y_true.shape != y_pred.shape:
+        raise ValueError("y_true and y_pred must be one-dimensional and of equal length")
+    if y_true.size == 0:
+        raise ValueError("y_true and y_pred must not be empty")
+    labels = np.unique(np.concatenate([y_true, y_pred])).tolist()
+    if len(labels) > 2:
+        raise ValueError(f"binary metrics need at most two labels, got {labels}")
+    if len(labels) == 2 and not any(label == pos_label for label in labels):
+        raise ValueError(f"pos_label={pos_label!r} is not one of the labels {labels}")
+    return y_true == pos_label, y_pred == pos_label
+
+
+# --- numbers ---
+
+def numeric_values(values) -> np.ndarray:
+    raw = np.asarray(values)
+    # True/False or text are not numbers here: float(True) would silently be 1.0.
+    # A list like [1.0, True] already becomes float64 in numpy, so check its items.
+    items = raw.ravel() if raw.dtype.kind == "O" else (
+        values if isinstance(values, (list, tuple)) else ())
+    if raw.dtype.kind in "bUSa" or any(
+            isinstance(v, (bool, np.bool_, str, bytes)) for v in items):
+        raise ValueError("values must be numbers, not booleans or text")
+    try:
+        x = raw.astype(np.float64)
+    except (TypeError, ValueError):
+        raise ValueError("values must be numbers") from None
+    if x.ndim != 1:
+        raise ValueError("values must be one-dimensional")
+    if x.size and not np.isfinite(x).all():
+        raise ValueError("values must not contain missing or infinite values")
+    return x
+
+
+# --- confidence level and resample counts ---
+
+def check_confidence(confidence: float) -> None:
+    if not 0 < confidence < 1:
+        raise ValueError("confidence must be between 0 and 1")
+
+
+def _is_count(value) -> bool:
+    """A positive integer that is not a bool (``True`` is an int in Python)."""
+    return (isinstance(value, (int, np.integer))
+            and not isinstance(value, (bool, np.bool_)) and value >= 1)
+
+
+def check_counts(n_resamples: int, chunk_size: Optional[int]) -> None:
+    if not _is_count(n_resamples):
+        raise ValueError("n_resamples must be a positive integer")
+    if chunk_size is not None and not _is_count(chunk_size):
+        raise ValueError("chunk_size must be a positive integer or None")
+
+
+# --- seeds ---
+
+def resolve_seed(seed: SeedLike = None) -> int:
+    """Return a concrete integer seed; with ``None``, draw a fresh one below 2**32."""
+    if seed is None:
+        return int(np.random.SeedSequence().generate_state(1, np.uint32)[0])
+    if isinstance(seed, (bool, np.bool_)) or not isinstance(seed, (int, np.integer)):
+        raise TypeError(f"seed must be an int or None, got {type(seed).__name__}")
+    if seed < 0:
+        raise ValueError("seed must be non-negative")
+    return int(seed)
+
+
+def check_seed(seed) -> int:
+    """A seed= value as a plain int; ``TypeError``/``ValueError`` if it cannot be a seed."""
+    seed = resolve_seed(seed)
+    if seed > MAX_SEED:
+        raise ValueError("seed must be between 0 and 2**32 - 1")
+    return seed
+
+
+def draw_seed() -> int:
+    """A seed for a run that was given none, drawn from numpy's global generator.
+
+    Up to 0.3.0 an unseeded bootstrap used the global generator directly, so
+    ``np.random.seed(...)`` before the call made it repeatable. Drawing the
+    seed from the same generator keeps that, and the seed can be recorded.
+    """
+    return int(np.random.randint(0, 2 ** 32, dtype=np.uint32))

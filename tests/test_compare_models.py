@@ -7,12 +7,9 @@ import pytest
 from sklearn import metrics as skm
 
 from infer_ci import ComparisonResult, InferCIWarning, compare_models
-from infer_ci.bootstrap_engine import (
-    binary_metrics_from_counts,
-    bootstrap_binary_metric,
-    iter_resample_indices,
-    percentile_interval,
-)
+from infer_ci.classification._formulas import binary_metrics_from_counts
+from infer_ci.classification.grouped import bootstrap_binary_metric
+from infer_ci.intervals.bootstrap import iter_resample_indices, percentile_interval
 from infer_ci.ci_warnings import LOW_VALID_RESAMPLES, SINGLE_CLASS, ZERO_DENOMINATOR
 
 METRICS = ("accuracy", "precision", "recall", "f1")

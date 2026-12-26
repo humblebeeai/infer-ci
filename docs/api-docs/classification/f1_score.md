@@ -4,7 +4,7 @@ Compute the F1 score with a confidence interval.
 
 [한국어](f1_score.ko.md)
 
-::: infer_ci.takahashi_methods.f1_score
+::: infer_ci.classification.f1.f1_score
     options:
       show_root_heading: true
       show_source: true

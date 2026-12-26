@@ -12,109 +12,42 @@ from typing import List, Union, Tuple, Optional, Dict, Any, Sequence
 import numpy as np
 import sklearn.metrics
 from enum import Enum
-import os
-from datetime import datetime
 
-# Import classification metrics
-from .binary_metrics import (
-    accuracy_score, ppv_score, npv_score, tnr_score, tpr_score, fpr_score, proportion_conf_methods, jaccard_score
-)
-from .takahashi_methods import precision_score, recall_score, f1_score
-from .utils import binarize_labels
 from . import ci_warnings
-from .bootstrap_engine import (
-    _unit_index, binary_metrics_from_counts, confusion_indicators, resolve_seed)
-from .continuous_stats import continuous_stat_ci, point_estimate
-from .grouped_metrics import binary_metric_ci
+from .classification import (
+    accuracy_score, ppv_score, npv_score, tnr_score, tpr_score, fpr_score, jaccard_score,
+    precision_score, recall_score, f1_score, roc_auc_score, binary_metric_ci,
+)
+from .classification._formulas import binary_metrics_from_counts, confusion_indicators
+from .regression import mae, mse, rmse, r2_score, mape, iou, continuous_stat_ci
+from .regression.continuous import point_estimate
+from .detection import map, map50, precision, recall
+from .intervals.bootstrap import unit_index
+from ._registry import (
+    CLASSIFICATION_METHODS, DEFAULT_GROUPS_METHOD, DEFAULT_METHOD, DETECTION_METHODS,
+    REGRESSION_METHODS, metrics_for)
 from .result import CIResult, _optional_float, single_class_codes
-from .auc import roc_auc_score
-
-# Import regression metrics
-from .regression_metrics import (
-    mae, mse, rmse, r2_score, mape, iou, regression_conf_methods,
-    med_abs_err, mean_bia_dev, huber_loss, exp_var_score,
-    sym_mean_abs_per_error, rmse_log, adjusted_r2_score
-)
-
-# Import detection metrics
-from .object_detection_metrics import (
-    map, map50, precision, recall
-)
+from ._validation import check_seed, draw_seed, binarize_labels, resolve_seed
 
 
 #: Metrics that accept ``groups=`` in ``evaluate()``. Classification metrics go to
 #: ``binary_metric_ci()``; regression metrics go to ``continuous_stat_ci()`` on
-#: ``y_pred - y_true``, with the statistic named here.
-GROUPS_CLASSIFICATION_METRICS = (
-    'accuracy', 'precision', 'recall', 'specificity', 'npv', 'fpr', 'f1', 'jaccard')
+#: the errors ``y_pred - y_true``, with the statistic named here.
+GROUPS_CLASSIFICATION_METRICS = tuple(
+    m.name for m in metrics_for('classification').values() if m.groups)
 GROUPS_REGRESSION_STATISTICS = {
-    'mae': 'mean_abs',
-    'mean_bia_dev': 'mean',
-    'med_abs_err': 'median_abs',
-    'p95_abs_err': 'p95_abs',
-    'median_err': 'median',
-}
+    m.name: m.groups for m in metrics_for('regression').values() if m.groups}
 #: Regression metrics that exist only as a statistic of ``continuous_stat_ci()``.
 #: ``evaluate()`` always passes them on to it, with or without ``groups=``, so
 #: their only method is ``bootstrap_percentile``.
-CONTINUOUS_ONLY_METRICS = ('p95_abs_err', 'median_err')
-#: The method used when ``method`` is not given.
-DEFAULT_METHOD = 'bootstrap_bca'
-DEFAULT_GROUPS_METHOD = 'bootstrap_percentile'
+CONTINUOUS_ONLY_METRICS = tuple(
+    m.name for m in metrics_for('regression').values() if m.percentile_only)
 
 
-def _continuous_metric(statistic: str):
-    """A function with the signature of the regression metric functions for a
-    statistic of ``continuous_stat_ci()`` on ``y_pred - y_true``.
-
-    It keeps every entry of ``MetricEvaluator.regression_metrics`` callable in
-    the same way. ``evaluate()`` does not use it; it calls
-    ``continuous_stat_ci()`` and keeps the whole result.
-    """
-    def metric(y_true, y_pred, confidence_level: float = 0.95,
-               method: str = DEFAULT_GROUPS_METHOD, compute_ci: bool = True, **kwargs):
-        if method != DEFAULT_GROUPS_METHOD:
-            raise ValueError(
-                f"method={method!r} is not supported for this metric. Available: {DEFAULT_GROUPS_METHOD}.")
-        errors = np.asarray(y_pred, dtype=np.float64) - np.asarray(y_true, dtype=np.float64)
-        if not compute_ci:
-            return point_estimate(errors, statistic)
-        seed = kwargs.pop('seed', None)
-        random_state = kwargs.pop('random_state', None)
-        result = continuous_stat_ci(
-            errors, statistic, n_resamples=kwargs.pop('n_resamples', 9999),
-            seed=seed if seed is not None else random_state, confidence=confidence_level)
-        nan = float('nan')
-        return (result.estimate,
-                (nan if result.ci_lower is None else result.ci_lower,
-                 nan if result.ci_upper is None else result.ci_upper))
-    metric.__name__ = metric.__qualname__ = f"{statistic}_of_errors"
-    return metric
-
-
-MAX_SEED = 2 ** 32 - 1
 # Arguments that belong to one regression metric (adjusted_r2_score, huber_loss).
 # The other regression metrics ignore them, so that one call or loop can cover
 # every metric.
 SINGLE_METRIC_ARGUMENTS = ('num_features', 'delta')
-
-
-def _check_seed(seed) -> int:
-    """A seed= value as a plain int; ``TypeError``/``ValueError`` if it cannot be a seed."""
-    seed = resolve_seed(seed)
-    if seed > MAX_SEED:
-        raise ValueError("seed must be between 0 and 2**32 - 1")
-    return seed
-
-
-def _draw_seed() -> int:
-    """A seed for a run that was given none, drawn from numpy's global generator.
-
-    Up to 0.3.0 an unseeded bootstrap used the global generator directly, so
-    ``np.random.seed(...)`` before the call made it repeatable. Drawing the
-    seed from the same generator keeps that, and the seed can be recorded.
-    """
-    return int(np.random.randint(0, 2 ** 32, dtype=np.uint32))
 
 
 class TaskType(Enum):
@@ -201,72 +134,32 @@ class MetricEvaluator:
     def __init__(self):
         """Initialize the MetricEvaluator with available metrics and methods."""
         
-        # Classification metrics mapping
-        self.classification_metrics = {
-            'accuracy': accuracy_score,
-            'precision': ppv_score,  # Positive Predictive Value
-            'recall': tpr_score,     # True Positive Rate / Sensitivity
-            'specificity': tnr_score, # True Negative Rate
-            'npv': npv_score,        # Negative Predictive Value
-            'fpr': fpr_score,        # False Positive Rate
-            'f1': f1_score,          # F1 Score (Takahashi method)
-            'precision_takahashi': precision_score,  # Takahashi precision
-            'recall_takahashi': recall_score,        # Takahashi recall
-            'auc': roc_auc_score,    # ROC AUC Score
-            'jaccard': jaccard_score  # Jaccard Score
-        }
-        
+        classification = metrics_for('classification')
+        regression = metrics_for('regression')
+        detection = metrics_for('detection')
+
+        # Metric name -> function, for each task
+        self.classification_metrics = {name: m.function for name, m in classification.items()}
+        self.regression_metrics = {name: m.function for name, m in regression.items()}
+        self.detection_metrics = {name: m.function for name, m in detection.items()}
+
         # Binary metrics that take pos_label directly, and binary-capable metrics
         # whose labels evaluate() maps to 0/1 when pos_label is given.
-        self.pos_label_metrics = ('precision', 'recall', 'specificity', 'npv', 'fpr', 'jaccard')
-        self.binarized_metrics = ('f1', 'precision_takahashi', 'recall_takahashi')
+        self.pos_label_metrics = tuple(n for n, m in classification.items() if m.pos_label == 'function')
+        self.binarized_metrics = tuple(n for n, m in classification.items() if m.pos_label == 'binarize')
 
-        # Regression metrics mapping
-        self.regression_metrics = {
-            'mae': mae,           # Mean Absolute Error
-            'mse': mse,           # Mean Squared Error
-            'rmse': rmse,         # Root Mean Squared Error
-            'r2': r2_score,       # Coefficient of Determination
-            'mape': mape,         # Mean Absolute Percentage Error
-            'iou': iou,           # Intersection over Union
-            'med_abs_err': med_abs_err,                        # Median Absolute Error
-            'mean_bia_dev': mean_bia_dev,                      # Mean Bias Deviation
-            'huber_loss': huber_loss,                          # Huber Loss (pass delta=...)
-            'exp_var_score': exp_var_score,                    # Explained Variance Score
-            'sym_mean_abs_per_error': sym_mean_abs_per_error,  # Symmetric MAPE
-            'rmse_log': rmse_log,                              # Root Mean Squared Log Error
-            'adjusted_r2_score': adjusted_r2_score,            # Adjusted R² (pass num_features=...)
-            # Statistics of continuous_stat_ci() on y_pred - y_true (percentile bootstrap only)
-            'p95_abs_err': _continuous_metric('p95_abs'),      # 95th percentile of the absolute error
-            'median_err': _continuous_metric('median'),        # Median error, with its sign
-        }
+        # Available methods for each task type, and for the classification
+        # metrics that accept another set than the task's.
+        self.classification_methods = list(CLASSIFICATION_METHODS)
+        self.metric_methods = {n: list(m.methods) for n, m in classification.items()
+                               if m.methods != CLASSIFICATION_METHODS}
+        self.regression_methods = list(REGRESSION_METHODS)
+        self.detection_methods = list(DETECTION_METHODS)
 
-        # Detection metrics mapping
-        self.detection_metrics = {
-            'map': map,               # mAP@0.5:0.95 with CI
-            'map50': map50,           # mAP@0.5 with CI
-            'precision': precision,   # Precision with CI
-            'recall': recall          # Recall with CI
-        }
-
-        # Available methods for each task type
-        self.classification_methods = proportion_conf_methods + ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic']
-        # Methods that only some classification metrics support, and metrics that
-        # accept only some of the methods above.
-        bootstrap = ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic']
-        self.metric_methods = {
-            'f1': self.classification_methods + ['takahashi'],
-            'precision_takahashi': self.classification_methods + ['takahashi'],
-            'recall_takahashi': self.classification_methods + ['takahashi'],
-            'auc': ['delong'] + bootstrap,
-        }
         # Metrics whose functions cannot draw a plot (always, or with 3+ classes).
-        self.no_plot_metrics = ('f1', 'auc')
-        self.binary_plot_only_metrics = ('precision_takahashi', 'recall_takahashi')
-        self.regression_methods = regression_conf_methods
-        # Detection uses bootstrap methods
-        self.detection_methods = ['bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic']
-        
+        self.no_plot_metrics = tuple(n for n, m in classification.items() if m.plot == 'never')
+        self.binary_plot_only_metrics = tuple(n for n, m in classification.items() if m.plot == 'binary')
+
         # Expose individual metric functions as instance methods
         # Classification metrics
         self.accuracy_score = accuracy_score
@@ -569,10 +462,10 @@ class MetricEvaluator:
             raise ValueError("Pass seed= or random_state=, not both.")
         seed_used = None
         if seed is not None:
-            seed = _check_seed(seed)
+            seed = check_seed(seed)
         if is_bootstrap and compute_ci:
             if random_state is None:
-                seed_used = seed if seed is not None else _draw_seed()
+                seed_used = seed if seed is not None else draw_seed()
                 kwargs['random_state'] = seed_used
             elif isinstance(random_state, (int, np.integer)) and not isinstance(random_state, (bool, np.bool_)):
                 seed_used = int(random_state)
@@ -710,9 +603,9 @@ class MetricEvaluator:
                     "a random generator object is not supported.")
             seed = int(random_state)
         if seed is not None:
-            seed = _check_seed(seed)
+            seed = check_seed(seed)
         elif compute_ci and method == DEFAULT_GROUPS_METHOD:
-            seed = _draw_seed()
+            seed = draw_seed()
 
         if classification:
             # Binary labels: 0/1, or any two labels with pos_label.
@@ -733,7 +626,7 @@ class MetricEvaluator:
                 raise ValueError("y_true and y_pred must not contain missing or infinite values")
         # Checked here for every method: 'wilson' and compute_ci=False do not
         # resample, so nothing later would notice a groups array of the wrong length.
-        _, n_units = _unit_index(len(y_true), groups)
+        _, n_units = unit_index(len(y_true), groups)
 
         if not compute_ci:
             # The groups do not change the value; nothing is resampled.

@@ -15,7 +15,7 @@ import numpy as np
 from sklearn.metrics import f1_score
 
 from infer_ci import bootstrap_ci
-from infer_ci.bootstrap_engine import bootstrap_binary_metrics
+from infer_ci.classification.grouped import bootstrap_binary_metrics
 
 
 def main() -> None:

@@ -18,7 +18,7 @@ from contextlib import contextmanager
 import numpy as np
 
 import infer_ci.comparison as _comparison
-import infer_ci.verification as _verification
+import infer_ci.verification.rates as _verification
 
 BINS = 40  # as in infer.web
 _LOCK = threading.Lock()

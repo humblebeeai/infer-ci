@@ -28,8 +28,8 @@ import pandas as pd
 from scipy.stats import norm
 
 import infer_ci
-from infer_ci.bootstrap_engine import bootstrap_binary_metrics
-from infer_ci.verification import verification_rate_ci
+from infer_ci.classification.grouped import bootstrap_binary_metrics
+from infer_ci.verification.rates import verification_rate_ci
 
 BASE_SEED = 86
 CONFIDENCE = 0.95

@@ -57,9 +57,13 @@ def test_huber_delta_is_passed_through():
 
 
 def test_every_exported_regression_metric_is_registered():
-    from infer_ci import regression_metrics as module
+    from infer_ci import regression as module
+    # the metric functions of the module: defined there, and taking y_true and y_pred
     exported = {name for name in infer_ci.__all__
-                if callable(getattr(module, name, None))}
+                if inspect.isfunction(getattr(module, name, None))
+                and getattr(module, name).__module__.startswith(module.__name__ + '.')
+                and 'y_pred' in inspect.signature(getattr(module, name)).parameters}
+    assert len(exported) == 13
     registered = set(MetricEvaluator().regression_metrics.values())
     missing = sorted(name for name in exported
                      if getattr(module, name) not in registered)

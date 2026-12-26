@@ -2,7 +2,7 @@
 
 Compute Mean Absolute Error (MAE) with confidence intervals.
 
-::: infer_ci.regression_metrics.mae
+::: infer_ci.regression.mean_absolute_error.mae
     options:
       show_root_heading: true
       show_source: true

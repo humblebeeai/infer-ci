@@ -23,19 +23,17 @@ from typing import Optional
 
 import numpy as np
 
-from . import ci_warnings
-from .bootstrap_engine import (
+from .. import ci_warnings
+from ..intervals.bootstrap import (
     BootstrapResult,
-    _check_confidence,
-    _check_counts,
-    _unit_index,
+    unit_index,
     iter_resample_indices,
     percentile_interval,
     resolve_chunk_size,
-    resolve_seed,
     unit_counts,
 )
-from .result import CIResult, ci_result_from_bootstrap
+from .._validation import check_confidence, check_counts, resolve_seed
+from ..result import CIResult, ci_result_from_bootstrap
 
 RATES = ("FMR", "FNMR")
 
@@ -80,7 +78,7 @@ def _prepare(pairs_df, threshold, key_a, key_b, score_col, same_col):
         raise ValueError(f"threshold must be a finite number, got {threshold!r}")
     same = _same_person_flags(same, same_col)
 
-    person, n_persons = _unit_index(2 * n, np.concatenate([a, b]))
+    person, n_persons = unit_index(2 * n, np.concatenate([a, b]))
     a_idx, b_idx = person[:n], person[n:]
     conflict = np.flatnonzero(same != (a_idx == b_idx))
     if conflict.size:
@@ -175,8 +173,8 @@ def verification_rate_ci(pairs_df,
     rate_name = str(rate).upper()
     if rate_name not in RATES:
         raise ValueError(f"rate must be one of {list(RATES)}, got {rate!r}")
-    _check_confidence(confidence)
-    _check_counts(n_resamples, chunk_size)
+    check_confidence(confidence)
+    check_counts(n_resamples, chunk_size)
     if not 0 <= min_valid_ratio <= 1:
         raise ValueError("min_valid_ratio must be between 0 and 1")
     a_idx, b_idx, same, scores, n_table_persons = _prepare(

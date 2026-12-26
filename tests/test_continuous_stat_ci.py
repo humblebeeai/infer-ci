@@ -7,8 +7,9 @@ import pandas as pd
 import pytest
 
 from infer_ci import continuous_stat_ci, mae, mean_bia_dev
-from infer_ci.bootstrap_engine import _resample_counts, _unit_index, percentile_interval
-from infer_ci.continuous_stats import STATISTICS, _weighted_quantile
+from infer_ci.intervals.bootstrap import resample_counts, unit_index, percentile_interval
+from infer_ci.regression._formulas import STATISTICS
+from infer_ci.regression.continuous import _weighted_quantile
 
 
 def quiet(*args, **kwargs):
@@ -24,10 +25,10 @@ def reference(values, statistic, groups, n_resamples, seed, confidence=0.95):
     use_abs, q = STATISTICS[statistic]
     if use_abs:
         x = np.abs(x)
-    row_unit, n_units = _unit_index(len(x), groups)
+    row_unit, n_units = unit_index(len(x), groups)
     members = [np.flatnonzero(row_unit == u) for u in range(n_units)]
     dist = []
-    for draws in _resample_counts(n_units, n_resamples, seed, 64, False):
+    for draws in resample_counts(n_units, n_resamples, seed, 64, False):
         for counts in draws:
             rows = np.concatenate([np.repeat(members[u], int(c)) for u, c in enumerate(counts)])
             sample = x[rows]

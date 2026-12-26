@@ -7,12 +7,8 @@ import pytest
 
 import infer_ci
 from infer_ci import CIResult, InferCIWarning, WARNING_CODES
-from infer_ci.bootstrap_engine import (
-    BootstrapResult,
-    bootstrap_binary_metric,
-    bootstrap_binary_metrics,
-    bootstrap_weighted,
-)
+from infer_ci.intervals.bootstrap import BootstrapResult, bootstrap_weighted
+from infer_ci.classification.grouped import bootstrap_binary_metric, bootstrap_binary_metrics
 from infer_ci.ci_warnings import (
     LOW_VALID_RESAMPLES,
     SINGLE_CLASS,

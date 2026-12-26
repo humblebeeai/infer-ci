@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from infer_ci.utils import binarize_labels
+from infer_ci._validation import binarize_labels
 
 
 # --- binarize_labels -------------------------------------------------------
@@ -57,7 +57,7 @@ def test_binarize_rejects_pos_label_not_in_two_labels():
 # --- pos_label in the binary metric functions -------------------------------
 
 from infer_ci import ppv_score, npv_score, tpr_score, fpr_score, tnr_score  # noqa: E402
-from infer_ci.binary_metrics import jaccard_score  # noqa: E402
+from infer_ci.classification.jaccard import jaccard_score  # noqa: E402
 
 BINARY_FUNCS = [ppv_score, npv_score, tpr_score, fpr_score, tnr_score, jaccard_score]
 Y_TRUE = [0, 1, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]

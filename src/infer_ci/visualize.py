@@ -4,7 +4,7 @@ import os
 import numpy as np
 from datetime import datetime
 from typing import Tuple, Union, List, Optional, Callable
-from .methods import bootstrap_ci
+from .intervals.bootstrap import bootstrap_ci
 
 
 def _pyplot():

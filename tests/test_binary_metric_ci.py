@@ -8,9 +8,9 @@ import pytest
 from statsmodels.stats.proportion import proportion_confint
 
 from infer_ci import InferCIWarning, binary_metric_ci
-from infer_ci.binary_metrics import jaccard_score
-from infer_ci.bootstrap_engine import (
-    QUANTILE_METHOD, _resample_counts, bootstrap_binary_metric, resolve_chunk_size)
+from infer_ci.classification.jaccard import jaccard_score
+from infer_ci.intervals.bootstrap import QUANTILE_METHOD, resample_counts, resolve_chunk_size
+from infer_ci.classification.grouped import bootstrap_binary_metric
 from infer_ci.ci_warnings import LOW_VALID_RESAMPLES, SINGLE_PERSON, ZERO_DENOMINATOR
 
 # Attendance rows: one row per expected or recorded event.
@@ -65,7 +65,7 @@ def test_three_person_case_matches_exact_fractions():
 
     # Per-person (tp, fp, fn), then the first resample's draw counts per person
     per_person = {"A": (2, 0, 1), "B": (1, 1, 0), "C": (0, 0, 1)}
-    draws = next(_resample_counts(3, 50, 3, resolve_chunk_size(None, 3), False))[0]
+    draws = next(resample_counts(3, 50, 3, resolve_chunk_size(None, 3), False))[0]
     tp, fp, fn = (sum(int(d) * per_person[p][i] for d, p in zip(draws, "ABC")) for i in range(3))
     expected = Fraction(tp, tp + fp + fn) if tp + fp + fn else None
     got = boot.distribution[0]
@@ -119,7 +119,7 @@ def reference_person_level(y_true, y_pred, groups, n_resamples, seed, confidence
     total = [sum(c[i] for c in counts.values()) for i in range(3)]
     estimate = total[0] / sum(total) if sum(total) else None
     values = []
-    for chunk in _resample_counts(len(ids), n_resamples, seed,
+    for chunk in resample_counts(len(ids), n_resamples, seed,
                                   resolve_chunk_size(None, len(ids)), False):
         for draws in chunk:
             tp = fp = fn = 0

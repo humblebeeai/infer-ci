@@ -5,15 +5,14 @@ import pytest
 from sklearn import metrics as skm
 
 from infer_ci import bootstrap_ci
-from infer_ci.bootstrap_engine import (
-    bootstrap_binary_metric,
-    bootstrap_binary_metrics,
+from infer_ci.classification.grouped import bootstrap_binary_metric, bootstrap_binary_metrics
+from infer_ci.intervals.bootstrap import (
     bootstrap_weighted,
     iter_resample_indices,
     iter_resample_weights,
     percentile_interval,
-    resolve_seed,
 )
+from infer_ci._validation import resolve_seed
 
 SKLEARN = {
     "accuracy": skm.accuracy_score,
@@ -226,7 +225,10 @@ def test_grouped_binary_path_matches_row_weight_path():
     names = list(fast)
 
     def stat(weights):
-        from infer_ci.bootstrap_engine import binary_metrics_from_counts, confusion_indicators
+        from infer_ci.classification._formulas import (
+            binary_metrics_from_counts,
+            confusion_indicators,
+        )
         return binary_metrics_from_counts(weights @ confusion_indicators(y, p), names)
 
     est, dist, _ = bootstrap_weighted(stat, 300, n_resamples=500, seed=4, groups=groups)

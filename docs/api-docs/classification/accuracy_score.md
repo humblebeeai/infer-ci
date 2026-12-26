@@ -2,7 +2,7 @@
 
 Compute classification accuracy with confidence intervals.
 
-::: infer_ci.binary_metrics.accuracy_score
+::: infer_ci.classification.accuracy.accuracy_score
     options:
       show_root_heading: true
       show_source: true

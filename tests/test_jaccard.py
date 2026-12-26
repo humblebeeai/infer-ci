@@ -1,7 +1,7 @@
 import pytest
 import numpy as np
 from sklearn.metrics import jaccard_score as sklearn_jaccard
-from infer_ci.binary_metrics import jaccard_score
+from infer_ci.classification.jaccard import jaccard_score
 from infer_ci.evaluator import MetricEvaluator
 
 

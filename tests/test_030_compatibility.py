@@ -9,6 +9,7 @@ import copy
 import dataclasses
 import json
 import pickle
+import sys
 import time
 import warnings
 
@@ -53,7 +54,9 @@ def test_compute_ci_false_does_not_resample(metric, monkeypatch):
         raise AssertionError("the bootstrap ran although compute_ci=False")
     import scipy.stats
     monkeypatch.setattr(scipy.stats, "bootstrap", no_bootstrap)
-    monkeypatch.setattr(infer_ci.methods, "bootstrap_ci", no_bootstrap)
+    for name, module in list(sys.modules.items()):       # every module that holds the function
+        if name.startswith("infer_ci") and hasattr(module, "bootstrap_ci"):
+            monkeypatch.setattr(module, "bootstrap_ci", no_bootstrap)
     y_pred = SCORE if metric == "auc" else P_BIN
     result = EV.evaluate(Y_BIN, y_pred, task="classification", metric=metric, compute_ci=False)
     assert (result.ci_lower, result.ci_upper, result.method, result.seed) == (None, None, None, None)
