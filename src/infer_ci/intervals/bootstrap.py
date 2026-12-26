@@ -167,16 +167,27 @@ def bootstrap_ci(y_true: List[int],
         return_samples = True
 
     indices = (np.arange(len(y_true)), )
-    # scipy's own warnings are recorded: when undefined resamples are dropped
-    # below, they describe an interval that is not returned.
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        bootstrap_res = bootstrap(indices,
-                                  statistic=statistic,
-                                  n_resamples=n_resamples,
-                                  confidence_level=confidence_level,
-                                  method=method.split('bootstrap_')[1],
-                                  random_state=random_state)
+    def run_scipy():
+        return bootstrap(indices,
+                         statistic=statistic,
+                         n_resamples=n_resamples,
+                         confidence_level=confidence_level,
+                         method=method.split('bootstrap_')[1],
+                         random_state=random_state)
+
+    caught = []
+    if drop_undefined:
+        # The warnings are recorded: when undefined resamples are dropped below,
+        # scipy's describe an interval that is not returned.
+        try:
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                bootstrap_res = run_scipy()
+        except Exception:
+            _emit_recorded(caught)
+            raise
+    else:
+        bootstrap_res = run_scipy()
 
     pbar.close()
 
@@ -199,8 +210,7 @@ def bootstrap_ci(y_true: List[int],
         if return_samples:
             return ResampledTuple((result, ci, valid), distribution.size, valid.size)
         return ResampledTuple((result, ci), distribution.size, valid.size)
-    for item in caught:
-        warnings.warn_explicit(item.message, item.category, item.filename, item.lineno)
+    _emit_recorded(caught)
     ci = bootstrap_res.confidence_interval.low, bootstrap_res.confidence_interval.high
 
     if return_samples:
@@ -209,6 +219,14 @@ def bootstrap_ci(y_true: List[int],
         return result, ci, bootstrap_samples
     else:
         return result, ci
+
+
+def _emit_recorded(caught) -> None:
+    """Emit recorded warnings again, each repeated one once under Python's default filter."""
+    registry = {}
+    for item in caught:
+        warnings.warn_explicit(item.message, item.category, item.filename, item.lineno,
+                               registry=registry)
 
 
 class ResampledTuple(tuple):

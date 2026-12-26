@@ -260,6 +260,25 @@ def test_a_resampled_tuple_is_a_tuple_and_survives_pickle():
     assert copy == result and (copy.n_resamples, copy.n_valid) == (100, 97)
 
 
+@pytest.mark.parametrize("drop_undefined", [False, True])
+def test_a_warning_is_not_lost_when_the_metric_raises(drop_undefined):
+    def failing(a, b):
+        warnings.warn("said before the error", RuntimeWarning)
+        raise ValueError("the error")
+    with pytest.warns(RuntimeWarning, match="said before the error"):
+        with pytest.raises(ValueError, match="the error"):
+            bootstrap_ci(Y, P, failing, n_resamples=20, random_state=1, show_progress=False,
+                         drop_undefined=drop_undefined)
+
+
+def test_a_warning_from_every_resample_is_shown_once():
+    # log1p(-3) is undefined, and most resamples hold that row
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("default")
+        infer_ci.rmse_log([1.0, 2, 3, 4, 5, -3], [1.0, 2, 3, 4, 6, 2], **BOOT)
+    assert 1 <= len([w for w in caught if "log1p" in str(w.message)]) <= 2
+
+
 # --- columns ---------------------------------------------------------------------
 
 METRICS = ["mae", "mse", "rmse", "r2_score", "mape", "exp_var_score", "med_abs_err",
