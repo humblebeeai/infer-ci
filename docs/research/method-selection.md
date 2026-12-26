@@ -307,12 +307,12 @@ Tests: `test_compare_models_groups_widen_interval` and
   undefined (for example a resample with no positives). Then the grouped
   functions return no interval with `LOW_VALID_RESAMPLES`. `bootstrap_bca` also
   runs a jackknife over all rows, which is slow for large data.
-- **Older functions do not return warning codes.** The tuple-returning functions
-  (`ppv_score`, `npv_score`, `f1_score`, …) do not use the warning codes below.
-  For a zero denominator, `ppv_score` and `tpr_score` raise a `ValueError`, while
-  `npv_score`, `fpr_score` and `tnr_score` still return 0.0 with a `NaN` interval
-  and a `FutureWarning`; in a later release they will return `None` with
-  `ZERO_DENOMINATOR`.
+- **A zero denominator differs between the direct functions.** `ppv_score` and
+  `tpr_score` raise a `ValueError`. `npv_score`, `fpr_score` and `tnr_score`
+  return a result with no value (`estimate` is `None`, NaN in the tuple) and the
+  code `ZERO_DENOMINATOR`. Other direct functions (`f1_score`, `mae`, …) return a
+  plain tuple without warning codes; call them through `evaluate()` to get the
+  codes.
 
 ## Warning codes
 
