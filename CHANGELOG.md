@@ -103,6 +103,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Documentation examples print what the page shows: the wrong outputs in the README, Quick Start, `MetricEvaluator`, `accuracy_score` and `mae` pages are corrected, and examples that raised an error run. The object detection guide imports `infer_ci`, not `confidenceinterval`.
 - `scripts/bump-version.sh` writes to `src/infer_ci/__version__.py`; it used a folder that does not exist. It stops with a message for a release candidate version.
 - The release workflow can be run again for a version that is already on TestPyPI: the upload skips it (INF-110).
+- Detection metrics match images and labels by file name. A label file without an image is skipped, but it shifted the labels of the images after it, which gave a wrong score or an `IndexError` (INF-123).
+- Detection metrics do not depend on the order of the predicted boxes. Boxes that were not sorted by confidence gave a score that was too low; the results of `model.predict()` that are already sorted do not change (INF-123).
 
 ## [0.3.0] - 2026-12-21
 

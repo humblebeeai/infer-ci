@@ -156,6 +156,46 @@ def test_same_random_state_gives_same_interval(dataset):
     assert first[1] == pytest.approx(second[1])
 
 
+METRICS = [map, map50, precision, recall]
+
+
+@pytest.mark.parametrize('metric', METRICS)
+@pytest.mark.parametrize('extra', ['aaa', 'img2b', 'zzz'])
+def test_label_file_without_image_changes_nothing(dataset, metric, extra):
+    # The loader skips this label file; the images after it must keep their own labels.
+    root, ground_truth = dataset
+    predictions = _imperfect_predictions(root, ground_truth)
+    expected = metric(str(root), predictions, **BOOTSTRAP)
+    (root / 'labels' / f'{extra}.txt').write_text('0 0.1 0.1 0.05 0.05\n')
+    assert metric(str(root), predictions, **BOOTSTRAP) == expected
+
+
+def test_prediction_of_a_skipped_label_file_is_left_out(dataset, capsys):
+    root, ground_truth = dataset
+    predictions = _imperfect_predictions(root, ground_truth)
+    (root / 'images' / 'img3.png').unlink()
+    expected = recall(str(root), [p for p in predictions if Path(p.path).stem != 'img3'], compute_ci=False)
+    assert recall(str(root), predictions, compute_ci=False) == expected
+    assert 'img3: no img3.txt with a matching' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('metric', METRICS)
+def test_order_of_predicted_boxes_does_not_matter(dataset, metric):
+    root, ground_truth = dataset
+    rng = np.random.default_rng(0)
+    in_order, shuffled = [], []
+    for name, (cls, box) in ground_truth.items():
+        conf = np.sort(rng.random(4))[::-1]
+        # The right box, a second hit on it, a box in the wrong place, the other class.
+        boxes = np.array([box, np.add(box, 3), [0, 0, 30, 30], box], dtype=float)
+        classes = np.array([cls, cls, cls, 1 - cls])
+        path = root / 'images' / f'{name}.png'
+        order = rng.permutation(4)
+        in_order.append(_Result(path, boxes, conf, classes))
+        shuffled.append(_Result(path, boxes[order], conf[order], classes[order]))
+    assert metric(str(root), shuffled, **BOOTSTRAP) == metric(str(root), in_order, **BOOTSTRAP)
+
+
 def test_seed_is_random_state(dataset):
     root, ground_truth = dataset
     predictions = _imperfect_predictions(root, ground_truth)
