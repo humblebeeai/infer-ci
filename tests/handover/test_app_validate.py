@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 import yaml
 
-HANDOVER = Path(__file__).resolve().parents[1] / "handover"
+HANDOVER = Path(__file__).resolve().parents[2] / "handover"
 
 
 def _load(name, path):

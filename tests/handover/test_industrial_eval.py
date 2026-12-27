@@ -12,7 +12,7 @@ import pytest
 
 from infer_ci import compare_models
 
-DIR = Path(__file__).resolve().parents[1] / "handover" / "industrial"
+DIR = Path(__file__).resolve().parents[2] / "handover" / "industrial"
 FILES = ("industrial_eval.csv", "industrial_eval_synthetic_10k.csv", "industrial_models.json")
 COLUMNS = ["sample_id", "y_true", "pred_a", "pred_b"]
 

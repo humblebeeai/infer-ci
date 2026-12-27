@@ -4,4 +4,4 @@ title: License
 
 # ©️ License
 
-This project is licensed as the [**`LICENSE.md`**](https://github.com/humblebeeai/infer-ci/blob/main/LICENSE.txt) file for details.
+See the [**`LICENSE.txt`**](https://github.com/humblebeeai/infer-ci/blob/main/LICENSE.txt) file for details.

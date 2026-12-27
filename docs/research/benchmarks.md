@@ -80,7 +80,7 @@ python benchmarks/coverage_simulation.py --runs 1000 --n-resamples 1999 --out co
 
 The script is seeded (base seed 86), so the same arguments give the same
 results. It writes `runs.csv` (one row per run), `summary.csv` and `info.json`
-(versions, seeds and run time). `tests/test_coverage_simulation.py` checks that
+(versions, seeds and run time). `tests/package/test_coverage_simulation.py` checks that
 the data generators give the pre-registered true values.
 
 Environment of the results above: infer-ci 0.3.0rc1 (`dev` at `cb379d0`),

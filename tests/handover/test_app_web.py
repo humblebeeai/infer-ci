@@ -10,7 +10,7 @@ pytest.importorskip("fastapi")
 pytest.importorskip("multipart")
 from fastapi.testclient import TestClient  # noqa: E402
 
-HANDOVER = Path(__file__).resolve().parents[1] / "handover"
+HANDOVER = Path(__file__).resolve().parents[2] / "handover"
 sys.path.insert(0, str(HANDOVER / "app"))
 sys.path.insert(0, str(HANDOVER))
 

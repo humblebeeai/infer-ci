@@ -12,7 +12,7 @@ import pytest
 
 from infer_ci import verification_rate_ci
 
-FACE_DIR = Path(__file__).resolve().parents[1] / "handover" / "face"
+FACE_DIR = Path(__file__).resolve().parents[2] / "handover" / "face"
 FILES = ("face_pairs.csv", "face_threshold.json")
 
 

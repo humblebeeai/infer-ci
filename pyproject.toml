@@ -8,7 +8,7 @@ authors = [{ name = "HumbleBeeAI", email = "services@humblebee.ai" }]
 description = "Model evaluation and confidence interval validation"
 readme = "README.md"
 requires-python = ">=3.10,<4.0"
-keywords = ["infer-ci", "template", "module", "python", "package"]
+keywords = ["confidence-interval", "metrics", "model-evaluation", "machine-learning", "bootstrap", "statistics"]
 license-files = ["LICEN[CS]E*"]
 classifiers = [
 	"Development Status :: 4 - Beta",

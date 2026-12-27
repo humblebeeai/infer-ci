@@ -85,7 +85,7 @@ small samples and values near 0 or 1 [1]; it is kept for comparison only.
 ## Worked examples
 
 Each example below runs as written on the current `dev` branch. The outputs are
-checked by `tests/test_method_selection_examples.py`, so a code change that alters
+checked by `tests/package/test_method_selection_examples.py`, so a code change that alters
 them makes that test fail.
 
 ### Small samples
@@ -117,8 +117,8 @@ normal  recall=0.90  95% CI=[0.714, 1.000]
 - **Normal** (Wald) is too narrow at the bottom and runs past 1, so it is cut at
   1.000. Do not use it for small samples.
 
-Test: `test_small_sample_recall` in `tests/test_method_selection_examples.py`.
-Related: `tests/test_ci_bounds.py` checks that intervals stay inside [0, 1] for
+Test: `test_small_sample_recall` in `tests/package/test_method_selection_examples.py`.
+Related: `tests/intervals/test_ci_bounds.py` checks that intervals stay inside [0, 1] for
 small counts (`test_small_event_window_regression`, `test_clip_near_one`).
 
 ### Class imbalance
@@ -166,9 +166,9 @@ None None None ['ZERO_DENOMINATOR']
 ```
 
 Tests: `test_class_imbalance` and `test_never_positive_precision_is_undefined` in
-`tests/test_method_selection_examples.py`. Related:
+`tests/package/test_method_selection_examples.py`. Related:
 `test_rare_positives_give_low_valid_resamples_but_keep_estimates` in
-`tests/test_compare_models.py`.
+`tests/package/test_compare_models.py`.
 
 ### Repeated observations (`groups=`)
 
@@ -272,13 +272,13 @@ resamples, use `bootstrap_binary_metrics(..., groups=...)` from
 
 Tests: `test_compare_models_groups_widen_interval` and
 `test_verification_person_level_is_wider` in
-`tests/test_method_selection_examples.py`. Related:
+`tests/package/test_method_selection_examples.py`. Related:
 `test_groups_resample_whole_groups_and_stay_reproducible` in
-`tests/test_compare_models.py`,
+`tests/package/test_compare_models.py`,
 `test_person_level_interval_is_wider_than_pair_level` in
-`tests/test_verification.py` and
+`tests/verification/test_verification.py` and
 `test_grouped_binary_interval_reflects_repeated_observations` in
-`tests/test_grouped_binary_ci.py`.
+`tests/classification/test_grouped_binary_ci.py`.
 
 ## Limitations
 

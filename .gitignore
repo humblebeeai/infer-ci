@@ -518,8 +518,8 @@ test.py
 dev-docs
 custom-dataset
 models
-examples
 ultralytics
+*.pt
 
 confidenceinterval.egg-info/
 results/
