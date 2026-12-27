@@ -130,7 +130,7 @@ The error is `y_pred - y_true`. These two metrics are the statistics `"p95_abs"`
 from ultralytics import YOLO
 
 model = YOLO('yolov8n.pt')
-results = model.predict(source='images/', verbose=False)
+results = model.predict(source='images/', conf=0.001, verbose=False)  # low conf: mAP needs every box
 
 map_value, ci = evaluator.evaluate(
     y_true='dataset_path',  # Path to dataset or ground truth
