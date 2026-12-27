@@ -5,7 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0rc2] - 2026-12-28
+
+Second release candidate of 0.4.0. Install it from the GitHub tag: `pip install "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.4.0rc2.tar.gz"`. PyPI 0.4.0 follows (INF-118).
+
+It corrects the mAP of object detection. Everything else is as in 0.4.0rc1, below.
 
 ### Upgrading from 0.3.0
 - **BREAKING: `map` and `map50` for object detection are lower, and now correct.** Up to 0.4.0rc1 (0.3.0 included) they also counted objects that the model never found. With YOLOv8n on COCO128, compared with the official COCO tool:
@@ -387,7 +391,8 @@ All functionality remains the same - only the import path has changed.
 - [Documentation](https://infer.humblebee.ai)
 - [Issue Tracker](https://github.com/humblebeeai/infer-ci/issues)
 
-[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.4.0rc1...HEAD
+[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.4.0rc2...HEAD
+[0.4.0rc2]: https://github.com/humblebeeai/infer-ci/compare/v0.4.0rc1...v0.4.0rc2
 [0.4.0rc1]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0...v0.4.0rc1
 [0.3.0]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc3...v0.3.0
 [0.3.0rc3]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc2...v0.3.0rc3
