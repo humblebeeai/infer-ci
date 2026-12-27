@@ -7,7 +7,9 @@ import numpy as np
 
 from ..intervals.bootstrap import bootstrap_methods
 from ..intervals.proportion import proportion_conf_methods, proportion_confint
-from .._validation import binarize_labels
+from .._validation import (
+    binarize_labels, check_arguments, check_confidence, check_method,
+)
 from ..visualize import bootstrap_with_plot
 from ._formulas import binary_value, get_positive_negative_counts
 
@@ -44,8 +46,8 @@ def jaccard_score_binomial_ci(y_true: List[int],
     """
     _check_jaccard_inputs(y_true, y_pred)
 
-    assert method in proportion_conf_methods, f'Proportion CI method {method} not in {proportion_conf_methods}'
-    assert 0 <= confidence_level <= 1, f'confidence_level has to be between 0 and 1 but is {confidence_level}'
+    check_method(method, proportion_conf_methods)
+    check_confidence(confidence_level)
 
     FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred)
     TP, FP, FN = TP[1], FP[1], FN[1]
@@ -139,6 +141,7 @@ def jaccard_score(y_true: List[int],
         more than two labels, an unknown method, or
         TP + FP + FN = 0 (no positive labels and no positive predictions).
     """
+    kwargs = check_arguments(kwargs, confidence_level, strict=compute_ci and method in bootstrap_methods)
     y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     if method not in proportion_conf_methods and method not in bootstrap_methods:
         raise ValueError(f"Unknown method {method!r}. Use one of {list(proportion_conf_methods) + list(bootstrap_methods)}.")

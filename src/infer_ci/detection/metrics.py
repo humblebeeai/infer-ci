@@ -7,6 +7,7 @@ import yaml
 import warnings
 import logging
 
+from .._validation import check_arguments
 from ..visualize import bootstrap_with_plot
 
 # Setup logger
@@ -720,6 +721,22 @@ def _compute_percentile_ci_from_samples(samples: np.ndarray,
     return metric_value, ci
 
 
+#: The seed of the detection metrics when neither seed nor random_state is given.
+DEFAULT_RANDOM_STATE = 42
+
+
+def _check_options(kwargs, random_state, confidence_level):
+    """The checked keyword arguments, and the random state to use.
+
+    ``random_state`` has a default here, so only another value counts as given
+    when ``seed`` is passed too.
+    """
+    if random_state != DEFAULT_RANDOM_STATE:
+        kwargs = {**kwargs, 'random_state': random_state}
+    options = check_arguments(kwargs, confidence_level)
+    return options, options.pop('random_state', random_state)
+
+
 def _compute_per_class_ci(predictions: List[np.ndarray],
                                     ground_truths: List[np.ndarray],
                                     image_shapes: List[Tuple[int, int]],
@@ -1050,6 +1067,7 @@ def map(y_true: Union[str, Path],
         If plot_per_class=True but compute_ci=False
     """
     # Parameter validation
+    kwargs, random_state = _check_options(kwargs, random_state, confidence_level)
     if plot_per_class and not compute_ci:
         raise ValueError("plot_per_class requires compute_ci=True")
 
@@ -1101,6 +1119,7 @@ def map(y_true: Union[str, Path],
             confidence_level=confidence_level,
             method=method,
             n_resamples=n_resamples,
+            random_state=random_state,
             plot=plot
         )
 
@@ -1175,6 +1194,7 @@ def map50(y_true: Union[str, Path],
         If plot_per_class=True but compute_ci=False
     """
     # Parameter validation
+    kwargs, random_state = _check_options(kwargs, random_state, confidence_level)
     if plot_per_class and not compute_ci:
         raise ValueError("plot_per_class requires compute_ci=True")
 
@@ -1217,6 +1237,7 @@ def map50(y_true: Union[str, Path],
             confidence_level=confidence_level,
             method=method,
             n_resamples=n_resamples,
+            random_state=random_state,
             plot=plot
         )
 
@@ -1291,6 +1312,7 @@ def precision(y_true: Union[str, Path],
         If plot_per_class=True but compute_ci=False
     """
     # Parameter validation
+    kwargs, random_state = _check_options(kwargs, random_state, confidence_level)
     if plot_per_class and not compute_ci:
         raise ValueError("plot_per_class requires compute_ci=True")
 
@@ -1333,6 +1355,7 @@ def precision(y_true: Union[str, Path],
             confidence_level=confidence_level,
             method=method,
             n_resamples=n_resamples,
+            random_state=random_state,
             plot=plot
         )
 
@@ -1407,6 +1430,7 @@ def recall(y_true: Union[str, Path],
         If plot_per_class=True but compute_ci=False
     """
     # Parameter validation
+    kwargs, random_state = _check_options(kwargs, random_state, confidence_level)
     if plot_per_class and not compute_ci:
         raise ValueError("plot_per_class requires compute_ci=True")
 
@@ -1449,6 +1473,7 @@ def recall(y_true: Union[str, Path],
             confidence_level=confidence_level,
             method=method,
             n_resamples=n_resamples,
+            random_state=random_state,
             plot=plot
         )
 

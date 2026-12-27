@@ -5,7 +5,12 @@ checked here, so that the same input gets the same answer whichever function
 it is passed to.
 """
 
-from typing import Any, List, Optional, Tuple, Union
+import difflib
+import numbers
+import os
+import sys
+import warnings
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -135,8 +140,76 @@ def numeric_values(values) -> np.ndarray:
 # --- confidence level and resample counts ---
 
 def check_confidence(confidence: float) -> None:
+    if isinstance(confidence, (bool, np.bool_)) or not isinstance(confidence, numbers.Real):
+        raise TypeError(f"confidence must be a number between 0 and 1, got {confidence!r}")
     if not 0 < confidence < 1:
-        raise ValueError("confidence must be between 0 and 1")
+        hint = f"; for a {confidence:g}% interval pass {confidence / 100:g}" if 50 <= confidence < 100 else ""
+        raise ValueError(f"confidence must be between 0 and 1, both excluded, got {confidence!r}{hint}")
+
+
+def check_method(method: str, available: Sequence[str]) -> None:
+    if method not in available:
+        raise ValueError(f"Unknown method {method!r}. Available: {', '.join(available)}")
+
+
+def check_zero_one(y_true, y_pred) -> None:
+    """Raise ``ValueError`` unless every label is between 0 and 1."""
+    for name, values in (("y_true", y_true), ("y_pred", y_pred)):
+        if np.min(values) < 0 or np.max(values) > 1:
+            raise ValueError(
+                f"This metric is supported only for binary classification: {name} must hold 0 and 1.")
+
+
+# --- keyword arguments of the metric functions ---
+
+#: Arguments that at least one metric function uses. One that this metric does
+#: not use is accepted in silence, so that one set of arguments can be passed
+#: to several metrics.
+KNOWN_ARGUMENTS = frozenset({
+    "n_resamples", "random_state", "seed", "plot", "plot_per_class", "compute_ci", "pos_label",
+    "average", "labels", "multi_class", "delta", "num_features", "metric_name", "return_samples",
+})
+
+_PACKAGE_FOLDER = os.path.dirname(os.path.abspath(__file__)) + os.sep
+
+
+def _callers_stacklevel() -> int:
+    """The ``stacklevel`` that points a warning of the calling function at the user's line."""
+    frame, level = sys._getframe(1), 1
+    while frame.f_back is not None and os.path.abspath(
+            frame.f_code.co_filename).startswith(_PACKAGE_FOLDER):
+        frame, level = frame.f_back, level + 1
+    return level
+
+
+def check_arguments(kwargs: Dict[str, Any], confidence_level: float,
+                    strict: bool = False) -> Dict[str, Any]:
+    """Check what every metric function takes; return the keyword arguments to pass on.
+
+    - ``confidence_level`` must be between 0 and 1.
+    - ``seed`` becomes ``random_state``, the name the bootstrap helpers use.
+    - A name that no metric function knows is left out with a ``FutureWarning``:
+      it was ignored up to 0.3.0 and will be an error in the next release. With
+      ``strict=True`` it is passed on, for a function that raises a
+      ``TypeError`` for it.
+    """
+    check_confidence(confidence_level)
+    options = dict(kwargs)
+    seed = options.pop("seed", None)
+    if seed is not None:
+        if options.get("random_state") is not None:
+            raise ValueError("Pass seed= or random_state=, not both.")
+        options["random_state"] = check_seed(seed)
+    if strict:
+        return options
+    for name in [name for name in options if name not in KNOWN_ARGUMENTS]:
+        del options[name]
+        close = difflib.get_close_matches(name, sorted(KNOWN_ARGUMENTS), n=1)
+        hint = f" Did you mean {close[0]!r}?" if close else ""
+        warnings.warn(
+            f"Unknown argument {name!r} is ignored.{hint} It will raise a TypeError in the "
+            "next release.", FutureWarning, stacklevel=_callers_stacklevel())
+    return options
 
 
 def _is_count(value) -> bool:

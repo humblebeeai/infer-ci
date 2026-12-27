@@ -8,7 +8,9 @@ import numpy as np
 from ..intervals import takahashi
 from ..intervals.bootstrap import bootstrap_ci, bootstrap_methods
 from ..intervals.proportion import proportion_conf_methods, proportion_confint
-from .._validation import binarize_labels
+from .._validation import (
+    binarize_labels, check_arguments, check_confidence, check_method, check_zero_one,
+)
 from ..visualize import bootstrap_with_plot
 from ._formulas import (
     binary_value, class_labels, get_positive_negative_counts, macro_rates, micro_value,
@@ -22,12 +24,9 @@ def tpr_score_binomial_ci(y_true: List[int],
                           method: str = 'wilson',
                           compute_ci=True) -> Union[float, Tuple[float, Tuple[float, float]]]:
 
-    assert method in proportion_conf_methods, f'Proportion CI method {method} not in {proportion_conf_methods}'
-    assert 0 <= confidence_level <= 1, f'confidence_level has to be between 0 and 1 but is {confidence_level}'
-    assert np.min(y_true) >= 0 and np.max(
-        y_true) <= 1, 'This metric is supported only for binary classification'
-    assert np.min(y_pred) >= 0 and np.max(
-        y_pred) <= 1, 'This metric is supported only for binary classification'
+    check_method(method, proportion_conf_methods)
+    check_confidence(confidence_level)
+    check_zero_one(y_true, y_pred)
 
     FP, FN, TP, TN, CM = get_positive_negative_counts(y_true, y_pred)
     result = binary_value('recall', TP[1], FP[1], FN[1], TN[1])
@@ -82,6 +81,7 @@ def tpr_score(y_true: List[int],
         class 1 is positive. Pass it for other labels, for example
         ``pos_label="yes"`` or ``pos_label=0``.
     """
+    kwargs = check_arguments(kwargs, confidence_level, strict=method in bootstrap_methods)
     y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     if np.sum(np.asarray(y_true) == 1) == 0:
         raise ValueError("TP + FN is 0. Cannot compute recall when there are no positive labels.")
@@ -139,7 +139,8 @@ def recall_score_takahashi(y_true: List[int],
     Union[float, Tuple[float, Tuple[float, float]]]
         The metric, and (optionally) the confidence interval low, high tuple.
     """
-    assert average in ['micro', 'macro']
+    if average not in ('micro', 'macro'):
+        raise ValueError(f"average={average!r} is not supported. Available: binary, micro, macro")
     if labels is None:
         labels = class_labels(y_true, y_pred)
 
@@ -266,6 +267,7 @@ def recall_score(y_true: List[int],
         return tpr_score(y_true, y_pred, confidence_level, method,
                          compute_ci=compute_ci, **kwargs)
 
+    kwargs = check_arguments(kwargs, confidence_level, strict=method in bootstrap_methods)
     if method in bootstrap_methods:
         return recall_score_bootstrap(
             y_true, y_pred, confidence_level, average, method, **kwargs)
