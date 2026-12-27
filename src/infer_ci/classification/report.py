@@ -5,6 +5,8 @@ from typing import Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from .._validation import check_confidence, check_same_length, one_dimensional
+from ._formulas import class_labels
 from .f1 import f1_score
 from .precision import precision_score
 from .recall import recall_score
@@ -39,32 +41,40 @@ def classification_report_with_ci(y_true: List[int], y_pred: List[int],
     -------
     pd.DataFrame
         A DataFrame containing precision, recall, F1-score, and their confidence intervals for each class,
-        as well as micro and macro averages.
+        as well as micro and macro averages. Every interval has the confidence level that was asked for.
+        A class that is never predicted has no precision, and a class that is only predicted has no
+        recall: those cells are NaN.
     """
 
-    # Unique classes in the dataset
-    classes = np.unique(y_true)
+    y_true, y_pred = one_dimensional(y_true, "y_true"), one_dimensional(y_pred, "y_pred")
+    check_same_length(y_true, y_pred)
+    check_confidence(confidence_level)
 
-    # Validate that all unique classes are covered in the numerical_to_label_map if provided
+    # Validate that all classes in y_true are covered in the numerical_to_label_map if provided
     if numerical_to_label_map is not None:
-        missing_labels = [cls for cls in classes if cls not in numerical_to_label_map]
+        missing_labels = [cls for cls in np.unique(y_true) if cls not in numerical_to_label_map]
         if missing_labels:
             raise ValueError(f'Missing labels for classes: {missing_labels}')
 
     data = []  # List to store row dictionaries
 
-    # Unique classes in the dataset
-    classes = np.unique(y_true)
+    # Every class of the data, also one that is only predicted.
+    classes = class_labels(y_true, y_pred)
+    undefined = (float('nan'), (float('nan'), float('nan')))
 
     # Calculate precision, recall, f1 for each class treated as binary
     for class_ in classes:
         y_true_binary = [1 if y == class_ else 0 for y in y_true]
         y_pred_binary = [1 if y == class_ else 0 for y in y_pred]
 
-        # Calculate metrics
-        precision, precision_ci = precision_score(y_true_binary, y_pred_binary, average='binary', method=binary_method)
-        recall, recall_ci = recall_score(y_true_binary, y_pred_binary, average='binary', method=binary_method)
-        binary_f1, binary_f1_ci = f1_score(y_true_binary, y_pred_binary, confidence_level=confidence_level, average='binary')
+        # Precision is undefined for a class that is never predicted, and recall
+        # for a class that is not in y_true: NaN, not 0.
+        options = dict(confidence_level=confidence_level, average='binary')
+        precision, precision_ci = precision_score(
+            y_true_binary, y_pred_binary, method=binary_method, **options) if any(y_pred_binary) else undefined
+        recall, recall_ci = recall_score(
+            y_true_binary, y_pred_binary, method=binary_method, **options) if any(y_true_binary) else undefined
+        binary_f1, binary_f1_ci = f1_score(y_true_binary, y_pred_binary, **options)
 
         class_name = numerical_to_label_map[class_] if (
                     numerical_to_label_map and class_ in numerical_to_label_map) else f'Class {class_}'
@@ -83,14 +93,14 @@ def classification_report_with_ci(y_true: List[int], y_pred: List[int],
             'Support': support
         })
 
-    precision_micro, p_ci_micro = precision_score(y_true, y_pred, average='micro')
-    precision_macro, p_ci_macro = precision_score(y_true, y_pred, average='macro')
+    precision_micro, p_ci_micro = precision_score(y_true, y_pred, confidence_level, average='micro')
+    precision_macro, p_ci_macro = precision_score(y_true, y_pred, confidence_level, average='macro')
 
-    recall_micro, r_ci_micro = recall_score(y_true, y_pred, average='micro')
-    recall_macro, r_ci_macro = recall_score(y_true, y_pred, average='macro')
+    recall_micro, r_ci_micro = recall_score(y_true, y_pred, confidence_level, average='micro')
+    recall_macro, r_ci_macro = recall_score(y_true, y_pred, confidence_level, average='macro')
 
-    f1_micro, f1_ci_micro = f1_score(y_true, y_pred, average='micro')
-    f1_macro, f1_ci_macro = f1_score(y_true, y_pred, average='macro')
+    f1_micro, f1_ci_micro = f1_score(y_true, y_pred, confidence_level, average='micro')
+    f1_macro, f1_ci_macro = f1_score(y_true, y_pred, confidence_level, average='macro')
 
     data.append({
         'Class': 'micro',

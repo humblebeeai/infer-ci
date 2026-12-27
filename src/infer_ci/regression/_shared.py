@@ -4,7 +4,7 @@ from typing import Callable, List, Tuple, Union
 
 import numpy as np
 
-from .._validation import check_arguments, flatten_column
+from .._validation import check_arguments, check_same_length, flatten_column
 from ..intervals.bootstrap import (
     ResampledTuple,
     bootstrap_ci,
@@ -22,7 +22,8 @@ def regression_arrays(y_true, y_pred) -> Tuple[np.ndarray, np.ndarray]:
     - Integers become float64: small integer types wrap around on subtraction
       and squaring (``uint8`` 10 - 20 is 246).
 
-    Other inputs are returned as arrays without change.
+    Other inputs are returned as arrays without change. Inputs of different
+    length raise ``ValueError``.
     """
     arrays = []
     for values in (y_true, y_pred):
@@ -30,6 +31,7 @@ def regression_arrays(y_true, y_pred) -> Tuple[np.ndarray, np.ndarray]:
         if values.dtype.kind in 'iu':
             values = values.astype(np.float64)
         arrays.append(values)
+    check_same_length(*arrays)
     return arrays[0], arrays[1]
 
 
@@ -48,7 +50,7 @@ def check_not_constant(y_true, name: str) -> None:
     if is_constant(y_true):
         raise ValueError(
             f"{name} is undefined when every value in y_true is the same "
-            f"({np.asarray(y_true).flat[0].item()!r}): it divides by the variation of y_true, "
+            f"({np.asarray(y_true).ravel().tolist()[0]!r}): it divides by the variation of y_true, "
             "which is 0.")
 
 

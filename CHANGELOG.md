@@ -48,6 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Precision, NPV, recall, FPR and specificity (`ppv_score`, `npv_score`, `tpr_score`, `fpr_score`, `tnr_score`, and the same metrics in `evaluate()`) are exact, so their values change after about the 8th digit: 25 of 25 is `1.0`, not `0.999999996`. Wilson and the other formula intervals do not change. Bootstrap intervals change in the same late digits, with two exceptions for `bootstrap_bca`: an interval can move by more (in our check, one bound of 15 moved in the 4th digit), and a perfect score has no interval. See "Changed" below.
 - **BREAKING**: `confidence_level` must be a number between 0 and 1, both excluded, in every function; anything else raises a `ValueError` (a `TypeError` if it is not a number). In 0.3.0 `confidence_level=95` gave no interval or an `AssertionError`, depending on the function, and 0 and 1 gave an interval of no width, the whole range, or none. `evaluate()` raises this error directly, not as a `RuntimeError` (INF-122).
 - Wrong input that raised an `AssertionError` raises a `ValueError`: an unknown `method` or `average`, labels outside 0 and 1, and AUC labels that are not 0 and 1. Change `except AssertionError` to `except ValueError`. Through `evaluate()` these stay a `RuntimeError` (INF-122).
+- **BREAKING**: `y_true` and `y_pred` with a different number of rows raise a `ValueError` in every classification and regression function. Up to 0.3.0 an input with one row was compared with every row of the other, and some functions returned a number: `accuracy_score([1, 1, 0], [1])` gave 2.0. For a constant baseline pass a plain number, which still works (`mae(y, y.mean(), compute_ci=False)`), or `np.full(len(y), value)` (INF-124).
+- **BREAKING**: `f1_score`, and `precision_score` and `recall_score` with a micro or macro average, raise a `ValueError` for a `method` that does not exist, as the other metrics do. Up to 0.3.0 a misspelled name was ignored and the delta method was used. A method that exists but is not used there, such as `wilson`, still gives the delta-method interval, now with a `UserWarning` (binary F1 already warned) (INF-124).
+- `classification_report_with_ci()` can have more rows and NaN cells: see "Fixed" (INF-124).
+- A `bootstrap_bca` interval for `mape` can move on very small data, because the `1e-15` in the denominator is gone. In our check on 5 rows one bound moved from 3.18 to 3.13.
 
 ### Changed
 - The library is organised by task, with one file per metric: `classification/`, `regression/`, `detection/` and `verification/` hold the metrics; `intervals/` holds the interval methods (`proportion`, `takahashi`, `delong`, `bootstrap`); `_validation` holds the input checks; `_registry` is one table that describes every metric of `evaluate()`. Each metric formula is written once: the eight binary metrics are one table (`BINARY_FORMULAS`) that the metric functions, `binary_metric_ci()`, `groups=` and `compare_models()` all use, and the mean, median and 95th-percentile statistics behind `mae`, `mean_bia_dev`, `med_abs_err`, `p95_abs_err`, `median_err` and `continuous_stat_ci()` are one function. Up to 0.3.0 eleven metrics were written twice. Function names, arguments and results do not change (INF-121).
@@ -105,6 +109,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The release workflow can be run again for a version that is already on TestPyPI: the upload skips it (INF-110).
 - Detection metrics match images and labels by file name. A label file without an image is skipped, but it shifted the labels of the images after it, which gave a wrong score or an `IndexError` (INF-123).
 - Detection metrics do not depend on the order of the predicted boxes. Boxes that were not sorted by confidence gave a score that was too low; the results of `model.predict()` that are already sorted do not change (INF-123).
+- `classification_report_with_ci()` (INF-124):
+  - uses `confidence_level` for every interval. It was used only for the F1 of each class; all other intervals were always 95%.
+  - returns a report when a class is never predicted, where it raised a `ValueError`. The precision of that class is NaN, because it is undefined.
+  - has a row for a class that is predicted but not in `y_true`, with recall NaN and support 0. The macro average already counted that class.
+- `result.method` of `f1`, `precision_takahashi` and `recall_takahashi` is the method that made the interval, not the one that was asked for: `takahashi` when another formula method was ignored, and `wilson` for `method="takahashi"` on binary precision and recall (INF-124).
+- `npv_score`, `fpr_score` and `tnr_score` check `method` and the bootstrap arguments also when the denominator is 0 (INF-124).
+- `p95_abs_err`, `median_err`, regression metrics with `groups=`, and `groups` itself accept one column of shape `(n, 1)` (INF-124).
+- `r2_score`, `adjusted_r2_score` and `exp_var_score` on constant data of dtype `object` raise the `ValueError` that explains the problem, not an `AttributeError` (INF-124).
+- Warnings point at the line of your code that called infer-ci, whichever function you called, and warnings from other libraries keep their module, so `warnings.filterwarnings("ignore", module="scipy")` works with `evaluate()` (INF-124).
+- Bootstrap plots show the confidence level that was used; the title always said 95%. Seven regression metrics saved their plot under the name `metric`, and two plots made in the same second overwrote each other. Now each plot has the name of its metric, and an existing file is never overwritten (INF-124).
+- `evaluate()` checks `seed` for detection metrics as for the others (INF-124).
 
 ## [0.3.0] - 2026-12-21
 

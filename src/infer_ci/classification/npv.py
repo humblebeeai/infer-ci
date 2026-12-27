@@ -85,7 +85,8 @@ def npv_score(y_true: List[int],
     y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     if np.sum(y_pred == 0) == 0:
         return zero_denominator_result(
-            "npv", "npv_score", "TN + FN", len(y_true), method, confidence_level, compute_ci)
+            "npv", "npv_score", "TN + FN", len(y_true), method, confidence_level, compute_ci,
+            npv_score_bootstrap, kwargs)
     if method in bootstrap_methods:
         return npv_score_bootstrap(
             y_true, y_pred, confidence_level, method, **kwargs)

@@ -54,7 +54,10 @@ from scipy.stats import bootstrap
 from tqdm import tqdm
 
 from ..ci_warnings import LOW_VALID_RESAMPLES, InferCIWarning
-from .._validation import SeedLike, check_confidence, check_counts, check_method, resolve_seed
+from .._validation import (
+    SeedLike, callers_stacklevel, check_confidence, check_counts, check_method, emit_recorded,
+    flatten_column, resolve_seed,
+)
 
 
 # --- SciPy bootstrap and jackknife: one call of the metric per resample ------
@@ -205,7 +208,7 @@ def bootstrap_ci(y_true: List[int],
                 f"The metric was undefined on {distribution.size - valid.size} of "
                 f"{distribution.size} resamples, which leaves fewer than "
                 f"{min_valid_ratio:.0%} defined, so the confidence interval is not reported."),
-                stacklevel=2)
+                stacklevel=callers_stacklevel())
         else:
             ci = interval_from_resamples(valid, result, method, confidence_level,
                                          lambda: _leave_one_out(y_true, y_pred, metric))
@@ -227,8 +230,7 @@ def _emit_recorded(caught) -> None:
     """Emit recorded warnings again, each repeated one once under Python's default filter."""
     registry = {}
     for item in caught:
-        warnings.warn_explicit(item.message, item.category, item.filename, item.lineno,
-                               registry=registry)
+        emit_recorded(item, registry)
 
 
 class ResampledTuple(tuple):
@@ -413,6 +415,7 @@ def unit_index(n_rows: int, groups: Optional[Sequence]) -> Tuple[np.ndarray, int
     if not isinstance(groups, np.ndarray):
         # Preserve missing values in lists with string labels.
         groups = np.asarray(groups, dtype=object)
+    groups = flatten_column(groups)
     if groups.ndim != 1 or len(groups) != n_rows:
         raise ValueError("groups must be one-dimensional with one entry per row")
     if _has_missing(groups):

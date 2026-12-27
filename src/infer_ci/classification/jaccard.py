@@ -8,7 +8,7 @@ import numpy as np
 from ..intervals.bootstrap import bootstrap_methods
 from ..intervals.proportion import proportion_conf_methods, proportion_confint
 from .._validation import (
-    binarize_labels, check_arguments, check_confidence, check_method,
+    binarize_labels, callers_stacklevel, check_arguments, check_confidence, check_method,
 )
 from ..visualize import bootstrap_with_plot
 from ._formulas import binary_value, get_positive_negative_counts
@@ -85,7 +85,7 @@ def jaccard_score_bootstrap(y_true: List[int],
         warnings.warn(
             "Only one row is TP, FP or FN, so the Jaccard score has no bootstrap "
             "interval; the interval is NaN. Use method='wilson', or more data.",
-            UserWarning, stacklevel=3)
+            UserWarning, stacklevel=callers_stacklevel())
         return float(np.sum(yt_all[counts] == 1) / counts.sum()), (float("nan"), float("nan"))
 
     def jaccard_no_ci(yt, yp):

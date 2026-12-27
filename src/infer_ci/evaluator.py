@@ -19,6 +19,7 @@ from .classification import (
     precision_score, recall_score, f1_score, roc_auc_score, binary_metric_ci,
 )
 from .classification._formulas import binary_metrics_from_counts, confusion_indicators
+from .classification._shared import default_average, interval_method
 from .regression import mae, mse, rmse, r2_score, mape, iou, continuous_stat_ci
 from .regression.continuous import point_estimate
 from .detection import map, map50, precision, recall
@@ -28,7 +29,8 @@ from ._registry import (
     REGRESSION_METHODS, metrics_for)
 from .result import CIResult, _optional_float, single_class_codes
 from ._validation import (
-    binarize_labels, check_arguments, check_confidence, check_seed, draw_seed, resolve_seed,
+    binarize_labels, check_arguments, check_confidence, check_seed, draw_seed, emit_recorded,
+    flatten_column,
 )
 
 
@@ -39,6 +41,8 @@ GROUPS_CLASSIFICATION_METRICS = tuple(
     m.name for m in metrics_for('classification').values() if m.groups)
 GROUPS_REGRESSION_STATISTICS = {
     m.name: m.groups for m in metrics_for('regression').values() if m.groups}
+#: Metrics with binary, micro and macro averages, whose interval method depends on the average.
+AVERAGED_METRICS = {'f1': 'f1', 'precision_takahashi': 'precision', 'recall_takahashi': 'recall'}
 #: Regression metrics that exist only as a statistic of ``continuous_stat_ci()``.
 #: ``evaluate()`` always passes them on to it, with or without ``groups=``, so
 #: their only method is ``bootstrap_percentile``.
@@ -74,8 +78,7 @@ def _emit_again(caught, metric: str, method: str) -> list:
         if isinstance(item.message, ci_warnings.InferCIWarning) and item.message.code not in codes:
             codes.append(item.message.code)
         try:
-            warnings.warn_explicit(item.message, item.category, item.filename, item.lineno,
-                                   registry=_SHOWN_WARNINGS)
+            emit_recorded(item, _SHOWN_WARNINGS)
         except Warning as error:
             raise RuntimeError(f"Error computing {metric} with method {method}: {error}")
     return codes
@@ -289,16 +292,17 @@ class MetricEvaluator:
         Parameters:
         -----------
         y_true : List[Union[int, float]], optional
-            True labels/values (required for classification and regression tasks)
+            True labels/values. For detection, the path of the dataset folder or data.yaml
         y_pred : List[Union[int, float]], optional
-            Predicted labels/values (required for classification and regression tasks)
+            Predicted labels/values. For detection, the list that model.predict() returns
         task : str or TaskType
             Task type ('classification', 'regression', or 'detection')
         metric : str
             Metric name (e.g., 'accuracy', 'mae', 'f1', 'map')
         method : str, optional
             Confidence interval method. By default (None) it is 'bootstrap_bca',
-            and 'bootstrap_percentile' when ``groups`` is given.
+            and 'bootstrap_percentile' when ``groups`` is given and for the
+            regression metrics p95_abs_err and median_err.
         confidence_level : float, optional
             Confidence level (default: 0.95)
         compute_ci : bool, optional
@@ -306,16 +310,16 @@ class MetricEvaluator:
         plot : bool, optional
             Whether to create histogram plot for bootstrap methods (default: False)
         model : Any, optional
-            Model object or path (required for detection tasks)
+            Not used. Accepted so that calls written for 0.3.0 keep working
         data : str, optional
-            Dataset configuration path (required for detection tasks)
+            Not used. For detection, pass the dataset path as ``y_true``
         pos_label : optional
             The positive class for binary classification metrics (precision,
             recall, specificity, npv, fpr, jaccard, f1, precision_takahashi,
-            recall_takahashi). By default (None) the labels must be 0 and 1 and
+            recall_takahashi, auc). By default (None) the labels must be 0 and 1 and
             class 1 is positive. Pass it for other labels, for example
             ``pos_label="yes"`` or ``pos_label=0``. Accuracy does not depend on
-            it. Not supported for auc or for regression and detection tasks.
+            it. Not supported for regression and detection tasks.
         seed : Optional[int]
             Seed for the bootstrap methods, so that a run can be repeated. With
             a bootstrap method the result always records the seed that was used
@@ -334,8 +338,9 @@ class MetricEvaluator:
             groups and adds the warning code ``GROUPS_IGNORED``. ``plot=True``
             is not supported with groups.
         **kwargs : dict
-            Additional arguments (e.g., n_resamples for bootstrap methods,
-            n_iterations for detection tasks)
+            Additional arguments of the metric, for example n_resamples for
+            the bootstrap methods, average for f1, or num_features for
+            adjusted_r2_score
 
         Returns:
         --------
@@ -414,7 +419,7 @@ class MetricEvaluator:
             if seed is not None:
                 if kwargs.get('random_state') is not None:
                     raise ValueError("Pass seed= or random_state=, not both.")
-                kwargs['random_state'] = resolve_seed(seed)
+                kwargs['random_state'] = check_seed(seed)
 
             # Call the detection metric function
             try:
@@ -553,8 +558,14 @@ class MetricEvaluator:
             _emit_again(caught, metric, method)
             raise RuntimeError(f"Error computing {metric} with method {method}: {str(e)}")
         function_codes = _emit_again(caught, metric, method)
+        # Record the method behind the interval, also when it is not the one asked for.
+        used = method
+        if metric in AVERAGED_METRICS and not is_bootstrap:
+            average = ('binary' if pos_label is not None and kwargs.get('average') is None
+                       else default_average(y_true, y_pred, kwargs.get('average')))
+            used = interval_method(AVERAGED_METRICS[metric], average, method)
         return self._to_result(
-            result, metric=metric, method=method, confidence_level=confidence_level,
+            result, metric=metric, method=used, confidence_level=confidence_level,
             n=len(y_true), has_interval=compute_ci,
             n_resamples=kwargs.get('n_resamples') if is_bootstrap else None,
             seed=seed_used, depth=depth, function_codes=function_codes)
@@ -648,7 +659,7 @@ class MetricEvaluator:
         else:
             if pos_label is not None:
                 raise ValueError("pos_label is only used for classification metrics.")
-            y_true, y_pred = np.asarray(y_true), np.asarray(y_pred)
+            y_true, y_pred = flatten_column(y_true), flatten_column(y_pred)
             if y_true.ndim != 1 or y_true.shape != y_pred.shape:
                 raise ValueError("y_true and y_pred must be one-dimensional and of equal length")
             # The same input rules as continuous_stat_ci(), checked before the

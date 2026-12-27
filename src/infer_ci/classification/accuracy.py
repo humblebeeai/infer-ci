@@ -9,7 +9,7 @@ from ..intervals.bootstrap import bootstrap_methods
 from ..intervals.proportion import proportion_conf_methods, proportion_confint
 from ..visualize import bootstrap_with_plot
 from .._validation import (
-    check_arguments, check_confidence, check_method, one_dimensional,
+    check_arguments, check_confidence, check_method, check_same_length, one_dimensional,
 )
 from ._formulas import BINARY_FORMULAS
 
@@ -53,6 +53,7 @@ def accuracy_score_binomial_ci(y_true: List[int],
     # as it is, numpy would compare every row with every row.
     y_true = one_dimensional(y_true, "y_true")
     y_pred = one_dimensional(y_pred, "y_pred")
+    check_same_length(y_true, y_pred)
     correct = np.sum(y_pred == y_true)
     numerator, denominator = BINARY_FORMULAS['accuracy'](correct, len(y_pred) - correct, 0, 0)
     acc = numerator / denominator
@@ -101,6 +102,7 @@ def accuracy_score_bootstrap(y_true: List[int],
 
     y_true = one_dimensional(y_true, "y_true")
     y_pred = one_dimensional(y_pred, "y_pred")
+    check_same_length(y_true, y_pred)
     accuracy_score_no_ci = partial(
         accuracy_score_binomial_ci,
         compute_ci=False)

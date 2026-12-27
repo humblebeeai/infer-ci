@@ -1,6 +1,5 @@
 """F1 score with binary, micro or macro averaging."""
 
-import warnings
 from functools import partial
 from typing import Any, List, Optional, Sequence, Tuple, Union
 
@@ -11,7 +10,7 @@ from ..intervals import takahashi
 from ..intervals.bootstrap import bootstrap_ci, bootstrap_methods
 from .._validation import binarize_labels, check_arguments
 from ._formulas import binary_value, class_labels, get_positive_negative_counts, macro_f1
-from ._shared import default_average
+from ._shared import check_average_method, default_average
 from .precision import precision_score_bootstrap, precision_score_takahashi
 
 
@@ -216,11 +215,11 @@ def f1_score(y_true: List[int],
     Parameters
     ----------
     y_true : List[int]
-        _description_
+        The ground truth labels.
     y_pred : List[int]
-        _description_
+        The predicted categories.
     confidence_level : float, optional
-        _description_, by default 0.95
+        The confidence level, by default 0.95
     average : str, optional
         The averaging method: 'binary', 'micro' or 'macro'. By default None:
         'binary' (the F1 of class 1) when y_true and y_pred contain only 0 and 1,
@@ -233,11 +232,10 @@ def f1_score(y_true: List[int],
     method : str, optional
         The method for the confidence interval, by default 'takahashi'.
         A bootstrap method ('bootstrap_bca', 'bootstrap_percentile',
-        'bootstrap_basic') uses bootstrap. With average='binary', any other
-        method uses the delta method, and a method other than 'takahashi'
-        is ignored with a warning.
+        'bootstrap_basic') uses bootstrap. Any other method is ignored with a
+        warning, and the delta method is used.
     compute_ci : bool, optional
-        _description_, by default True
+        If False, only the score is returned, by default True
     pos_label : optional
         The positive class of binary labels, for example ``pos_label="yes"`` or
         ``pos_label=0``. The labels are mapped to 0 and 1 first, so the default
@@ -259,6 +257,7 @@ def f1_score(y_true: List[int],
     if average == 'binary' and pos_label is None:
         # Labels other than 0 and 1 need pos_label, as for precision and recall.
         y_true, y_pred = binarize_labels(y_true, y_pred)
+    check_average_method('f1', average, method)
 
     if method in bootstrap_methods:
         # Filter out parameters that bootstrap functions don't accept
@@ -287,12 +286,6 @@ def f1_score(y_true: List[int],
                 f'average method {average} not supported')
     else:
         if average == 'binary':
-            if method != 'takahashi':
-                warnings.warn(
-                    f"method='{method}' is ignored for binary F1: the confidence "
-                    "interval uses the delta method. Choose a bootstrap method "
-                    "(for example 'bootstrap_bca') to use bootstrap instead.",
-                    UserWarning, stacklevel=2)
             return binary_f1_score_takahashi(y_true=y_true,
                                              y_pred=y_pred,
                                              confidence_level=confidence_level,
