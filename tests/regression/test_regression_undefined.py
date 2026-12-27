@@ -347,3 +347,31 @@ def test_float32_and_text_are_not_converted():
         infer_ci.mae(["1", "2"], ["2", "2"], compute_ci=False)
     with pytest.raises(TypeError):
         infer_ci.mae([True, False], [False, False], compute_ci=False)
+
+
+# --- the jackknife and the median ----------------------------------------------
+
+def test_the_jackknife_of_a_median_warns_and_keeps_its_result():
+    with pytest.warns(InferCIWarning, match="^JACKKNIFE_MEDIAN: ") as caught:
+        value, (lower, upper) = infer_ci.med_abs_err(Y, P, method="jackknife")
+    assert len(caught) == 1 and caught[0].filename == __file__
+    expected = infer_ci.jackknife_ci(Y, P, lambda t, p: np.median(np.abs(t - p)), 0.95)
+    assert value == pytest.approx(expected[0])
+    assert (lower, upper) == pytest.approx(expected[1])
+
+
+def test_the_jackknife_warning_is_recorded_by_evaluate():
+    with pytest.warns(InferCIWarning, match="JACKKNIFE_MEDIAN"):
+        result = EV.evaluate(Y, P, task="regression", metric="med_abs_err", method="jackknife")
+    assert result.warnings == ["JACKKNIFE_MEDIAN"] and result.ci_lower < result.ci_upper
+
+
+@pytest.mark.parametrize("func, options", [
+    (infer_ci.med_abs_err, BOOT),
+    (infer_ci.med_abs_err, {"method": "jackknife", "compute_ci": False}),
+    (infer_ci.mae, {"method": "jackknife"}),
+], ids=["bootstrap", "no interval", "mean"])
+def test_no_jackknife_warning_elsewhere(func, options):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        func(Y, P, **options)

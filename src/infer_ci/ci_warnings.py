@@ -21,6 +21,7 @@ GROUPS_IGNORED = "GROUPS_IGNORED"
 INTERVAL_UNDEFINED = "INTERVAL_UNDEFINED"
 VALUE_UNDEFINED = "VALUE_UNDEFINED"
 EMPTY_CLASS = "EMPTY_CLASS"
+JACKKNIFE_MEDIAN = "JACKKNIFE_MEDIAN"
 
 #: Code -> one-sentence message.
 WARNING_MESSAGES: Dict[str, str] = {
@@ -71,6 +72,10 @@ WARNING_MESSAGES: Dict[str, str] = {
         "never predicted, for recall it is not in the true labels), so it counts "
         "as 0 in the average, as in scikit-learn; the interval does not cover the "
         "uncertainty of that class."
+    ),
+    JACKKNIFE_MEDIAN: (
+        "The jackknife interval of a median is not reliable and is often far too "
+        "narrow; use method='bootstrap_bca' or 'bootstrap_percentile'."
     ),
 }
 
