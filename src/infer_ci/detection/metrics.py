@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 # Helper Functions (Internal)
 
-def _load_ground_truth(y_true: Union[str, Path]) -> Tuple[List[np.ndarray], List[Tuple[int, int]], Dict[int, str]]:
+def _load_ground_truth(y_true: Union[str, Path]) -> Tuple[List[np.ndarray], List[Tuple[int, int]], Dict[int, str], List[str]]:
     """
     Load ground truth boxes from validation dataset directory.
 
@@ -27,10 +27,12 @@ def _load_ground_truth(y_true: Union[str, Path]) -> Tuple[List[np.ndarray], List
 
     Returns
     -------
-    Tuple[List[np.ndarray], List[Tuple[int, int]], Dict[int, str]]
+    Tuple[List[np.ndarray], List[Tuple[int, int]], Dict[int, str], List[str]]
         - List of GT boxes per image, each as array [n_boxes, 5] with format [class, x_center, y_center, w, h]
         - List of image shapes (height, width) per image
         - Dictionary mapping class ID to class name
+        - List of file names (without extension), in the order of the two lists above.
+          A label file without an image is left out of all three lists.
 
     Raises
     ------
@@ -92,6 +94,7 @@ def _load_ground_truth(y_true: Union[str, Path]) -> Tuple[List[np.ndarray], List
 
     ground_truth_boxes = []
     image_shapes = []
+    loaded_names = []
     skipped_labels = []
 
     for label_file in label_files:
@@ -129,6 +132,7 @@ def _load_ground_truth(y_true: Union[str, Path]) -> Tuple[List[np.ndarray], List
         from PIL import Image
         img = Image.open(image_file)
         image_shapes.append(img.size[::-1])  # (height, width)
+        loaded_names.append(label_file.stem)
 
     # Warn if labels were skipped
     if len(skipped_labels) > 0:
@@ -148,7 +152,7 @@ def _load_ground_truth(y_true: Union[str, Path]) -> Tuple[List[np.ndarray], List
 
     logger.info(f"Loaded {len(ground_truth_boxes)} label files with {total_boxes} total ground truth boxes")
 
-    return ground_truth_boxes, image_shapes, names
+    return ground_truth_boxes, image_shapes, names, loaded_names
 
 
 def _parse_predictions(y_pred: List[Any]) -> Tuple[List[np.ndarray], List[str]]:
@@ -362,8 +366,9 @@ def _process_batch(pred_boxes: np.ndarray,
             'gt_cls': gt_cls
         }
 
-    # Sort predictions by confidence (descending)
-    sort_idx = np.argsort(-conf)
+    # Sort predictions by confidence (descending). Everything returned below is
+    # in this order. A stable sort keeps the given order of equal confidences.
+    sort_idx = np.argsort(-conf, kind='stable')
     pred_boxes = pred_boxes[sort_idx]
     conf = conf[sort_idx]
     pred_cls = pred_cls[sort_idx]
@@ -401,14 +406,10 @@ def _process_batch(pred_boxes: np.ndarray,
                     tp[i, iou_idx] = 1
                     gt_matched[iou_idx, best_gt_idx] = True
 
-    # Restore original order (sort back)
-    reverse_idx = np.argsort(sort_idx)
-    tp = tp[reverse_idx]
-
     return {
         'tp': tp,
-        'conf': pred_boxes[:, 4],  # Already sorted
-        'pred_cls': pred_boxes[:, 5],  # Already sorted
+        'conf': conf,
+        'pred_cls': pred_cls,
         'gt_cls': gt_cls
     }
 
@@ -956,7 +957,7 @@ def _prepare_detection_data(y_true: Union[str, Path],
         - class_names: Dictionary mapping class ID to class name
     """
     # Load all ground truth
-    all_ground_truths, all_image_shapes, class_names = _load_ground_truth(y_true)
+    all_ground_truths, all_image_shapes, class_names, loaded_names = _load_ground_truth(y_true)
 
     # Get class names from predictions if not available from YAML
     if not class_names and len(y_pred) > 0:
@@ -967,28 +968,16 @@ def _prepare_detection_data(y_true: Union[str, Path],
     # Parse predictions
     predictions, pred_filenames = _parse_predictions(y_pred)
 
-    # Get dataset path and label filenames
-    y_true_path = Path(y_true)
-    if y_true_path.suffix in ['.yaml', '.yml']:
-        with open(y_true_path, 'r') as f:
-            data = yaml.safe_load(f)
-            dataset_path = Path(data.get('path', y_true_path.parent))
-    else:
-        dataset_path = y_true_path
-
-    labels_dir = dataset_path / 'labels'
-    label_files = sorted(labels_dir.glob('*.txt'))
-    label_filenames = [lf.stem for lf in label_files]
-
     # Match ground truth to predictions by filename
     matched_predictions = []
     ground_truths = []
     image_shapes = []
     skipped_files = []
 
+    position = {name: i for i, name in enumerate(loaded_names)}
     for i, pred_fname in enumerate(pred_filenames):
-        if pred_fname in label_filenames:
-            idx = label_filenames.index(pred_fname)
+        if pred_fname in position:
+            idx = position[pred_fname]
             matched_predictions.append(predictions[i])
             ground_truths.append(all_ground_truths[idx])
             image_shapes.append(all_image_shapes[idx])
@@ -998,7 +987,7 @@ def _prepare_detection_data(y_true: Union[str, Path],
     if len(skipped_files) > 0:
         print(f"  Skipped {len(skipped_files)} predictions without matching ground truth labels:")
         for fname in skipped_files:
-            print(f"     - label {fname}.txt file not found")
+            print(f"     - {fname}: no {fname}.txt with a matching .jpg or .png image")
         print()
 
     if len(matched_predictions) == 0:
