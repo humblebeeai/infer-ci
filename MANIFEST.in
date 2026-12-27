@@ -10,7 +10,6 @@ exclude docs/**
 exclude examples/**
 exclude notebooks/**
 exclude scripts/**
-exclude src/modules/**
 exclude templates/**
 exclude tests/**
 exclude data/**
@@ -20,7 +19,6 @@ exclude __init__.py
 exclude .coverage
 exclude .editorconfig
 exclude .env
-exclude .env.example
 exclude .gitignore
 exclude .gitmodules
 exclude .ipynb_checkpoints

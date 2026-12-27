@@ -79,11 +79,11 @@ That rejected rows stay out of the calculation is also checked directly: a file 
 
 | File | Tests | Covers |
 |---|---|---|
-| `tests/test_app_validate.py` | 51 | File and row checks, limits, encodings, strict numbers, no echoed face values |
-| `tests/test_app_evaluate.py` | 58 | Result record against every expected file, display rule, threshold, captured distributions |
-| `tests/test_app_web.py` | 25 | Page, runs, report identical to the screen, re-run, size limit, charts |
-| `tests/test_run_config.py` | 37 | `config.yaml` loader and the calculations |
-| `tests/test_acceptance.py` | 29 | Expected files against the hand checks |
+| `tests/handover/test_app_validate.py` | 51 | File and row checks, limits, encodings, strict numbers, no echoed face values |
+| `tests/handover/test_app_evaluate.py` | 58 | Result record against every expected file, display rule, threshold, captured distributions |
+| `tests/handover/test_app_web.py` | 25 | Page, runs, report identical to the screen, re-run, size limit, charts |
+| `tests/handover/test_run_config.py` | 37 | `config.yaml` loader and the calculations |
+| `tests/handover/test_acceptance.py` | 29 | Expected files against the hand checks |
 
 CI runs the whole suite on Python 3.10, 3.13 and 3.14.
 

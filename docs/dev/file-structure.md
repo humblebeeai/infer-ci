@@ -5,57 +5,59 @@ title: File Structure
 # 📂 File Structure
 
 ```txt
-project/
-├── .github/                # GitHub specific files
-|   ├── workflows/              # GitHub actions as workflows
-|   └── release.yml             # Categories and labels for release notes
-├── .vscode/                # VSCode specific files
-|   ├── extensions.json         # Recommended extensions for the workspace
-|   └── settings.json           # Common VSCode settings for the workspace (e.g. formatting, linting, etc...)
-├── build/                  # Build files and directories (SHOULD NOT BE COMMITTED TO REPOSITORY)
-├── dist/                   # Built distributions of this project (SHOULD NOT BE COMMITTED TO REPOSITORY)
-├── docs/                   # Documentation of this project
-|   ├── assets/                 # Any assets (images, audios, videos, js, css, html, etc...) used for the documentation
-|   ├── diagrams/               # Diagrams related to this project
-|   ├── blog/                   # Blog posts related to this project
-|   └── .../                    # MkDocs pages - markdown files
-├── examples/               # Example source codes of this project
-├── requirements/           # Python dependency requirements for different environments
-├── scripts/                # Helpful scripts to automate tasks or assist in the development process
-├── site/                   # Built static site of the documentation (SHOULD NOT BE COMMITTED TO REPOSITORY)
-├── src/                    # Source codes of this project
-|   ├── modules/                # External modules for this project
-|   |   ├── module_1/
-|   |   ├── module_2/
-|   |   └── .../
-|   └── infer-ci/            # Main CODEBASE of this project as a python module
-|       ├── __init__.py             # Initialize the module to be used as a package
-|       ├── __version__.py          # Version of the module (should be updated and used with each release)
-|       └── ...                     # Other main python files of this module
-├── templates/              # Template files (if any, e.g. config files, etc...) used in this project
-├── tests/                  # Tests for this project
-|   ├── __init__.py             # Initialize the test module
-|   ├── conftest.py             # Presets for pytest (e.g. fixtures, plugins, pre/post test hooks, etc...)
-|   ├── test_1.py               # Test case files
-|   ├── test_2.py
-|   └── ...
-├── __init__.py             # Initialize the whole project as a python module to import from other modules
-├── .editorconfig           # Editor configuration for consistent coding styles for different editors
-├── .env                    # Environment variables file (SHOULD NOT BE COMMITTED TO REPOSITORY)
-├── .env.example            # Example environment variables file
-├── .gitignore              # Files and directories to be ignored by git (e.g. data, models, results, etc...)
-├── .markdownlint.json      # Markdown linting rules
-├── .pre-commit-config.yaml # Pre-commit configuration file
-├── CHANGELOG.md            # List of changes for each version of the project
-├── environment.yml         # Conda environment file
-├── LICENSE.txt             # License file for this project
-├── Makefile                # Makefile for common commands and automation
-├── MANIFEST.in             # Manifest file for setuptools (to include/exclude files in the source distribution)
-├── mkdocs.yml              # MkDocs configuration file
-├── pyproject.toml          # PEP 518 configuration file for python packaging
-├── pytest.ini              # Pytest configuration file
-├── README.md               # Main README file for this project
-├── requirements.txt        # Main python dependency requirements for this project
-├── setup.cfg               # Configuration for setuptools
-└── setup.py                # Setup script for setuptools (for backward compatibility)
+infer-ci/
+├── src/infer_ci/           # The library
+|   ├── classification/         # Accuracy, precision, recall, F1, AUC, ... one file per metric
+|   ├── regression/             # MAE, MSE, R², MAPE, ... one file per metric
+|   ├── detection/              # mAP, precision and recall for object detection
+|   ├── verification/           # FMR and FNMR for face verification
+|   ├── intervals/              # Interval methods: Wilson and others, Takahashi, DeLong, bootstrap
+|   ├── evaluator.py            # MetricEvaluator: evaluate(), the one way to call every metric
+|   ├── comparison.py           # compare_models(): model A against model B
+|   ├── result.py               # CIResult, the result of a calculation
+|   ├── ci_warnings.py          # Warning codes
+|   ├── visualize.py            # Bootstrap plots
+|   ├── _registry.py            # Table of every metric that evaluate() knows (internal)
+|   ├── _validation.py          # Input checks (internal)
+|   └── __version__.py          # Version number, changed with each release
+├── tests/                  # Tests, in folders that match the library (see tests/README.md)
+├── docs/                   # Pages of https://infer.humblebee.ai
+|   ├── getting-started/        # Installation, quick start, warning codes, repeated people
+|   ├── examples/               # Worked examples
+|   ├── api-docs/               # One page per function
+|   ├── research/               # Method selection, coverage study, references
+|   ├── dev/                    # Pages for contributors, such as this one
+|   ├── about/                  # FAQ, authors, contact, license
+|   ├── assets/                 # Logo and scripts of the site
+|   └── images/                 # Pictures used by the README and the pages
+├── examples/               # Example script
+├── notebooks/              # Example notebooks
+├── datasets/               # Small CSV files used by tests and notebooks (other data is ignored by git)
+├── benchmarks/             # Speed and coverage studies, run by hand
+├── handover/               # Prototype: input data, settings, expected results and the dashboard app
+├── scripts/                # Build, test, docs and release scripts (also through the Makefile)
+├── requirements/           # Dependencies per purpose: plot, test, build, docs, examples, dev
+├── overrides/              # Changes to the theme of the documentation site
+├── templates/              # Example settings file shown on the Configuration page
+├── .github/                # Workflows, pull request template, code owners
+├── CHANGELOG.md            # What changed in each version
+├── CONTRIBUTING.md         # Short guide; the full one is docs/dev/contributing.md
+├── README.md, README.ko.md # Project page in English and Korean
+├── pyproject.toml          # Package settings
+├── requirements.txt        # Dependencies of the library
+├── MANIFEST.in             # Files left out of the source package
+├── mkdocs.yml              # Settings of the documentation site
+└── pytest.ini              # Test settings
 ```
+
+These folders are made by tools and are not committed: `build/`, `dist/`, `site/`, `htmlcov/`, `results/`.
+
+## Where new files go
+
+| New file | Folder |
+|---|---|
+| A metric | `src/infer_ci/<task>/`, one file per metric, and one entry in `_registry.py` |
+| An interval method | `src/infer_ci/intervals/` |
+| A test | the folder in `tests/` with the same name as the folder in `src/infer_ci/` |
+| A documentation page | the matching folder in `docs/`, and one line in the `.nav.yml` of that folder |
+| A notebook | `notebooks/` |

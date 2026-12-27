@@ -68,7 +68,7 @@ Takes about 10 seconds. With the package versions in `requirements.txt` (also re
 
 ```bash
 pip install -r handover/industrial/requirements.txt
-pytest tests/test_industrial_eval.py -m slow
+pytest tests/handover/test_industrial_eval.py -m slow
 ```
 
 The script does not import infer-ci, so the data does not depend on the library it tests.

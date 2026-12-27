@@ -1,6 +1,6 @@
 # Hand-checked cases (INF-63)
 
-Each case is small enough to work out on paper. The working is written here; `tests/test_reference.py` checks the same numbers against the reference (`reference.py`) and the library. Undefined values are written as **undefined** (`null` in the library's JSON, never 0).
+Each case is small enough to work out on paper. The working is written here; `tests/package/test_reference.py` checks the same numbers against the reference (`reference.py`) and the library. Undefined values are written as **undefined** (`null` in the library's JSON, never 0).
 
 Formulas (defect / same person = positive):
 

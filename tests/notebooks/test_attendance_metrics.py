@@ -1,6 +1,6 @@
 """Tests for attendance_metrics.py with hand-made tables where the answer is known (INF-50).
 
-Run: python -m pytest tests/test_attendance_metrics.py
+Run: python -m pytest tests/notebooks/test_attendance_metrics.py
 """
 import pandas as pd
 import pytest

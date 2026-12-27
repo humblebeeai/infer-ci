@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-HANDOVER = Path(__file__).resolve().parents[1] / "handover"
+HANDOVER = Path(__file__).resolve().parents[2] / "handover"
 sys.path.insert(0, str(HANDOVER / "app"))
 sys.path.insert(0, str(HANDOVER))
 

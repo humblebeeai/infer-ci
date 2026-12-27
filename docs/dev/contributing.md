@@ -88,8 +88,8 @@ View the coverage report by opening `htmlcov/index.html` in your browser.
 ### Run specific test files
 
 ```bash
-pytest tests/test_classification.py
-pytest tests/test_regression.py
+pytest tests/classification/test_classification.py
+pytest tests/regression/test_regression.py
 ```
 
 ### Run tests with verbose output
@@ -275,7 +275,7 @@ __all__ = [
 Create comprehensive tests in the appropriate test file:
 
 ```python
-# tests/test_my_metric.py
+# tests/regression/test_my_metric.py
 import numpy as np
 import pytest
 from infer_ci import my_new_metric, evaluate_metric
@@ -482,12 +482,14 @@ micro averaging for F1 score computation.
 
 ### Test Organization
 
-- `tests/test_core_api_compatibility.py` - Core API checks (Wilson, scikit-learn agreement, F1 averaging, errors)
-- `tests/test_sklearn_equality.py` - Metric values compared with scikit-learn
-- `tests/test_delong.py` - DeLong AUC method
-- `tests/test_classification.py`, `tests/test_binary_classification_ci.py` - Classification pipelines
-- `tests/test_regression.py`, `tests/test_regression_ci.py` - Regression pipelines
-- `tests/test_object_detection_ci.py` - Detection with a YOLO model (needs `ultralytics` and `datasets/coco128`)
+The folders in `tests/` match the folders in `src/infer_ci/`; `tests/README.md` describes them. Some files to know:
+
+- `tests/package/test_core_api_compatibility.py` - Core API checks (Wilson, scikit-learn agreement, F1 averaging, errors)
+- `tests/package/test_sklearn_equality.py` - Metric values compared with scikit-learn
+- `tests/intervals/test_delong.py` - DeLong AUC method
+- `tests/classification/test_classification.py`, `tests/classification/test_binary_classification_ci.py` - Classification pipelines
+- `tests/regression/test_regression.py`, `tests/regression/test_regression_ci.py` - Regression pipelines
+- `tests/detection/test_object_detection_ci.py` - Detection with a YOLO model (needs `ultralytics` and `datasets/coco128`)
 - `tests/conftest.py` - Shared settings (Matplotlib `Agg` backend)
 
 ## Questions?

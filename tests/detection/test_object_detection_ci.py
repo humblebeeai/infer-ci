@@ -20,7 +20,7 @@ import pytest
 
 import infer_ci
 
-COCO128 = Path(__file__).resolve().parents[1] / 'datasets' / 'coco128'
+COCO128 = Path(__file__).resolve().parents[2] / 'datasets' / 'coco128'
 
 # YOLO runs in a separate process. Other test files import xgboost, and on
 # macOS loading PyTorch into the same process crashes (segmentation fault,
