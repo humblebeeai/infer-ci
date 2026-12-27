@@ -9,7 +9,7 @@ This script is used to manage the versioning of the project. It allows you to in
 The script carries out the following operations:
 
 - **Loading environment variables**: If a `.env` file is present in the root directory, the script loads the environment variables from this file.
-- **Sets variables**: Sets the `VERSION_FILE_PATH` and other variables. The `VERSION_FILE_PATH` variable is either loaded from the environment or defaults to `src/infer-ci/__version__.py`.
+- **Sets variables**: Sets the `VERSION_FILE_PATH` and other variables. The `VERSION_FILE_PATH` variable is either loaded from the environment or defaults to `src/infer_ci/__version__.py`.
 - **Parses input arguments**: It parses the `-b` or `--bump-type` argument for the type of version bump (**`major`**, **`minor`**, or **`patch`**) and `-p` or `--push-tag` to decide whether to push the tag to the Git repository or not.
 - **Checks and increments the version**: It uses `get-version.sh` to extract the current version from the file specified by `VERSION_FILE_PATH`. Based on the bump type, it increments the appropriate part of the version and writes the new version back to the file.
 - **Commits and tags**: If the `-p` or `--push-tag` flag was provided, it adds and commits the changes, pushes the changes, creates a new tag with the new version, and pushes the tag to the Git repository. It will prevent the operation if the tag already exists.

@@ -13,7 +13,7 @@ The `MetricEvaluator` class provides a unified interface for computing all metri
 
 ## Overview
 
-`MetricEvaluator` is the recommended way to compute metrics in infer-ci. It provides a consistent interface across all metric types (classification, regression, detection). It does not choose the CI method from your data: `evaluate()` uses `method='bootstrap_bca'` unless you pass another `method`. See [Method Selection](../research/method-selection.md) for the defaults and when to use each method.
+`MetricEvaluator` is the recommended way to compute metrics in infer-ci. It provides a consistent interface across all metric types (classification, regression, detection). It does not choose the CI method from your data: `evaluate()` uses `method='bootstrap_bca'` unless you pass another `method`, and `'bootstrap_percentile'` with `groups=` and for `p95_abs_err` and `median_err`. See [Method Selection](../research/method-selection.md) for the defaults and when to use each method.
 
 ## Basic Usage
 
@@ -85,6 +85,7 @@ Available metrics:
 - `auc`: ROC AUC Score
 - `precision_takahashi`: Precision with Takahashi method
 - `recall_takahashi`: Recall with Takahashi method
+- `jaccard`: Jaccard score TP / (TP + FP + FN) of the positive class
 
 ### Regression Task
 
@@ -203,10 +204,10 @@ for method in methods:
 
 Output:
 ```
-wilson              : 0.800 [0.519, 0.938] (width: 0.419)
-normal              : 0.800 [0.596, 1.004] (width: 0.408)
-agresti_coull       : 0.800 [0.529, 0.933] (width: 0.404)
-bootstrap_bca       : 0.800 [0.533, 0.933] (width: 0.400)
+wilson              : 0.867 [0.621, 0.963] (width: 0.341)
+normal              : 0.867 [0.695, 1.000] (width: 0.305)
+agresti_coull       : 0.867 [0.609, 0.975] (width: 0.367)
+bootstrap_bca       : 0.867 [0.600, 1.000] (width: 0.400)
 ```
 
 ### Regression with Visualization
@@ -227,7 +228,7 @@ y_pred = model.predict(X_test)
 
 # Evaluate with visualization
 evaluator = MetricEvaluator()
-r2_value, ci = evaluator.evaluate(
+r2_value, ci, plot_path = evaluator.evaluate(
     y_true=y_test,
     y_pred=y_pred,
     task='regression',
@@ -351,7 +352,7 @@ The value is the same; the interval is wider, because it now reflects 30 people 
 - **y_pred** (*array-like*): Predicted labels/values
 - **task** (*str*): Type of task - 'classification', 'regression', or 'detection'
 - **metric** (*str*): Name of the metric to compute
-- **method** (*str, optional*): CI calculation method. The default is 'bootstrap_bca', and 'bootstrap_percentile' when `groups` is given.
+- **method** (*str, optional*): CI calculation method. The default is 'bootstrap_bca', and 'bootstrap_percentile' when `groups` is given and for `p95_abs_err` and `median_err`.
 - **confidence_level** (*float, optional*): Confidence level (default: 0.95)
 - **n_resamples** (*int, optional*): Bootstrap resamples (default: 9999)
 - **seed** (*int, optional*): Seed for the bootstrap methods. With a bootstrap method the result records the seed that was used in `result.seed`; if you give none, one is drawn from numpy's global generator. To repeat the run, pass that seed again, or call `np.random.seed(...)` before both runs.
@@ -408,7 +409,7 @@ The numbers in the tuple are `numpy.float64`; the named fields are plain Python 
 ### When to use analytical methods (Classification)
 
 - **wilson**: Recommended for most binary classification metrics (accuracy, precision, recall)
-- **normal**: Simple but may give intervals outside [0,1] for small samples
+- **normal**: Simple, but covers badly for small samples and for values near 0 or 1
 - **agresti_coull**: Good alternative to Wilson
 - **beta/jeffreys**: Conservative intervals, good for small samples
 - **binom_test**: Exact method, computationally intensive
@@ -434,19 +435,19 @@ The numbers in the tuple are `numpy.float64`; the named fields are plain Python 
 try:
     evaluator.evaluate(y_true, y_pred, task='invalid', metric='accuracy')
 except ValueError as e:
-    print(e)  # "Task must be one of: classification, regression, detection"
+    print(e)  # Unknown task type: invalid. Use 'classification', 'regression', or 'detection'
 
 # Invalid metric for task
 try:
     evaluator.evaluate(y_true, y_pred, task='regression', metric='accuracy')
 except ValueError as e:
-    print(e)  # "Metric 'accuracy' not available for regression task"
+    print(e)  # Unknown regression metric: accuracy. Available: mae, mse, ...
 
 # Invalid method
 try:
     evaluator.evaluate(y_true, y_pred, task='regression', metric='mae', method='wilson')
 except ValueError as e:
-    print(e)  # "Method 'wilson' not available for regression task"
+    print(e)  # Unknown regression method: wilson. Available: bootstrap_bca, ...
 ```
 
 ## See Also
