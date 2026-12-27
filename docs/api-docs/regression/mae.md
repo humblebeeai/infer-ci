@@ -58,15 +58,15 @@ y_pred = np.array([2.5, 0.0, 2.0, 8.0, 4.5, 1.5, 3.8, 3.2])
 methods = ['bootstrap_bca', 'bootstrap_percentile', 'jackknife']
 
 for method in methods:
-    mae_val, ci = mae(y_true, y_pred, method=method, n_resamples=2000)
+    mae_val, ci = mae(y_true, y_pred, method=method, n_resamples=2000, random_state=42)
     print(f"{method:22s}: {mae_val:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]")
 ```
 
 Output:
 ```
-bootstrap_bca         : 0.438 [0.200, 0.688]
-bootstrap_percentile  : 0.438 [0.219, 0.700]
-jackknife             : 0.438 [0.182, 0.693]
+bootstrap_bca         : 0.438 [0.275, 0.662]
+bootstrap_percentile  : 0.438 [0.262, 0.650]
+jackknife             : 0.438 [0.193, 0.682]
 ```
 
 ### With MetricEvaluator
@@ -129,7 +129,7 @@ y_pred = y_true + np.random.normal(0, 1, 100)
 
 evaluator = MetricEvaluator()
 
-mae_val, ci = evaluator.evaluate(
+mae_val, ci, plot_path = evaluator.evaluate(
     y_true=y_true,
     y_pred=y_pred,
     task='regression',
@@ -150,7 +150,7 @@ print(f"MAE: {mae_val:.3f} [{ci[0]:.3f}, {ci[1]:.3f}]")
   - Bootstrap: 'bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic'
   - Other: 'jackknife'
 - **confidence_level** (*float, optional*): Confidence level (0 < CI < 1). Default: 0.95
-- **n_resamples** (*int, optional*): Number of bootstrap resamples. Default: 2000
+- **n_resamples** (*int, optional*): Number of bootstrap resamples. Default: 9999
 - **compute_ci** (*bool, optional*): Whether to compute CI. Default: True
 - **random_state** (*int, optional*): Random seed for reproducibility. `seed` is another name for it; pass one of the two.
 
@@ -243,7 +243,8 @@ import numpy as np
 y_true = np.array([1, 2, 3, 4, 5])
 y_pred = np.array([1, 2, 3, 4, 5])
 
-mae_val, ci = mae(y_true, y_pred)
+# bootstrap_bca, the default, has no interval when every error is the same (it returns NaN).
+mae_val, ci = mae(y_true, y_pred, method='bootstrap_percentile')
 
 print(f"MAE: {mae_val:.3f}")  # 0.000
 print(f"CI: [{ci[0]:.3f}, {ci[1]:.3f}]")  # [0.000, 0.000]
@@ -258,10 +259,10 @@ import numpy as np
 y_true = np.array([5.0])
 y_pred = np.array([4.0])
 
-mae_val, ci = mae(y_true, y_pred, method='bootstrap_bca')
+# One sample has no confidence interval: the bootstrap methods raise a ValueError.
+mae_val = mae(y_true, y_pred, compute_ci=False)
 
 print(f"MAE: {mae_val:.3f}")  # 1.000
-# Note: CI will be very wide due to single sample
 ```
 
 ## See Also

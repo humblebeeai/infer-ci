@@ -100,6 +100,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Labels with three or more classes passed to a binary metric raise "Labels must be binary values, but there are 3 classes"; the message no longer suggests `pos_label`, which cannot help there (INF-120).
 - The detection metrics with `plot_per_class=True` use `random_state`; it was ignored and the seed was always 42 (INF-122).
 - Input checks no longer depend on `assert`, which `python -O` removes (INF-122).
+- Documentation examples print what the page shows: the wrong outputs in the README, Quick Start, `MetricEvaluator`, `accuracy_score` and `mae` pages are corrected, and examples that raised an error run. The object detection guide imports `infer_ci`, not `confidenceinterval`.
+- `scripts/bump-version.sh` writes to `src/infer_ci/__version__.py`; it used a folder that does not exist. It stops with a message for a release candidate version.
+- The release workflow can be run again for a version that is already on TestPyPI: the upload skips it (INF-110).
 
 ## [0.3.0] - 2026-12-21
 

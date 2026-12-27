@@ -5,7 +5,7 @@ This guide shows how to use the Object detection metrics with confidence interva
 ## Quick Start
 
 ```python
-from confidenceinterval import MetricEvaluator
+from infer_ci import MetricEvaluator
 from ultralytics import YOLO
 
 # Initialize evaluator

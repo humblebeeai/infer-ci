@@ -184,10 +184,10 @@ for metric in metrics:
 
 **출력:**
 ```
-Accuracy    : 0.900 [0.597, 0.983]
-Precision   : 0.857 [0.485, 0.981]
-Recall      : 1.000 [0.661, 1.000]
-F1          : 0.923 [0.640, 0.989]
+Accuracy    : 0.900 [0.596, 0.982]
+Precision   : 1.000 [0.566, 1.000]
+Recall      : 0.833 [0.436, 0.970]
+F1          : 0.909 [0.732, 1.000]
 ```
 
 ### 2. 신뢰구간 방법 비교하기
@@ -209,9 +209,9 @@ for method in methods:
 
 **출력:**
 ```
-wilson         : [0.519, 0.938] (width: 0.419)
-normal         : [0.596, 1.004] (width: 0.408)
-bootstrap_bca  : [0.533, 0.933] (width: 0.400)
+wilson         : [0.621, 0.963] (width: 0.341)
+normal         : [0.695, 1.000] (width: 0.305)
+bootstrap_bca  : [0.600, 1.000] (width: 0.400)
 ```
 
 ### 3. 다중 클래스 분류
@@ -228,12 +228,12 @@ classification_report_with_ci(y_true, y_pred)
 
 **출력:**
 ```
-     Class  Precision  Recall  F1-Score    Precision CI       Recall CI     F1-Score CI  Support
-0  Class 0      0.600   1.000     0.750  (0.231, 0.882)    (0.439, 1.0)  (0.408, 1.092)        3
-1  Class 1      0.889   1.000     0.941   (0.565, 0.98)    (0.676, 1.0)  (0.796, 1.086)        8
-2  Class 2      1.000   0.667     0.800     (0.61, 1.0)  (0.354, 0.879)  (0.562, 1.038)        9
-3    micro      0.850   0.850     0.850  (0.694, 1.006)  (0.694, 1.006)  (0.694, 1.006)       20
-4    macro      0.830   0.889     0.830  (0.702, 0.958)  (0.775, 1.002)  (0.548, 1.113)       20
+     Class  Precision  Recall  F1-Score    Precision CI       Recall CI   F1-Score CI  Support
+0  Class 0      0.600   1.000     0.750  (0.231, 0.882)    (0.439, 1.0)  (0.415, 1.0)        3
+1  Class 1      0.889   1.000     0.941   (0.565, 0.98)    (0.676, 1.0)  (0.826, 1.0)        8
+2  Class 2      1.000   0.667     0.800     (0.61, 1.0)  (0.354, 0.879)  (0.578, 1.0)        9
+3    micro      0.850   0.850     0.850    (0.694, 1.0)    (0.694, 1.0)  (0.694, 1.0)       20
+4    macro      0.830   0.889     0.830  (0.671, 0.988)  (0.786, 0.992)  (0.656, 1.0)       20
 ```
 
 ## 사용 가능한 지표 {#available-metrics}
@@ -255,6 +255,8 @@ print(evaluator.get_available_metrics('classification'))
 - `npv` - 음성 예측도(Negative Predictive Value)
 - `fpr` - 위양성률(False Positive Rate)
 - `auc` - ROC AUC 점수
+- `jaccard` - 양성 클래스의 Jaccard 점수
+- `precision_takahashi`, `recall_takahashi` - macro 또는 micro 평균 정밀도와 재현율
 
 ### 회귀 지표
 
@@ -268,6 +270,13 @@ print(evaluator.get_available_metrics('regression'))
 - `r2` - 결정계수(R² Score)
 - `mape` - 평균 절대 백분율 오차(Mean Absolute Percentage Error)
 - `iou` - IoU(Intersection over Union)
+- `med_abs_err` - 중앙값 절대 오차(Median Absolute Error)
+- `mean_bia_dev` - 평균 편향 오차(Mean Bias Deviation)
+- `huber_loss` - Huber 손실
+- `exp_var_score` - 설명 분산(Explained Variance)
+- `sym_mean_abs_per_error` - 대칭 평균 절대 백분율 오차(SMAPE)
+- `rmse_log` - 로그 값의 RMSE
+- `adjusted_r2_score` - 조정된 결정계수(`num_features` 필요)
 - `p95_abs_err` - 오차의 95%가 이 크기 이하입니다
 - `median_err` - 부호를 포함한 오차의 중앙값
 
@@ -296,15 +305,16 @@ print(evaluator.get_available_methods('classification'))
 - `agresti_coull` - Agresti-Coull 구간
 - `beta` - Clopper-Pearson 구간
 - `jeffreys` - Jeffreys 구간
+- `binom_test` - 이항 검정
 
 **Bootstrap 방법:**
 - `bootstrap_bca` - BCa(권장)
 - `bootstrap_percentile` - 백분위수(Percentile)
 - `bootstrap_basic` - 기본(Basic)
 
-**기타:**
-- `jackknife` - Jackknife 재표집
-- `takahashi` - F1/정밀도/재현율용(다중 클래스)
+**일부 지표 전용:**
+- `takahashi` - `f1`, `precision_takahashi`, `recall_takahashi`용
+- `delong` - `auc`용
 
 ### 회귀
 
@@ -314,6 +324,7 @@ print(evaluator.get_available_methods('regression'))
 
 - `bootstrap_bca` - Bootstrap BCa(기본값)
 - `bootstrap_percentile` - Bootstrap 백분위수
+- `bootstrap_basic` - 기본(Basic) Bootstrap
 - `jackknife` - Jackknife 재표집
 
 ## 실전 예제

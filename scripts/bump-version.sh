@@ -19,7 +19,7 @@ fi
 
 ## --- Variables --- ##
 # Load from envrionment variables:
-VERSION_FILE_PATH="${VERSION_FILE_PATH:-./src/infer-ci/__version__.py}"
+VERSION_FILE_PATH="${VERSION_FILE_PATH:-./src/infer_ci/__version__.py}"
 
 
 _BUMP_TYPE=""
@@ -83,6 +83,16 @@ main()
 	local _current_version
 	_current_version="$(./scripts/get-version.sh)"
 	echo "[OK]: Current version: '${_current_version}'"
+
+	if [[ ! "${_current_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+		echo "[ERROR]: Can not bump '${_current_version}': only versions such as 0.4.0 are supported. Edit '${VERSION_FILE_PATH}' by hand!"
+		exit 1
+	fi
+
+	if [ ! -f "${VERSION_FILE_PATH}" ]; then
+		echo "[ERROR]: Version file '${VERSION_FILE_PATH}' not found!"
+		exit 1
+	fi
 
 	# Split the version string into its components:
 	local _major _minor _patch
