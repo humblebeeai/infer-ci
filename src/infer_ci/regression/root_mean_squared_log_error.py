@@ -44,5 +44,5 @@ def rmse_log(y_true: List[float],
         confidence_level=confidence_level,
         method=method,
         compute_ci=compute_ci,
-        **kwargs
+        **{'metric_name': 'rmse_log', **kwargs}
     )

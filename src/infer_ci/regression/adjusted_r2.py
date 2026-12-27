@@ -74,5 +74,5 @@ def adjusted_r2_score(num_features: int,
         confidence_level=confidence_level,
         method=method,
         compute_ci=compute_ci,
-        **kwargs
+        **{'metric_name': 'adjusted_r2_score', **kwargs}
     )

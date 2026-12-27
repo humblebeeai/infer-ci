@@ -12,7 +12,10 @@ from ..intervals.bootstrap import (
     unit_index,
 )
 from ..result import CIResult, ci_result_from_bootstrap
-from .._validation import check_arguments, check_confidence, check_counts, numeric_values, resolve_seed
+from .._validation import (
+    check_arguments, check_confidence, check_counts, check_same_length, flatten_column,
+    numeric_values, resolve_seed,
+)
 from ._formulas import STATISTICS, statistic_value
 
 
@@ -125,7 +128,10 @@ def continuous_metric(statistic: str):
             raise ValueError(
                 f"method={method!r} is not supported for this metric. Available: {'bootstrap_percentile'}.")
         options = check_arguments(kwargs, confidence_level)
-        errors = np.asarray(y_pred, dtype=np.float64) - np.asarray(y_true, dtype=np.float64)
+        y_true = flatten_column(np.asarray(y_true, dtype=np.float64))
+        y_pred = flatten_column(np.asarray(y_pred, dtype=np.float64))
+        check_same_length(y_true, y_pred)
+        errors = y_pred - y_true
         if not compute_ci:
             return point_estimate(errors, statistic)
         result = continuous_stat_ci(

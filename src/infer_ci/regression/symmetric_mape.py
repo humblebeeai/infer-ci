@@ -53,5 +53,5 @@ def sym_mean_abs_per_error(
         confidence_level=confidence_level,
         method=method,
         compute_ci=compute_ci,
-        **kwargs
+        **{'metric_name': 'sym_mean_abs_per_error', **kwargs}
     )

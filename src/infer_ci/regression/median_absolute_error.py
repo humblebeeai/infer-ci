@@ -45,5 +45,5 @@ def med_abs_err(y_true: List[float],
         confidence_level=confidence_level,
         method=method,
         compute_ci=compute_ci,
-        **kwargs
+        **{'metric_name': 'med_abs_err', **kwargs}
     )

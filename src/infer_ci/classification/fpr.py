@@ -85,7 +85,8 @@ def fpr_score(y_true: List[int],
     y_true, y_pred = binarize_labels(y_true, y_pred, pos_label)
     if np.sum(y_true == 0) == 0:
         return zero_denominator_result(
-            "fpr", "fpr_score", "FP + TN", len(y_true), method, confidence_level, compute_ci)
+            "fpr", "fpr_score", "FP + TN", len(y_true), method, confidence_level, compute_ci,
+            fpr_score_bootstrap, kwargs)
     if method in bootstrap_methods:
         return fpr_score_bootstrap(
             y_true=y_true, y_pred=y_pred, confidence_level=confidence_level, method=method, **kwargs)

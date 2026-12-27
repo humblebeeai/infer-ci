@@ -45,5 +45,5 @@ def mean_bia_dev(y_true: List[float],
         confidence_level=confidence_level,
         method=method,
         compute_ci=compute_ci,
-        **kwargs
+        **{'metric_name': 'mean_bia_dev', **kwargs}
     )

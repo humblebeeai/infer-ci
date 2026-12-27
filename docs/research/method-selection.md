@@ -44,8 +44,10 @@ Two defaults change with the data:
   `recall_score` compute a single proportion, and `method='takahashi'` is replaced
   by `wilson`. The delta method would give the normal (Wald) interval, which covers
   badly for small samples and values near 0 or 1.
-- **Binary F1.** With 0/1 labels, `f1_score` uses a delta-method interval. A method
-  other than `takahashi` or a bootstrap method is ignored with a warning.
+- **F1, and micro or macro averages.** `f1_score`, and `precision_score` and
+  `recall_score` with a micro or macro average, use a delta-method interval. A method
+  other than `takahashi` or a bootstrap method is ignored with a warning, and
+  `result.method` is `takahashi`.
 
 Labels are treated as binary only when they contain nothing but 0 and 1. Labels
 such as `{1, 2}` or `"yes"/"no"` use micro averaging, unless you pass

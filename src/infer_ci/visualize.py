@@ -81,6 +81,8 @@ def create_bootstrap_histogram_plot(bootstrap_samples: np.ndarray,
         ylabel = 'Density'
         title_suffix = f" ({plot_type.title()})"
 
+    level = f'{confidence_level * 100:g}%'
+
     # Create the plot
     plt = _pyplot()
     plt.figure(figsize=(10, 6))
@@ -92,16 +94,16 @@ def create_bootstrap_histogram_plot(bootstrap_samples: np.ndarray,
         plt.axvline(metric_value, color='red', linestyle='--', linewidth=2,
                     label=f'Mean {metric_name}')
         plt.axvline(confidence_interval[0], color='blue', linestyle='--', linewidth=2,
-                    label='95% CI Lower Bound')
+                    label=f'{level} CI Lower Bound')
         plt.axvline(confidence_interval[1], color='blue', linestyle='--', linewidth=2,
-                    label='95% CI Upper Bound')
+                    label=f'{level} CI Upper Bound')
     else:
         plt.axvline(metric_value, color='red', linestyle='--', linewidth=2,
                     label=f'{metric_name.upper()}: {metric_value:.4f}')
         plt.axvline(confidence_interval[0], color='orange', linestyle=':', linewidth=2,
-                    label=f'{confidence_level*100:.0f}% CI Lower: {confidence_interval[0]:.4f}')
+                    label=f'{level} CI Lower: {confidence_interval[0]:.4f}')
         plt.axvline(confidence_interval[1], color='orange', linestyle=':', linewidth=2,
-                    label=f'{confidence_level*100:.0f}% CI Upper: {confidence_interval[1]:.4f}')
+                    label=f'{level} CI Upper: {confidence_interval[1]:.4f}')
 
     if not use_frequency:
         plt.axvspan(confidence_interval[0], confidence_interval[1], alpha=0.2, color='orange')
@@ -110,14 +112,18 @@ def create_bootstrap_histogram_plot(bootstrap_samples: np.ndarray,
     plt.xlabel(f'{metric_name}')
     plt.ylabel(ylabel)
     plt.title(f'{metric_name} Bootstrap Distribution{title_suffix}\n'
-              f'Method: {method}, 95% Confidence Interval: [{confidence_interval[0]:.4f}, {confidence_interval[1]:.4f}]')
+              f'Method: {method}, {level} Confidence Interval: [{confidence_interval[0]:.4f}, {confidence_interval[1]:.4f}]')
     plt.legend()
     plt.grid(True, which='both', linestyle='--', linewidth=0.5)
 
     # Save the plot
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = f"{metric_name}_{method}_{timestamp}.png"
-    filepath = os.path.join(results_dir, filename)
+    stem = f"{metric_name}_{method}_{timestamp}"
+    filepath = os.path.join(results_dir, f"{stem}.png")
+    number = 2
+    while os.path.exists(filepath):  # a second plot of this metric in the same second
+        filepath = os.path.join(results_dir, f"{stem}_{number}.png")
+        number += 1
     plt.savefig(filepath, dpi=300, bbox_inches='tight')
     plt.close()
 

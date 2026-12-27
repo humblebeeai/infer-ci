@@ -70,6 +70,7 @@ def binarize_labels(y_true: List, y_pred: List, pos_label: Any = None) -> Tuple[
     """
     y_true = one_dimensional(y_true, "y_true")
     y_pred = one_dimensional(y_pred, "y_pred")
+    check_same_length(y_true, y_pred)
     labels = set(y_true.tolist()) | set(y_pred.tolist())
     if pos_label is None:
         if len(labels) > 2:
@@ -90,6 +91,19 @@ def binarize_labels(y_true: List, y_pred: List, pos_label: Any = None) -> Tuple[
         return y_true.astype(int), y_pred.astype(int)
     to_binary = np.vectorize(lambda label: int(label == pos_label), otypes=[int])
     return to_binary(y_true), to_binary(y_pred)
+
+
+def check_same_length(y_true: np.ndarray, y_pred: np.ndarray) -> None:
+    """Raise ``ValueError`` when the two inputs have a different number of rows.
+
+    numpy would repeat an input of length 1 for every row of the other one, and
+    the metric would be a number. A single number (not a list) is left alone:
+    repeating it is what the caller asks for.
+    """
+    if y_true.ndim and y_pred.ndim and len(y_true) != len(y_pred):
+        raise ValueError(
+            "y_true and y_pred must have the same length, "
+            f"but they have {len(y_true)} and {len(y_pred)} rows.")
 
 
 def sorted_labels(labels) -> list:
@@ -173,7 +187,7 @@ KNOWN_ARGUMENTS = frozenset({
 _PACKAGE_FOLDER = os.path.dirname(os.path.abspath(__file__)) + os.sep
 
 
-def _callers_stacklevel() -> int:
+def callers_stacklevel() -> int:
     """The ``stacklevel`` that points a warning of the calling function at the user's line."""
     frame, level = sys._getframe(1), 1
     while frame.f_back is not None and os.path.abspath(
@@ -208,8 +222,22 @@ def check_arguments(kwargs: Dict[str, Any], confidence_level: float,
         hint = f" Did you mean {close[0]!r}?" if close else ""
         warnings.warn(
             f"Unknown argument {name!r} is ignored.{hint} It will raise a TypeError in the "
-            "next release.", FutureWarning, stacklevel=_callers_stacklevel())
+            "next release.", FutureWarning, stacklevel=callers_stacklevel())
     return options
+
+
+def emit_recorded(item: warnings.WarningMessage, registry: dict) -> None:
+    """Emit a recorded warning again, at its own line and from its own module.
+
+    Without the module name, a filter such as
+    ``warnings.filterwarnings("ignore", module="scipy")`` would not match it.
+    """
+    module = next((name for name, loaded in list(sys.modules.items())
+                   if getattr(loaded, "__file__", None) == item.filename), None)
+    # A notebook cell has no module. Python drops a warning with module=None.
+    known = {} if module is None else {"module": module}
+    warnings.warn_explicit(item.message, item.category, item.filename, item.lineno,
+                           registry=registry, **known)
 
 
 def _is_count(value) -> bool:

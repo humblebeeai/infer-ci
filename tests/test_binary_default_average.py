@@ -92,7 +92,7 @@ def test_warning_when_method_is_ignored_for_binary_f1(method):
 @pytest.mark.parametrize("kwargs", [
     {},  # default method 'takahashi' uses the delta method as documented
     {"method": "bootstrap_bca", "n_resamples": 200, "random_state": 0},
-    {"average": "micro", "method": "wilson"},
+    {"average": "micro", "method": "takahashi"},
 ])
 def test_no_warning_when_method_is_used(kwargs):
     with warnings.catch_warnings():

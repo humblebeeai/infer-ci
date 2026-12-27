@@ -15,7 +15,7 @@ from ..visualize import bootstrap_with_plot
 from ._formulas import (
     binary_value, class_labels, get_positive_negative_counts, macro_rates, micro_value,
 )
-from ._shared import default_average, warn_empty_classes
+from ._shared import check_average_method, default_average, warn_empty_classes
 
 
 def tpr_score_binomial_ci(y_true: List[int],
@@ -127,7 +127,7 @@ def recall_score_takahashi(y_true: List[int],
         The avarging method accross multiple categories., by default 'micro'.
         Currently only 'micro' is supported, 'macro' to be implemented.
     compute_ci : bool, optional
-        If tue, the confidence level will be computed as well, otherwise only the metric.
+        If True, the confidence interval will be computed as well, otherwise only the metric.
         By default True
     labels : optional
         The classes. By default the labels that appear in y_true or y_pred.
@@ -214,7 +214,7 @@ def recall_score(y_true: List[int],
     """Return the recall score with binary, micro or macro averaging.
 
     With average='macro', a class that is predicted but not in y_true counts
-    as 0 in the average, as in scikit-learn, and a ZERO_DENOMINATOR warning is
+    as 0 in the average, as in scikit-learn, and a EMPTY_CLASS warning is
     emitted.
 
     Parameters
@@ -237,7 +237,7 @@ def recall_score(y_true: List[int],
         proportion methods ('wilson', 'normal', 'agresti_coull', 'beta',
         'jeffreys', 'binom_test') are also accepted.
     compute_ci : bool, optional
-        If tue, the confidence level will be computed as well, otherwise only the metric.
+        If True, the confidence interval will be computed as well, otherwise only the metric.
         By default True
     pos_label : optional
         The positive class of binary labels, for example ``pos_label="yes"`` or
@@ -268,6 +268,7 @@ def recall_score(y_true: List[int],
                          compute_ci=compute_ci, **kwargs)
 
     kwargs = check_arguments(kwargs, confidence_level, strict=method in bootstrap_methods)
+    check_average_method('recall', average, method)
     if method in bootstrap_methods:
         return recall_score_bootstrap(
             y_true, y_pred, confidence_level, average, method, **kwargs)

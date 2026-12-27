@@ -131,9 +131,8 @@ def test_seed_and_random_state_together(name):
 
 # --- messages in place of assert ---
 
-@pytest.mark.parametrize("name", [n for n in BINARY if n != "f1_score"])
+@pytest.mark.parametrize("name", BINARY)
 def test_unknown_method(name):
-    # Binary F1 warns about the method and uses its own formula.
     with pytest.raises(ValueError, match="Unknown method 'nope'"):
         call(name, method="nope")
 
