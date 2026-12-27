@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Upgrading from 0.3.0
+- **BREAKING: `map` and `map50` for object detection are lower, and now correct.** Up to 0.4.0rc1 (0.3.0 included) they also counted objects that the model never found. With YOLOv8n on COCO128, compared with the official COCO tool:
+
+  | `conf` in `model.predict()` | Old mAP | New mAP | Official COCO tool |
+  |---|---|---|---|
+  | 0.25 (the default) | 0.494 | 0.376 | 0.376 |
+  | 0.1 | 0.487 | 0.414 | 0.414 |
+  | 0.001 | 0.446 | 0.444 | 0.444 |
+
+  The intervals move with the values. Do not compare a new mAP with one from an older version: compute the old one again. Use a low `conf`, such as 0.001, for mAP. `precision` and `recall` do not change.
+
+### Fixed
+- `map` and `map50` use the average precision as COCO defines it: a recall level that the detections never reach counts as 0. The old formula drew a straight line from the last detection to 0. A perfect result is now 1.0, not 0.995.
+- `notebooks/example_detection.ipynb` runs from start to end. It looked for the images in the wrong folder and unpacked two values where `plot=True` returns three.
+- The first example of the object detection guide unpacks the three values that `plot=True` returns.
+
 ## [0.4.0rc1] - 2026-12-27
 
 First release candidate of 0.4.0. Install it from the GitHub tag: `pip install "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.4.0rc1.tar.gz"`. PyPI 0.4.0 follows (INF-118).

@@ -526,3 +526,4 @@ results/
 
 # Coverage simulation output (benchmarks/coverage_simulation.py)
 coverage_results/
+notebooks/coco128_copy/

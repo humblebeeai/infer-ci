@@ -422,42 +422,30 @@ def _smooth(y, f=0.05):
     return np.convolve(yp, np.ones(nf) / nf, mode="valid")  # y-smoothed
 
 
-def _compute_ap(recall, precision):
+#: The recall levels at which COCO reads the precision: 0, 0.01, ..., 1.
+_COCO_RECALL_LEVELS = np.linspace(0, 1, 101)
+
+
+def _compute_ap(recall: np.ndarray, precision: np.ndarray) -> float:
+    """COCO average precision of one class at one IoU threshold.
+
+    ``recall`` and ``precision`` hold one value per detection, in descending
+    order of confidence. The AP is the mean, over the 101 recall levels, of the
+    highest precision at that recall or above. A level the detections never
+    reach counts as 0. Up to 0.4.0rc1 the precision was drawn as a straight line
+    from the last detection to 0 at recall 1, which counted objects that were
+    never found.
     """
-    Compute the average precision (AP) given the recall and precision curves.
-
-    Args:
-        recall (list): The recall curve.
-        precision (list): The precision curve.
-
-    Returns:
-        (float): Average precision.
-        (np.ndarray): Precision envelope curve.
-        (np.ndarray): Modified recall curve with sentinel values added at the beginning and end.
-    """
-    # Append sentinel values to beginning and end
-    mrec = np.concatenate(([0.0], recall, [1.0]))
-    mpre = np.concatenate(([1.0], precision, [0.0]))
-
-    # Compute the precision envelope
-    mpre = np.flip(np.maximum.accumulate(np.flip(mpre)))
-
-    # Integrate area under curve
-    method = "interp"  # methods: 'continuous', 'interp'
-    if method == "interp":
-        x = np.linspace(0, 1, 101)  # 101-point interp (COCO)
-        ap = np.trapezoid(np.interp(x, mrec, mpre), x)  # integrate (np.trapz was removed in NumPy 2.4)
-    else:  # 'continuous'
-        i = np.where(mrec[1:] != mrec[:-1])[0]  # points where x-axis (recall) changes
-        ap = np.sum((mrec[i + 1] - mrec[i]) * mpre[i + 1])  # area under curve
-
-    return ap, mpre, mrec
+    envelope = np.maximum.accumulate(precision[::-1])[::-1]
+    # position len(envelope), "not reached", holds the 0
+    reached = np.searchsorted(recall, _COCO_RECALL_LEVELS, side='left')
+    return float(np.append(envelope, 0.0)[reached].mean())
 
 
 def _calculate_ap(tp: np.ndarray, conf: np.ndarray, pred_cls: np.ndarray,
                   gt_cls: np.ndarray, eps: float = 1e-16) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Calculate Average Precision per class (matches ultralytics implementation).
+    Average precision per class as COCO defines it; precision and recall as in ultralytics.
 
     Parameters
     ----------
@@ -498,7 +486,7 @@ def _calculate_ap(tp: np.ndarray, conf: np.ndarray, pred_cls: np.ndarray,
         )
 
     # Sort by objectness
-    i = np.argsort(-conf)
+    i = np.argsort(-conf, kind='stable')  # COCO keeps the order of equal confidences
     tp, conf, pred_cls = tp[i], conf[i], pred_cls[i]
 
     # Find unique classes
@@ -506,7 +494,7 @@ def _calculate_ap(tp: np.ndarray, conf: np.ndarray, pred_cls: np.ndarray,
     nc = unique_classes.shape[0]  # number of classes, number of detections
 
     # Create Precision-Recall curve and compute AP for each class
-    x, prec_values = np.linspace(0, 1, 1000), []
+    x = np.linspace(0, 1, 1000)
 
     # Average precision, precision and recall curves
     ap, p_curve, r_curve = np.zeros((nc, tp.shape[1])), np.zeros((nc, 1000)), np.zeros((nc, 1000))
@@ -539,11 +527,7 @@ def _calculate_ap(tp: np.ndarray, conf: np.ndarray, pred_cls: np.ndarray,
 
         # Calculate AP for each IoU threshold (like ultralytics lines 597-598)
         for j in range(tp.shape[1]):
-            ap[ci, j], mpre, mrec = _compute_ap(recall[:, j], precision[:, j])
-            if j == 0:
-                prec_values.append(np.interp(x, mrec, mpre))  # precision at mAP@0.5
-
-    prec_values = np.array(prec_values)  # (nc, 1000)
+            ap[ci, j] = _compute_ap(recall[:, j], precision[:, j])
 
     # Compute F1 curves and find global max F1 point (like ultralytics lines 605, 614-615)
     f1_curve = 2 * p_curve * r_curve / (p_curve + r_curve + eps)

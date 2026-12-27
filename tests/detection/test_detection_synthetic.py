@@ -13,13 +13,12 @@ import pytest
 from PIL import Image
 
 from infer_ci import evaluate_metric, map, map50, precision, recall
+from infer_ci.detection.metrics import _compute_ap
 
 IMAGE_WIDTH, IMAGE_HEIGHT = 100, 200
 N_IMAGES = 6
 BOOTSTRAP = dict(method='bootstrap_percentile', n_resamples=200, random_state=0)
 
-# The YOLO-style AP (101-point COCO interpolation) tops out at 0.995.
-PERFECT_AP = 0.995
 
 
 class _Array:
@@ -101,8 +100,8 @@ def _imperfect_predictions(root, ground_truth):
 
 
 @pytest.mark.parametrize('metric, expected', [
-    (map, PERFECT_AP),
-    (map50, PERFECT_AP),
+    (map, 1.0),
+    (map50, 1.0),
     (precision, 1.0),
     (recall, 1.0),
 ])
@@ -229,3 +228,63 @@ def test_missing_labels_folder_raises(tmp_path):
     with pytest.raises(FileNotFoundError, match='Labels directory'):
         map(str(tmp_path), [_Result(tmp_path / 'images' / 'a.png', np.zeros((0, 4)), [], [])],
             compute_ci=False)
+
+
+# --- average precision as COCO defines it --------------------------------------
+
+def test_ap_gives_nothing_for_objects_that_were_not_found():
+    # 2 of 4 objects found without a false alarm. The precision is 1 at the 51
+    # recall levels 0, 0.01, ..., 0.5 and 0 at the other 50. Up to 0.4.0rc1: 0.75.
+    assert _compute_ap(np.array([0.25, 0.5]), np.array([1.0, 1.0])) == pytest.approx(51 / 101)
+
+
+def test_ap_uses_the_highest_precision_at_that_recall_or_above():
+    # right, wrong, right on 2 objects: precision 1 up to recall 0.5, then 2/3
+    ap = _compute_ap(np.array([0.5, 0.5, 1.0]), np.array([1.0, 1 / 2, 2 / 3]))
+    assert ap == pytest.approx((51 * 1.0 + 50 * 2 / 3) / 101)
+
+
+def test_ap_is_zero_when_nothing_is_right():
+    assert _compute_ap(np.array([0.0, 0.0]), np.array([0.0, 0.0])) == 0.0
+
+
+# Boxes as (image, class, x, y, width, height), predictions also with a confidence.
+COCO_TRUTH = [
+    (0, 1, 41, 53, 32, 36), (0, 0, 47, 7, 29, 37), (0, 0, 30, 59, 36, 36),
+    (0, 0, 2, 26, 20, 22), (1, 0, 58, 41, 38, 24), (1, 1, 52, 11, 30, 39),
+    (2, 1, 21, 38, 32, 22), (2, 0, 34, 58, 28, 32), (3, 0, 58, 57, 24, 20),
+    (3, 1, 28, 56, 32, 38), (3, 0, 10, 22, 38, 40), (4, 1, 28, 45, 31, 30),
+    (4, 0, 3, 1, 35, 27), (4, 0, 31, 26, 38, 34), (5, 1, 9, 24, 39, 26),
+    (5, 0, 44, 48, 33, 22), (5, 1, 30, 5, 35, 24),
+]
+COCO_PREDICTIONS = [
+    (0, 1, 37, 51, 30, 39, 0.87), (0, 0, 45, 9, 27, 41, 0.68), (0, 0, 29, 63, 36, 33, 0.72),
+    (0, 0, 2, 29, 24, 25, 0.64), (0, 1, 5, 120, 25, 25, 0.21), (1, 0, 58, 37, 39, 27, 0.48),
+    (1, 1, 55, 7, 32, 39, 0.65), (2, 1, 17, 39, 30, 20, 0.56), (2, 0, 34, 59, 28, 34, 0.6),
+    (2, 0, 5, 120, 25, 25, 0.26), (3, 0, 60, 57, 27, 16, 0.88), (3, 0, 26, 53, 33, 35, 0.68),
+    (3, 0, 11, 18, 37, 44, 0.33), (4, 0, 7, -2, 34, 31, 0.6), (4, 0, 30, 24, 40, 37, 0.83),
+    (5, 0, 47, 51, 37, 18, 0.85), (5, 1, 28, 9, 34, 20, 0.95), (5, 0, 5, 120, 25, 25, 0.4),
+]
+
+
+@pytest.mark.parametrize('min_conf, coco_map, coco_map50', [
+    (0.0, 0.3112293729372937, 0.7590759075907592),
+    (0.6, 0.23657315731573159, 0.5973597359735974),
+], ids=['all boxes', 'confidence 0.6 and above'])
+def test_map_equals_the_official_coco_tool(tmp_path, min_conf, coco_map, coco_map50):
+    """The expected values come from pycocotools (COCOeval, bbox) on the same boxes."""
+    (tmp_path / 'images').mkdir()
+    (tmp_path / 'labels').mkdir()
+    results = []
+    for image in range(6):
+        path = tmp_path / 'images' / f'{image}.png'
+        Image.new('RGB', (IMAGE_WIDTH, IMAGE_HEIGHT)).save(path)
+        (tmp_path / 'labels' / f'{image}.txt').write_text(''.join(
+            f'{c} {(x + w / 2) / IMAGE_WIDTH} {(y + h / 2) / IMAGE_HEIGHT} '
+            f'{w / IMAGE_WIDTH} {h / IMAGE_HEIGHT}\n'
+            for i, c, x, y, w, h in COCO_TRUTH if i == image))
+        found = [row[1:] for row in COCO_PREDICTIONS if row[0] == image and row[-1] >= min_conf]
+        results.append(_Result(path, [[x, y, x + w, y + h] for _, x, y, w, h, _ in found],
+                               [row[-1] for row in found], [row[0] for row in found]))
+    assert map(str(tmp_path), results, compute_ci=False) == pytest.approx(coco_map, abs=1e-9)
+    assert map50(str(tmp_path), results, compute_ci=False) == pytest.approx(coco_map50, abs=1e-9)
