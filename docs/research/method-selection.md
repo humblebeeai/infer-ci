@@ -340,6 +340,7 @@ it.
 | `INTERVAL_UNDEFINED` | The value was computed, but the method gave no interval (for example `bootstrap_bca` on many equal values) |
 | `VALUE_UNDEFINED` | The value could not be computed (for example missing values in the input) |
 | `EMPTY_CLASS` | A class counts as 0 in a macro average because its denominator is zero (for example it is never predicted) |
+| `JACKKNIFE_MEDIAN` | `med_abs_err` was called with `method='jackknife'`, whose interval is not reliable for a median; use a bootstrap method |
 
 What to do for each code is on the
 [Warning codes](../getting-started/error-codes.md) page.

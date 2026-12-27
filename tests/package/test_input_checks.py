@@ -89,6 +89,8 @@ def test_ignored_unknown_argument_warns(name):
     options = formula_method(name)
     with pytest.warns(FutureWarning, match="'n_resample' is ignored. Did you mean 'n_resamples'") as record:
         result = call(name, n_resample=5, **options)
+    # med_abs_err with the jackknife also warns about its interval
+    record = [w for w in record if "JACKKNIFE_MEDIAN" not in str(w.message)]
     assert len(record) == 1
     assert record[0].filename == __file__
     assert same(result, call(name, **options))
@@ -104,6 +106,7 @@ def test_unknown_argument_that_raised_still_raises(name):
 def test_argument_of_another_metric_is_silent(name):
     with warnings.catch_warnings():
         warnings.simplefilter("error")
+        warnings.filterwarnings("ignore", message="JACKKNIFE_MEDIAN")  # about the interval
         call(name, n_resamples=50, random_state=1, num_features=2, **formula_method(name))
 
 
