@@ -288,3 +288,19 @@ def test_map_equals_the_official_coco_tool(tmp_path, min_conf, coco_map, coco_ma
                                [row[-1] for row in found], [row[0] for row in found]))
     assert map(str(tmp_path), results, compute_ci=False) == pytest.approx(coco_map, abs=1e-9)
     assert map50(str(tmp_path), results, compute_ci=False) == pytest.approx(coco_map50, abs=1e-9)
+
+
+@pytest.mark.parametrize('line', ['0 .1 .1 .9 .1 .9 .9 .1 .9 .5', '0 .5 .5 .2 .2 .9'])
+def test_label_file_without_five_columns_raises(dataset, line):
+    # Up to 0.4.0rc2 an outline with 10 numbers was read as two boxes.
+    root, ground_truth = dataset
+    (root / 'labels' / 'img0.txt').write_text('\n'.join([line] * 5) + '\n')
+    with pytest.raises(ValueError, match=r'img0\.txt.*expected 5 columns'):
+        map50(str(root), _perfect_predictions(root, ground_truth), compute_ci=False)
+
+
+def test_label_file_with_one_blank_line_has_no_objects(dataset):
+    root, ground_truth = dataset
+    (root / 'labels' / 'img0.txt').write_text('\n')
+    predictions = _perfect_predictions(root, ground_truth)
+    assert map50(str(root), predictions, compute_ci=False) < 1

@@ -307,8 +307,8 @@ Tests: `test_compare_models_groups_widen_interval` and
   bootstrap or a proportion method instead.
 - **Bootstrap with very small samples.** Many resamples can leave the metric
   undefined (for example a resample with no positives, or for R² a resample in
-  which every `y_true` is the same). Then the grouped functions, and R², adjusted
-  R² and explained variance, return no interval with `LOW_VALID_RESAMPLES`.
+  which every `y_true` is the same). Then the grouped functions, AUC, R², adjusted
+  R² and explained variance return no interval with `LOW_VALID_RESAMPLES`.
   `bootstrap_bca` also runs a jackknife over all rows, which is slow for large
   data.
 - **Some regression metrics are undefined on some data.** `mape` raises an error

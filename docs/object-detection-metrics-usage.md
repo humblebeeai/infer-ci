@@ -161,7 +161,8 @@ The notebook includes:
 - Verify the dataset path is correct
 - Ensure the directory structure follows above format
 
-### "Invalid label format"
+### "Failed to load label file"
 - Check that label files have 5 columns: `class x_center y_center width height`
+- Outlines (segmentation labels) are not supported; convert them to boxes first
 - Ensure all values are normalized to [0, 1]
 - Verify there are no extra spaces or invalid characters
