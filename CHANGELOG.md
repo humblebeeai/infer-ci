@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 One way to call every metric: `MetricEvaluator().evaluate()` covers all classification, regression and object detection metrics. For classification and regression it returns a result with named fields, which still works as the tuple of 0.3.0, and `groups=` handles data in which the same people repeat (13 metrics). Install it with `pip install -U infer-ci`.
 
-The library is the same as in 0.4.0rc2. The two release candidates below have the full list of changes.
+Compared with 0.4.0rc2 it has the three fixes under "Fixed". The two release candidates below have the full list of the other changes.
 
 ### Upgrading from 0.3.0
 These are the changes most likely to affect existing code. The sections "Upgrading from 0.3.0" of the release candidates below have the details and the smaller changes.
@@ -24,6 +24,11 @@ These are the changes most likely to affect existing code. The sections "Upgradi
 - **F1, precision and recall with `average="micro"` or `"macro"`** are corrected for labels that are not 0, 1, ..., K-1.
 - **Wrong input** raises a `ValueError`: `y_true` and `y_pred` of different lengths, a `confidence_level` that is not between 0 and 1, and an unknown `method`. Before, some of these returned a wrong number, and others raised an `AssertionError`.
 - **Unknown arguments**, such as the misspelled `n_resample=`, give a `FutureWarning`. The next release will raise a `TypeError`.
+
+### Fixed
+- `roc_auc_score` raises a `ValueError` when a score in `y_pred` is missing (NaN). With `method="delong"`, its default, it never finished.
+- AUC with a bootstrap method, the default in `evaluate()`, has an interval when one class is rare. A resample that holds only one class has no AUC and is now left out; one such resample was enough to lose the whole interval. If fewer than 90% of the resamples are usable, there is still no interval, and the warning is `LOW_VALID_RESAMPLES`. Intervals that existed before do not change.
+- The detection metrics raise a `ValueError` for a label file that does not have 5 columns. A file with outlines (segmentation labels) could be read as false boxes, which gave a wrong score without an error.
 
 ## [0.4.0rc2] - 2026-12-28
 

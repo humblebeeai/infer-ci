@@ -114,12 +114,15 @@ def _load_ground_truth(y_true: Union[str, Path]) -> Tuple[List[np.ndarray], List
             ground_truth_boxes.append(np.zeros((0, 5)))
         else:
             try:
-                boxes = np.loadtxt(label_file).reshape(-1, 5)
-                # Validate box format
+                boxes = np.loadtxt(label_file, ndmin=2)
+                if boxes.size == 0:
+                    boxes = np.zeros((0, 5))      # only blank lines: no objects
+                # One box per line. Reshaping to 5 columns would read an outline
+                # (segmentation label) with 10 numbers as two boxes.
                 if boxes.shape[1] != 5:
                     raise ValueError(
-                        f"Invalid label format in {label_file.name}: expected 5 columns "
-                        f"(class, x_center, y_center, width, height), got {boxes.shape[1]}"
+                        f"expected 5 columns (class, x_center, y_center, width, height), "
+                        f"got {boxes.shape[1]}. Outlines (segmentation labels) are not supported"
                     )
                 ground_truth_boxes.append(boxes)
             except Exception as e:
