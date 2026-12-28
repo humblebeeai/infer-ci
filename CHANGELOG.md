@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.4.0] - 2026-12-29
+
+One way to call every metric: `MetricEvaluator().evaluate()` covers all classification, regression and object detection metrics. For classification and regression it returns a result with named fields, which still works as the tuple of 0.3.0, and `groups=` handles data in which the same people repeat (13 metrics). Install it with `pip install -U infer-ci`.
+
+The library is the same as in 0.4.0rc2. The two release candidates below have the full list of changes.
+
+### Upgrading from 0.3.0
+These are the changes most likely to affect existing code. The sections "Upgrading from 0.3.0" of the release candidates below have the details and the smaller changes.
+
+- **Imports:** the old module paths, such as `infer_ci.methods` and `infer_ci.binary_metrics`, are gone. Import from the package: `from infer_ci import bootstrap_ci, accuracy_score`.
+- **Object detection:** `map` and `map50` are lower, and now agree with the official COCO tool. Do not compare them with values from an older version.
+- **`compute_ci=False` in `evaluate()`** returns a result without an interval, not a plain number. Use `result.estimate`.
+- **NPV, FPR and specificity** have no value when their denominator is 0: `result.estimate` is `None` (NaN in the tuple), with the warning `ZERO_DENOMINATOR`. Before, the value was 0.0.
+- **MAPE** raises an error when `y_true` contains 0. **R², adjusted R² and explained variance** raise an error when every `y_true` is the same. Before, they returned a meaningless number.
+- **F1, precision and recall with `average="micro"` or `"macro"`** are corrected for labels that are not 0, 1, ..., K-1.
+- **Wrong input** raises a `ValueError`: `y_true` and `y_pred` of different lengths, a `confidence_level` that is not between 0 and 1, and an unknown `method`. Before, some of these returned a wrong number, and others raised an `AssertionError`.
+- **Unknown arguments**, such as the misspelled `n_resample=`, give a `FutureWarning`. The next release will raise a `TypeError`.
+
 ## [0.4.0rc2] - 2026-12-28
 
 Second release candidate of 0.4.0. Install it from the GitHub tag: `pip install "infer-ci @ https://github.com/humblebeeai/infer-ci/archive/refs/tags/v0.4.0rc2.tar.gz"`. PyPI 0.4.0 follows (INF-118).
@@ -391,7 +411,8 @@ All functionality remains the same - only the import path has changed.
 - [Documentation](https://infer.humblebee.ai)
 - [Issue Tracker](https://github.com/humblebeeai/infer-ci/issues)
 
-[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.4.0rc2...HEAD
+[Unreleased]: https://github.com/humblebeeai/infer-ci/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/humblebeeai/infer-ci/compare/v0.4.0rc2...v0.4.0
 [0.4.0rc2]: https://github.com/humblebeeai/infer-ci/compare/v0.4.0rc1...v0.4.0rc2
 [0.4.0rc1]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0...v0.4.0rc1
 [0.3.0]: https://github.com/humblebeeai/infer-ci/compare/v0.3.0rc3...v0.3.0
