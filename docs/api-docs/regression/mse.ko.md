@@ -51,7 +51,7 @@ MSE: 0.223
 
 ## API Reference
 
-::: infer_ci.regression_metrics.mse
+::: infer_ci.regression.mean_squared_error.mse
 
 ## 관련 지표
 

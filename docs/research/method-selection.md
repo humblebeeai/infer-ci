@@ -44,8 +44,10 @@ Two defaults change with the data:
   `recall_score` compute a single proportion, and `method='takahashi'` is replaced
   by `wilson`. The delta method would give the normal (Wald) interval, which covers
   badly for small samples and values near 0 or 1.
-- **Binary F1.** With 0/1 labels, `f1_score` uses a delta-method interval. A method
-  other than `takahashi` or a bootstrap method is ignored with a warning.
+- **F1, and micro or macro averages.** `f1_score`, and `precision_score` and
+  `recall_score` with a micro or macro average, use a delta-method interval. A method
+  other than `takahashi` or a bootstrap method is ignored with a warning, and
+  `result.method` is `takahashi`.
 
 Labels are treated as binary only when they contain nothing but 0 and 1. Labels
 such as `{1, 2}` or `"yes"/"no"` use micro averaging, unless you pass
@@ -83,7 +85,7 @@ small samples and values near 0 or 1 [1]; it is kept for comparison only.
 ## Worked examples
 
 Each example below runs as written on the current `dev` branch. The outputs are
-checked by `tests/test_method_selection_examples.py`, so a code change that alters
+checked by `tests/package/test_method_selection_examples.py`, so a code change that alters
 them makes that test fail.
 
 ### Small samples
@@ -115,8 +117,8 @@ normal  recall=0.90  95% CI=[0.714, 1.000]
 - **Normal** (Wald) is too narrow at the bottom and runs past 1, so it is cut at
   1.000. Do not use it for small samples.
 
-Test: `test_small_sample_recall` in `tests/test_method_selection_examples.py`.
-Related: `tests/test_ci_bounds.py` checks that intervals stay inside [0, 1] for
+Test: `test_small_sample_recall` in `tests/package/test_method_selection_examples.py`.
+Related: `tests/intervals/test_ci_bounds.py` checks that intervals stay inside [0, 1] for
 small counts (`test_small_event_window_regression`, `test_clip_near_one`).
 
 ### Class imbalance
@@ -164,9 +166,9 @@ None None None ['ZERO_DENOMINATOR']
 ```
 
 Tests: `test_class_imbalance` and `test_never_positive_precision_is_undefined` in
-`tests/test_method_selection_examples.py`. Related:
+`tests/package/test_method_selection_examples.py`. Related:
 `test_rare_positives_give_low_valid_resamples_but_keep_estimates` in
-`tests/test_compare_models.py`.
+`tests/package/test_compare_models.py`.
 
 ### Repeated observations (`groups=`)
 
@@ -255,23 +257,28 @@ The pair-level Wilson interval is about four times narrower and too optimistic: 
 counts 1,710 pairs as 1,710 independent trials, although they come from only 20
 persons.
 
-For a single binary metric with repeated observations, use
-`binary_metric_ci(..., groups=...)`. Leave `method` unset there: with `groups`,
-`method='wilson'` ignores the groups and adds `GROUPS_IGNORED`. For a number per
-row (for example a timing error in minutes), use
-`continuous_stat_ci(values, "mean", groups=...)`. To get several metrics from the same
+For a single metric with repeated observations, pass `groups=` to
+`MetricEvaluator.evaluate()`. It works for accuracy, precision, recall,
+specificity, NPV, FPR, F1 and Jaccard, and for the regression metrics `mae`,
+`mean_bia_dev`, `med_abs_err`, `p95_abs_err` and `median_err`; any other metric
+raises a `ValueError`. The
+call is passed on to `binary_metric_ci(..., groups=...)` or
+`continuous_stat_ci(y_pred - y_true, ..., groups=...)`, which you can also call
+directly. Leave `method` unset: with `groups`, `method='wilson'` ignores the
+groups and adds `GROUPS_IGNORED`. For any other number per row (for example a
+timing error in minutes), use `continuous_stat_ci(values, "mean", groups=...)`. To get several metrics from the same
 resamples, use `bootstrap_binary_metrics(..., groups=...)` from
-`infer_ci.bootstrap_engine`; it returns the intervals without warning codes.
+`infer_ci.classification.grouped`; it returns the intervals without warning codes.
 
 Tests: `test_compare_models_groups_widen_interval` and
 `test_verification_person_level_is_wider` in
-`tests/test_method_selection_examples.py`. Related:
+`tests/package/test_method_selection_examples.py`. Related:
 `test_groups_resample_whole_groups_and_stay_reproducible` in
-`tests/test_compare_models.py`,
+`tests/package/test_compare_models.py`,
 `test_person_level_interval_is_wider_than_pair_level` in
-`tests/test_verification.py` and
+`tests/verification/test_verification.py` and
 `test_grouped_binary_interval_reflects_repeated_observations` in
-`tests/test_grouped_binary_ci.py`.
+`tests/classification/test_grouped_binary_ci.py`.
 
 ## Limitations
 
@@ -279,10 +286,11 @@ Tests: `test_compare_models_groups_widen_interval` and
   balance or grouping to pick a method. You choose the method; this page and the
   defaults table are the guide.
 - **Independent rows are assumed** by Wilson, Clopper-Pearson, Takahashi, DeLong
-  and the bootstrap without `groups=`. `MetricEvaluator.evaluate()` has no
-  `groups=` argument. For repeated observations use `compare_models`,
-  `binary_metric_ci` or `continuous_stat_ci` with `groups=`, or
-  `verification_rate_ci` for FMR and FNMR.
+  and the bootstrap without `groups=`. For repeated observations pass `groups=`
+  to `MetricEvaluator.evaluate()` (8 classification and 5 regression metrics),
+  `compare_models`, `binary_metric_ci` or `continuous_stat_ci`, or use
+  `verification_rate_ci` for FMR and FNMR. AUC, the Takahashi metrics and the
+  other regression metrics have no interval for repeated observations.
 - **Coverage has been checked only for a few settings.** In the
   [coverage study](benchmarks.md#coverage-of-95-intervals-inf-86) (1,000 simulated
   samples per condition), 95% bootstrap intervals for F1 covered the true value in
@@ -298,20 +306,25 @@ Tests: `test_compare_models_groups_widen_interval` and
   exactly 0 or 1 usually means the approximation is poor for these data; use a
   bootstrap or a proportion method instead.
 - **Bootstrap with very small samples.** Many resamples can leave the metric
-  undefined (for example a resample with no positives). Then the grouped
-  functions return no interval with `LOW_VALID_RESAMPLES`. `bootstrap_bca` also
-  runs a jackknife over all rows, which is slow for large data.
-- **Older functions do not return warning codes.** The tuple-returning functions
-  (`ppv_score`, `npv_score`, `f1_score`, …) do not use the warning codes below.
-  For a zero denominator, `ppv_score` and `tpr_score` raise a `ValueError`, while
-  `npv_score`, `fpr_score` and `tnr_score` still return 0.0 with a `NaN` interval
-  and a `FutureWarning`; in a later release they will return `None` with
-  `ZERO_DENOMINATOR`.
+  undefined (for example a resample with no positives, or for R² a resample in
+  which every `y_true` is the same). Then the grouped functions, AUC, R², adjusted
+  R² and explained variance return no interval with `LOW_VALID_RESAMPLES`.
+  `bootstrap_bca` also runs a jackknife over all rows, which is slow for large
+  data.
+- **Some regression metrics are undefined on some data.** `mape` raises an error
+  when `y_true` contains 0, and R², adjusted R² and explained variance raise one
+  when every `y_true` is the same.
+- **A zero denominator differs between the direct functions.** `ppv_score` and
+  `tpr_score` raise a `ValueError`. `npv_score`, `fpr_score` and `tnr_score`
+  return a result with no value (`estimate` is `None`, NaN in the tuple) and the
+  code `ZERO_DENOMINATOR`. Other direct functions (`f1_score`, `mae`, …) return a
+  plain tuple without warning codes; call them through `evaluate()` to get the
+  codes.
 
 ## Warning codes
 
-The newer functions (`binary_metric_ci`, `continuous_stat_ci`, `compare_models`,
-`verification_rate_ci`) return a result with a `warnings` list
+`evaluate()` and the newer functions (`binary_metric_ci`, `continuous_stat_ci`,
+`compare_models`, `verification_rate_ci`) return a result with a `warnings` list
 and also emit an `InferCIWarning`. A code means the number needs care when you read
 it.
 
@@ -324,6 +337,10 @@ it.
 | `SINGLE_PERSON` | Only one person or group; a person-level interval cannot be computed |
 | `SINGLE_CLASS` | Only one class in the true labels; check `pos_label` |
 | `GROUPS_IGNORED` | `groups` was given with `method='wilson'`, so every row was treated as independent |
+| `INTERVAL_UNDEFINED` | The value was computed, but the method gave no interval (for example `bootstrap_bca` on many equal values) |
+| `VALUE_UNDEFINED` | The value could not be computed (for example missing values in the input) |
+| `EMPTY_CLASS` | A class counts as 0 in a macro average because its denominator is zero (for example it is never predicted) |
+| `JACKKNIFE_MEDIAN` | `med_abs_err` was called with `method='jackknife'`, whose interval is not reliable for a median; use a bootstrap method |
 
 What to do for each code is on the
 [Warning codes](../getting-started/error-codes.md) page.

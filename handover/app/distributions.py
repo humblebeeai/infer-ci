@@ -18,7 +18,11 @@ from contextlib import contextmanager
 import numpy as np
 
 import infer_ci.comparison as _comparison
-import infer_ci.verification as _verification
+
+try:
+    import infer_ci.verification.rates as _verification  # infer-ci 0.4.0 and later
+except ModuleNotFoundError:
+    import infer_ci.verification as _verification  # 0.3.0, which the Dockerfile installs
 
 BINS = 40  # as in infer.web
 _LOCK = threading.Lock()

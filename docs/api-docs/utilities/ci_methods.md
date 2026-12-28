@@ -19,6 +19,6 @@ resampling and a t-distribution.
 
 ## API Reference
 
-::: infer_ci.methods.bootstrap_ci
+::: infer_ci.intervals.bootstrap.bootstrap_ci
 
-::: infer_ci.methods.jackknife_ci
+::: infer_ci.intervals.bootstrap.jackknife_ci

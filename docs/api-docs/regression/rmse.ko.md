@@ -51,7 +51,7 @@ RMSE: 0.472
 
 ## API Reference
 
-::: infer_ci.regression_metrics.rmse
+::: infer_ci.regression.root_mean_squared_error.rmse
 
 ## 관련 지표
 

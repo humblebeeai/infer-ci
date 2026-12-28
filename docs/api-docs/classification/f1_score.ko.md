@@ -55,7 +55,7 @@ F1: 0.762
 
 ## API Reference
 
-::: infer_ci.takahashi_methods.f1_score
+::: infer_ci.classification.f1.f1_score
 
 ## 관련 지표
 

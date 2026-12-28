@@ -1,6 +1,6 @@
 # Hand checks for the acceptance cases (A8)
 
-Point estimates, `null` values and warning codes of every small case, worked out on paper. Intervals come from 9,999 resamples and are not worked by hand. `tests/test_acceptance.py` checks that `expected/*.json` holds exactly these values.
+Point estimates, `null` values and warning codes of every small case, worked out on paper. Intervals come from 9,999 resamples and are not worked by hand. `tests/handover/test_acceptance.py` checks that `expected/*.json` holds exactly these values.
 
 Threshold T = 0.5112017260659496 (from `../config.yaml`). A pair is a match when score ≥ T. Defect = 1.
 

@@ -8,8 +8,9 @@ dictionary in which undefined values are ``None`` (JSON ``null``), never 0.
 
 import json
 import math
+import numbers
 import platform
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
@@ -42,8 +43,14 @@ def _optional_int(value) -> Optional[int]:
     return None if value is None else int(value)
 
 
-@dataclass
-class CIResult:
+def _tuple_number(value) -> np.float64:
+    """The value as it appears in the tuple form: ``numpy.float64``, NaN when undefined."""
+    value = _optional_float(value)
+    return np.float64("nan") if value is None else np.float64(value)
+
+
+@dataclass(eq=False)
+class CIResult(tuple):
     """A point estimate with its confidence interval and run record.
 
     ``estimate``, ``ci_lower`` and ``ci_upper`` are ``None`` when undefined.
@@ -55,12 +62,31 @@ class CIResult:
     ``distribution`` holds the resampled values behind a bootstrap interval when
     the function was called with ``return_distribution=True``, else ``None``. It
     is left out of ``to_dict()``, ``to_json()``, ``repr()`` and ``==``.
+
+    A result is also a tuple: the one that ``MetricEvaluator.evaluate()``
+    returned up to 0.3.0, ``(estimate, (ci_lower, ci_upper))``. So
+    ``value, (lower, upper) = result``, ``result[0]``, ``len(result)``,
+    ``result == (value, (lower, upper))``, ``isinstance(result, tuple)``,
+    ``json.dumps(result)``, ``sorted()`` and ``hash()`` work as they do for a
+    tuple. In the tuple an undefined value is NaN, not ``None``, because code
+    written for the tuple formats and tests the values as numbers, and the
+    values are ``numpy.float64``. When ``extra`` holds a ``plot_path``, it is
+    the third item. ``method`` is ``None`` for a result without an interval
+    (``compute_ci=False``).
+
+    Where a tuple has no meaning of its own, a result acts as its estimate:
+    ``float(result)``, ``round(result, 3)``, ``f"{result:.3f}"`` and
+    ``result > 0.5`` use the estimate.
+
+    The tuple is fixed when the result is created, so ``estimate``,
+    ``ci_lower``, ``ci_upper`` and ``extra`` cannot be assigned afterwards.
+    Use ``dataclasses.replace(result, estimate=...)`` for a changed copy.
     """
 
     estimate: Optional[float]
     ci_lower: Optional[float]
     ci_upper: Optional[float]
-    method: str
+    method: Optional[str]
     confidence: float
     n: int
     n_resamples: Optional[int] = None
@@ -74,6 +100,17 @@ class CIResult:
     resampling_unit: Optional[str] = None
     n_groups: Optional[int] = None
     distribution: Optional[np.ndarray] = field(default=None, repr=False, compare=False)
+
+    def __new__(cls, *args, **kwargs):
+        # The tuple part is built here, from the same arguments __init__ gets.
+        params = dict(zip(_FIELD_NAMES, args))
+        params.update(kwargs)
+        items = (_tuple_number(params.get("estimate")),
+                 (_tuple_number(params.get("ci_lower")), _tuple_number(params.get("ci_upper"))))
+        extra = params.get("extra") or {}
+        if "plot_path" in extra:
+            items += (extra["plot_path"],)
+        return tuple.__new__(cls, items)
 
     def __post_init__(self):
         self.estimate = _optional_float(self.estimate)
@@ -91,6 +128,67 @@ class CIResult:
         clash = set(self.extra) & {f for f in self.__dataclass_fields__ if f != "extra"}
         if clash:
             raise ValueError(f"extra must not reuse field names: {sorted(clash)}")
+        object.__setattr__(self, "_sealed", True)
+
+    def __setattr__(self, name, value):
+        if name in _TUPLE_FIELDS and self.__dict__.get("_sealed"):
+            raise AttributeError(
+                f"{name} cannot be assigned: the tuple form of the result is fixed. "
+                f"Use dataclasses.replace(result, {name}=...) for a changed copy.")
+        object.__setattr__(self, name, value)
+
+    def __reduce__(self):
+        # pickle, copy and deepcopy rebuild the result from its fields
+        return (_rebuild, ({f.name: getattr(self, f.name) for f in fields(self)},))
+
+    def __float__(self) -> float:
+        return float(tuple.__getitem__(self, 0))
+
+    # Up to 0.3.0, evaluate(..., compute_ci=False) returned a plain number. The
+    # uses of a number that a tuple has no meaning for work on the estimate:
+    # a format specification, round() and comparison with a number.
+    def __format__(self, spec: str) -> str:
+        return format(float(self), spec) if spec else str(self)
+
+    def __round__(self, ndigits=None):
+        return round(float(self), ndigits)
+
+    def _compare(self, other, number_op, tuple_op):
+        if isinstance(other, numbers.Real) and not isinstance(other, bool):
+            return number_op(float(self), other)
+        return tuple_op(self, other)
+
+    def __lt__(self, other):
+        return self._compare(other, float.__lt__, tuple.__lt__)
+
+    def __le__(self, other):
+        return self._compare(other, float.__le__, tuple.__le__)
+
+    def __gt__(self, other):
+        return self._compare(other, float.__gt__, tuple.__gt__)
+
+    def __ge__(self, other):
+        return self._compare(other, float.__ge__, tuple.__ge__)
+
+    def __eq__(self, other):
+        """Equal to another result with the same fields, or to the tuple it is.
+
+        ``result == (value, (lower, upper))`` works as it did when ``evaluate()``
+        returned a plain tuple. A NaN (an undefined value) compares as it does
+        in a tuple: equal only to the same NaN object.
+        """
+        if isinstance(other, CIResult):
+            return all(getattr(self, f.name) == getattr(other, f.name)
+                       for f in fields(self) if f.compare)
+        if isinstance(other, tuple):
+            return tuple.__eq__(self, other)
+        return NotImplemented
+
+    def __ne__(self, other):
+        equal = self.__eq__(other)
+        return equal if equal is NotImplemented else not equal
+
+    __hash__ = tuple.__hash__
 
     def to_dict(self) -> Dict[str, Any]:
         """JSON-ready dictionary; warnings become ``{"code", "message"}`` entries."""
@@ -128,6 +226,14 @@ class CIResult:
         kwargs["warnings"] = [w["code"] if isinstance(w, dict) else w
                               for w in kwargs.get("warnings", [])]
         return cls(**kwargs, extra=data)
+
+
+_FIELD_NAMES = tuple(f.name for f in fields(CIResult))
+_TUPLE_FIELDS = ("estimate", "ci_lower", "ci_upper", "extra")
+
+
+def _rebuild(state: Dict[str, Any]) -> CIResult:
+    return CIResult(**state)
 
 
 def single_class_codes(y_true) -> List[str]:

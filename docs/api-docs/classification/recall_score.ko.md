@@ -48,7 +48,7 @@ Recall: 0.727
 
 ## API Reference
 
-::: infer_ci.takahashi_methods.recall_score
+::: infer_ci.classification.recall.recall_score
 
 ## 관련 지표
 

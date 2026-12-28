@@ -3,9 +3,11 @@ nav:
   - 홈 (한국어): README.ko.md
   - Getting Started: getting-started/
   - Examples: examples/
+  - Object Detection: object-detection-metrics-usage.md
   - API Documentation: api-docs/
   - Development: dev/
   - Research: research/
   # - "*"
+  - Blog: blog.md
   - Release Notes: release-notes.md
   - About: about/

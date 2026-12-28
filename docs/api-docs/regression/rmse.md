@@ -4,7 +4,7 @@ Compute the root mean squared error (RMSE) with a bootstrap confidence interval.
 
 [한국어](rmse.ko.md)
 
-::: infer_ci.regression_metrics.rmse
+::: infer_ci.regression.root_mean_squared_error.rmse
     options:
       show_root_heading: true
       show_source: true
@@ -67,10 +67,10 @@ With `compute_ci=False` only the value is returned, not a tuple.
 
 - **y_true** (*list or array*): True values.
 - **y_pred** (*list or array*): Predicted values, in the same order.
-- **confidence_level** (*float, optional*): Confidence level of the interval. Default: 0.95.
+- **confidence_level** (*float, optional*): Confidence level of the interval, between 0 and 1. Default: 0.95.
 - **method** (*str, optional*): Bootstrap method: `'bootstrap_bca'` (default), `'bootstrap_percentile'` or `'bootstrap_basic'`.
 - **n_resamples** (*int, optional*): Number of bootstrap resamples. Default: 9999.
-- **random_state** (*int, optional*): Seed for the bootstrap, so the same data always gives the same interval.
+- **random_state** (*int, optional*): Seed for the bootstrap, so the same data always gives the same interval. `seed` is another name for it; pass one of the two.
 - **compute_ci** (*bool, optional*): Whether to compute the interval. Default: True.
 - **plot** (*bool, optional*): Show a histogram of the bootstrap values. Default: False.
 

@@ -88,8 +88,8 @@ View the coverage report by opening `htmlcov/index.html` in your browser.
 ### Run specific test files
 
 ```bash
-pytest tests/test_classification.py
-pytest tests/test_regression.py
+pytest tests/classification/test_classification.py
+pytest tests/regression/test_regression.py
 ```
 
 ### Run tests with verbose output
@@ -157,18 +157,21 @@ First, identify which category your metric belongs to:
 
 ### 2. Implement the Metric Function
 
-Create your metric function in the appropriate module:
+Each metric has its own file in the folder of its task.
 
-**For classification metrics**: Add to `src/infer_ci/binary_metrics.py` (proportion-based metrics) or `src/infer_ci/takahashi_methods.py` (precision, recall, F1)
+**For classification metrics**: create `src/infer_ci/classification/<metric>.py`. A binary metric that is a ratio of confusion counts gets one entry in `BINARY_FORMULAS` in `src/infer_ci/classification/_formulas.py`, and the function takes its value from there; the interval code is in `src/infer_ci/intervals/`
 
-**For regression metrics**: Add to `src/infer_ci/regression_metrics.py`
+**For regression metrics**: create `src/infer_ci/regression/<metric_name_in_full>.py`. Name the file after the metric in full (`mean_absolute_error.py`), not after the function (`mae`), so that the file and the function do not share a name
 
-**Example template** (a regression metric, using the shared helper in `regression_metrics.py`):
+**Example template** (a regression metric, using the shared helper `compute_metric_with_optional_ci` from `src/infer_ci/regression/_shared.py`):
 
 ```python
+# src/infer_ci/regression/my_new_metric_in_full.py
 from typing import List, Tuple, Union
 
 import numpy as np
+
+from ._shared import compute_metric_with_optional_ci
 
 
 def my_new_metric(y_true: List[float],
@@ -176,6 +179,7 @@ def my_new_metric(y_true: List[float],
                   confidence_level: float = 0.95,
                   method: str = 'bootstrap_bca',
                   compute_ci: bool = True,
+                  plot: bool = False,
                   **kwargs) -> Union[float, Tuple[float, Tuple[float, float]]]:
     """
     Compute my new metric and optionally the confidence interval.
@@ -192,6 +196,8 @@ def my_new_metric(y_true: List[float],
         The bootstrap method, by default 'bootstrap_bca'
     compute_ci : bool, optional
         If True return the confidence interval as well as the metric value, by default True
+    plot : bool, optional
+        If True save a histogram of the bootstrap values, by default False
     **kwargs
         Passed on to the bootstrap, for example n_resamples or random_state.
 
@@ -210,32 +216,42 @@ def my_new_metric(y_true: List[float],
         # Calculate your metric from the two arrays
         return np.mean(np.abs(np.array(y_true) - np.array(y_pred)))
 
-    return _compute_metric_with_optional_ci(
+    return compute_metric_with_optional_ci(
         y_true=y_true,
         y_pred=y_pred,
         metric_func=my_new_metric_func,
         confidence_level=confidence_level,
         method=method,
         compute_ci=compute_ci,
+        plot=plot,
+        metric_name="my_new_metric",   # used in the name of the plot file
         **kwargs
     )
 ```
 
-### 3. Register the Metric in MetricEvaluator
+### 3. Register the Metric
 
-Import your metric at the top of `src/infer_ci/evaluator.py` and add it to the matching dictionary in `MetricEvaluator.__init__` (`classification_metrics`, `regression_metrics` or `detection_metrics`). Without this step, `evaluate_metric(..., metric='my_new_metric')` raises "Unknown metric".
+Import the function in the `__init__.py` of its folder and add its name to `__all__` there. Then add one entry to the table in `src/infer_ci/_registry.py`. `MetricEvaluator` builds everything it knows about a metric from this table: the name in `evaluate()`, the methods it accepts, and how it treats `pos_label`, `plot=True` and `groups=`.
 
 ```python
-from .regression_metrics import (
+# src/infer_ci/regression/__init__.py
+from .my_new_metric_in_full import my_new_metric
+
+__all__ = [
+    # ... existing names ...
+    "my_new_metric",
+]
+
+# src/infer_ci/_registry.py
+from .regression import (
     # ... existing imports ...
     my_new_metric,
 )
 
-# in MetricEvaluator.__init__
-self.regression_metrics = {
+METRICS = (
     # ... existing metrics ...
-    'my_new_metric': my_new_metric,
-}
+    _regression('my_new_metric', my_new_metric, 'What the metric measures'),
+)
 ```
 
 ### 4. Export the Metric
@@ -243,7 +259,7 @@ self.regression_metrics = {
 Add your metric to `src/infer_ci/__init__.py`:
 
 ```python
-from .regression_metrics import (
+from .regression import (
     # ... existing imports ...
     my_new_metric,
 )
@@ -259,7 +275,7 @@ __all__ = [
 Create comprehensive tests in the appropriate test file:
 
 ```python
-# tests/test_my_metric.py
+# tests/regression/test_my_metric.py
 import numpy as np
 import pytest
 from infer_ci import my_new_metric, evaluate_metric
@@ -284,7 +300,8 @@ def test_my_new_metric_unified_interface():
     y_true, y_pred = _data()
     unified = evaluate_metric(y_true, y_pred, task='regression', metric='my_new_metric',
                               compute_ci=False)
-    assert unified == pytest.approx(my_new_metric(y_true, y_pred, compute_ci=False))
+    # evaluate_metric returns a CIResult; the direct call returns a plain number
+    assert unified.estimate == pytest.approx(my_new_metric(y_true, y_pred, compute_ci=False))
 
 
 def test_my_new_metric_edge_cases():
@@ -301,7 +318,7 @@ Create API documentation in `docs/api-docs/`:
 ```markdown
 # my_new_metric
 
-::: infer_ci.binary_metrics.my_new_metric
+::: infer_ci.regression.my_new_metric_in_full.my_new_metric
     options:
       show_root_heading: true
       show_source: true
@@ -465,12 +482,14 @@ micro averaging for F1 score computation.
 
 ### Test Organization
 
-- `tests/test_core_api_compatibility.py` - Core API checks (Wilson, scikit-learn agreement, F1 averaging, errors)
-- `tests/test_sklearn_equality.py` - Metric values compared with scikit-learn
-- `tests/test_delong.py` - DeLong AUC method
-- `tests/test_classification.py`, `tests/test_binary_classification_ci.py` - Classification pipelines
-- `tests/test_regression.py`, `tests/test_regression_ci.py` - Regression pipelines
-- `tests/test_object_detection_ci.py` - Detection with a YOLO model (needs `ultralytics` and `datasets/coco128`)
+The folders in `tests/` match the folders in `src/infer_ci/`; `tests/README.md` describes them. Some files to know:
+
+- `tests/package/test_core_api_compatibility.py` - Core API checks (Wilson, scikit-learn agreement, F1 averaging, errors)
+- `tests/package/test_sklearn_equality.py` - Metric values compared with scikit-learn
+- `tests/intervals/test_delong.py` - DeLong AUC method
+- `tests/classification/test_classification.py`, `tests/classification/test_binary_classification_ci.py` - Classification pipelines
+- `tests/regression/test_regression.py`, `tests/regression/test_regression_ci.py` - Regression pipelines
+- `tests/detection/test_object_detection_ci.py` - Detection with a YOLO model (needs `ultralytics` and `datasets/coco128`)
 - `tests/conftest.py` - Shared settings (Matplotlib `Agg` backend)
 
 ## Questions?

@@ -2,7 +2,7 @@
 
 Compute classification accuracy with confidence intervals.
 
-::: infer_ci.binary_metrics.accuracy_score
+::: infer_ci.classification.accuracy.accuracy_score
     options:
       show_root_heading: true
       show_source: true
@@ -44,7 +44,7 @@ print(f"95% CI: [{ci[0]:.3f}, {ci[1]:.3f}]")
 Output:
 ```
 Accuracy: 0.900
-95% CI: [0.597, 0.983]
+95% CI: [0.596, 0.982]
 ```
 
 ### Comparing Different CI Methods
@@ -65,10 +65,10 @@ for method in methods:
 
 Output:
 ```
-wilson              : 0.800 [0.519, 0.938]
-normal              : 0.800 [0.596, 1.004]
-agresti_coull       : 0.800 [0.529, 0.933]
-bootstrap_bca       : 0.800 [0.533, 0.933]
+wilson              : 0.867 [0.621, 0.963]
+normal              : 0.867 [0.695, 1.000]
+agresti_coull       : 0.867 [0.609, 0.975]
+bootstrap_bca       : 0.867 [0.600, 1.000]
 ```
 
 ### With MetricEvaluator
@@ -103,7 +103,7 @@ y_true = np.array([0, 1, 1, 0, 1])
 y_pred = np.array([0, 1, 1, 0, 0])
 
 # Just get the point estimate
-acc, _ = accuracy_score(y_true, y_pred, compute_ci=False)
+acc = accuracy_score(y_true, y_pred, compute_ci=False)
 
 print(f"Accuracy: {acc:.3f}")
 ```
@@ -112,14 +112,13 @@ print(f"Accuracy: {acc:.3f}")
 
 - **y_true** (*array-like*): Ground truth binary labels (0 or 1)
 - **y_pred** (*array-like*): Predicted binary labels (0 or 1)
-- **method** (*str, optional*): CI calculation method. Default: 'bootstrap_bca'
+- **method** (*str, optional*): CI calculation method. Default: 'wilson'
   - Analytical: 'wilson', 'normal', 'agresti_coull', 'beta', 'jeffreys', 'binom_test'
   - Bootstrap: 'bootstrap_bca', 'bootstrap_percentile', 'bootstrap_basic'
-  - Other: 'jackknife'
-- **confidence_interval** (*float, optional*): Confidence level (0 < CI < 1). Default: 0.95
-- **n_resamples** (*int, optional*): Number of bootstrap resamples. Default: 2000
+- **confidence_level** (*float, optional*): Confidence level (0 < CI < 1). Default: 0.95
+- **n_resamples** (*int, optional*): Number of bootstrap resamples. Default: 9999
 - **compute_ci** (*bool, optional*): Whether to compute CI. Default: True
-- **random_state** (*int, optional*): Random seed for reproducibility
+- **random_state** (*int, optional*): Random seed for reproducibility. `seed` is another name for it; pass one of the two.
 
 ## Returns
 
@@ -147,7 +146,7 @@ For accuracy with binary classification:
 1. **Wilson score** (recommended): Best coverage properties, handles edge cases well
 2. **Agresti-Coull**: Good alternative, similar performance to Wilson
 3. **Bootstrap BCA**: Use when you want a non-parametric approach
-4. **Normal approximation**: Simple but may give intervals outside [0, 1]
+4. **Normal approximation**: Simple, but covers badly for small samples and for values near 0 or 1
 
 ## Edge Cases
 

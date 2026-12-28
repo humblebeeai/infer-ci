@@ -4,4 +4,4 @@ This page documents the `map50` API provided by infer-ci.
 
 ## API Reference
 
-::: infer_ci.object_detection_metrics.map50
+::: infer_ci.detection.metrics.map50

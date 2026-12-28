@@ -5,7 +5,7 @@ This guide shows how to use the Object detection metrics with confidence interva
 ## Quick Start
 
 ```python
-from confidenceinterval import MetricEvaluator
+from infer_ci import MetricEvaluator
 from ultralytics import YOLO
 
 # Initialize evaluator
@@ -13,10 +13,12 @@ evaluate = MetricEvaluator()
 
 # Load your model and run predictions
 model = YOLO('yolov8n.pt')
-results = model.predict(source='path/to/val-dataset/images', verbose=False)
+# A low conf keeps every box: mAP needs them all (see Notes)
+results = model.predict(source='path/to/val-dataset/images', conf=0.001, verbose=False)
 
 # Compute mAP@0.5:0.95 with confidence interval
-map_value, (lower, upper) = evaluate.evaluate(
+# With plot=True a third value is returned: the path of the saved histogram
+map_value, (lower, upper), plot_path = evaluate.evaluate(
     y_true='path/to/val-dataset',  # Path to dataset folder or data.yaml
     y_pred=results,                 # prediction results
     task='detection',
@@ -143,7 +145,9 @@ The notebook includes:
 - **Bootstrap resampling** is done at the image level (resamples which images to include)
 - **No re-inference** is needed; predictions are reused for each bootstrap iteration
 - **Per-class analysis** computes all classes in a single bootstrap pass (50x faster than separate)
-- **COCO-standard AP** calculation matches ultralytics/official COCO metrics exactly
+- **AP is calculated as COCO defines it.** For the same predictions, `map` and `map50` agree with the official COCO tool. Up to 0.4.0rc1 they were too high, most of all with a high `conf`
+- **Use a low `conf` for mAP**, such as `conf=0.001`. The default of `model.predict()` is 0.25, which leaves out boxes, and every object that is not found lowers the mAP. YOLOv8n on COCO128 has mAP 0.444 with `conf=0.001` and 0.376 with `conf=0.25`
+- **`model.val()` can give slightly different numbers**, because it prepares the images differently from `model.predict()`, so the predicted boxes differ
 - Works with any pip-installed `ultralytics` version
 
 ## Troubleshooting
@@ -157,7 +161,8 @@ The notebook includes:
 - Verify the dataset path is correct
 - Ensure the directory structure follows above format
 
-### "Invalid label format"
+### "Failed to load label file"
 - Check that label files have 5 columns: `class x_center y_center width height`
+- Outlines (segmentation labels) are not supported; convert them to boxes first
 - Ensure all values are normalized to [0, 1]
 - Verify there are no extra spaces or invalid characters

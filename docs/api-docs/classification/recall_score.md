@@ -4,7 +4,7 @@ Compute recall (sensitivity, true positive rate) with a confidence interval.
 
 [한국어](recall_score.ko.md)
 
-::: infer_ci.takahashi_methods.recall_score
+::: infer_ci.classification.recall.recall_score
     options:
       show_root_heading: true
       show_source: true
@@ -66,12 +66,12 @@ A bootstrap interval resamples the rows. Set `random_state` so the same data alw
 
 - **y_true** (*list or array*): True labels. 0 and 1 for binary data, or class labels for more than two classes.
 - **y_pred** (*list or array*): Predicted labels, in the same order.
-- **confidence_level** (*float, optional*): Confidence level of the interval. Default: 0.95.
+- **confidence_level** (*float, optional*): Confidence level of the interval, between 0 and 1. Default: 0.95.
 - **average** (*str, optional*): `'binary'`, `'micro'` or `'macro'`. Default `None`: `'binary'` (the score of class 1) when the labels are only 0 and 1, `'micro'` otherwise.
 - **method** (*str, optional*): How the interval is computed. Default: `'takahashi'`. For 0 and 1 labels, recall is a single proportion, so `'takahashi'` uses the **Wilson** interval; other proportion methods such as `'agresti_coull'` also work. Bootstrap: `'bootstrap_bca'`, `'bootstrap_percentile'`, `'bootstrap_basic'`.
 - **compute_ci** (*bool, optional*): Whether to compute the interval. Default: True.
 - **n_resamples** (*int, optional*): Number of bootstrap resamples (bootstrap methods only).
-- **random_state** (*int, optional*): Seed for the bootstrap, so the same data always gives the same interval (bootstrap methods only).
+- **random_state** (*int, optional*): Seed for the bootstrap, so the same data always gives the same interval (bootstrap methods only). `seed` is another name for it; pass one of the two.
 
 ## Returns
 

@@ -518,11 +518,12 @@ test.py
 dev-docs
 custom-dataset
 models
-examples
 ultralytics
+*.pt
 
 confidenceinterval.egg-info/
 results/
 
 # Coverage simulation output (benchmarks/coverage_simulation.py)
 coverage_results/
+notebooks/coco128_copy/

@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 
 from infer_ci import accuracy_score, f1_score, mae, mean_bia_dev, precision_score, recall_score
-from infer_ci.methods import bootstrap_ci
+from infer_ci.intervals.bootstrap import bootstrap_ci
 
 KEYS = ["session", "camera", "person_id"]
 RESULTS = ["match", "late", "early", "missed", "extra"]

@@ -33,15 +33,16 @@ infer-ci는 Python 3.10 이상이 필요합니다. 가상환경 설정과 다른
 
 | 옵션 | 기본값 | 설명 |
 |---|---|---|
-| `method` | `'bootstrap_bca'` | 신뢰구간 계산 방법입니다. `'wilson'` 같은 분석적 방법은 실행할 때마다 같은 결과를 냅니다. Bootstrap 방법(`'bootstrap_*'`)은 데이터를 무작위로 다시 뽑습니다. [사용 가능한 신뢰구간 방법](#available-ci-methods)을 참고하세요. |
+| `method` | `'bootstrap_bca'` (`groups`를 주면 `'bootstrap_percentile'`) | 신뢰구간 계산 방법입니다. `'wilson'` 같은 분석적 방법은 실행할 때마다 같은 결과를 냅니다. Bootstrap 방법(`'bootstrap_*'`)은 데이터를 무작위로 다시 뽑습니다. [사용 가능한 신뢰구간 방법](#available-ci-methods)을 참고하세요. |
 | `confidence_level` | `0.95` | 신뢰수준입니다. `0.95`이면 95% 신뢰구간을 계산합니다. |
 | `n_resamples` | `9999` | Bootstrap 재표집 횟수입니다. Bootstrap 방법에서만 사용합니다. |
-| `random_state` | `None` | Bootstrap 방법의 난수 시드입니다. 값을 지정하면(예: `random_state=42`) 같은 데이터와 라이브러리 버전에서 신뢰구간을 재현할 수 있습니다. |
-| `compute_ci` | `True` | `False`로 지정하면 지표값만 반환합니다. |
+| `seed` | `None` | Bootstrap 방법의 난수 시드입니다. 값을 지정하면(예: `seed=42`) 같은 데이터와 라이브러리 버전에서 신뢰구간을 재현할 수 있습니다. 지정하지 않으면 시드를 새로 뽑아 `result.seed`에 기록합니다. 0.3.0까지 쓰던 이름인 `random_state=42`도 그대로 동작합니다. |
+| `groups` | `None` | 행마다 하나씩 주는 그룹 ID입니다. 예: 그 행이 속한 사람의 ID. 같은 사람이 여러 행에 나올 때 사용합니다. Bootstrap이 행이 아니라 사람 단위로 다시 뽑기 때문에 신뢰구간이 지나치게 좁아지지 않습니다. 분류 지표 8개와 회귀 지표 5개에서 동작합니다. [반복 관측](../api-docs/MetricEvaluator.md#repeated-observations-groups)을 참고하세요. |
+| `compute_ci` | `True` | `False`로 지정하면 신뢰구간을 계산하지 않고, 결과에는 지표값만 들어 있습니다. |
 
 ### 반환값
 
-아래 분류·회귀 예제에서 `compute_ci=True`(기본값)이면 `evaluate()`는 튜플을 반환합니다.
+아래 분류·회귀 예제에서 `evaluate()`는 결과 객체(`CIResult`)를 반환합니다. 다음과 같이 풀어서 받을 수 있습니다.
 
 ```python
 value, (lower, upper) = evaluator.evaluate(...)
@@ -50,7 +51,15 @@ value, (lower, upper) = evaluator.evaluate(...)
 - `value`: 입력 데이터로 계산한 지표값
 - `(lower, upper)`: 신뢰구간의 하한과 상한
 
-아래 예제에서는 신뢰구간을 `ci`로 받아 `ci[0]`(하한)과 `ci[1]`(상한)로 읽습니다. `compute_ci=False`이면 `value`만 반환합니다.
+객체를 그대로 받아 이름으로 읽을 수도 있습니다.
+
+```python
+result = evaluator.evaluate(...)
+result.estimate, result.ci_lower, result.ci_upper   # 위와 같은 세 값
+result.method, result.seed, result.warnings         # 계산에 사용한 방법, 시드, 경고 코드
+```
+
+아래 예제에서는 신뢰구간을 `ci`로 받아 `ci[0]`(하한)과 `ci[1]`(상한)로 읽습니다. `compute_ci=False`이면 결과에 지표값만 들어 있으므로 `result.estimate`로 읽습니다.
 
 ### 분류 예제
 
@@ -175,10 +184,10 @@ for metric in metrics:
 
 **출력:**
 ```
-Accuracy    : 0.900 [0.597, 0.983]
-Precision   : 0.857 [0.485, 0.981]
-Recall      : 1.000 [0.661, 1.000]
-F1          : 0.923 [0.640, 0.989]
+Accuracy    : 0.900 [0.596, 0.982]
+Precision   : 1.000 [0.566, 1.000]
+Recall      : 0.833 [0.436, 0.970]
+F1          : 0.909 [0.732, 1.000]
 ```
 
 ### 2. 신뢰구간 방법 비교하기
@@ -200,9 +209,9 @@ for method in methods:
 
 **출력:**
 ```
-wilson         : [0.519, 0.938] (width: 0.419)
-normal         : [0.596, 1.004] (width: 0.408)
-bootstrap_bca  : [0.533, 0.933] (width: 0.400)
+wilson         : [0.621, 0.963] (width: 0.341)
+normal         : [0.695, 1.000] (width: 0.305)
+bootstrap_bca  : [0.600, 1.000] (width: 0.400)
 ```
 
 ### 3. 다중 클래스 분류
@@ -219,12 +228,12 @@ classification_report_with_ci(y_true, y_pred)
 
 **출력:**
 ```
-     Class  Precision  Recall  F1-Score    Precision CI       Recall CI     F1-Score CI  Support
-0  Class 0      0.600   1.000     0.750  (0.231, 0.882)    (0.439, 1.0)  (0.408, 1.092)        3
-1  Class 1      0.889   1.000     0.941   (0.565, 0.98)    (0.676, 1.0)  (0.796, 1.086)        8
-2  Class 2      1.000   0.667     0.800     (0.61, 1.0)  (0.354, 0.879)  (0.562, 1.038)        9
-3    micro      0.850   0.850     0.850  (0.694, 1.006)  (0.694, 1.006)  (0.694, 1.006)       20
-4    macro      0.830   0.889     0.830  (0.702, 0.958)  (0.775, 1.002)  (0.548, 1.113)       20
+     Class  Precision  Recall  F1-Score    Precision CI       Recall CI   F1-Score CI  Support
+0  Class 0      0.600   1.000     0.750  (0.231, 0.882)    (0.439, 1.0)  (0.415, 1.0)        3
+1  Class 1      0.889   1.000     0.941   (0.565, 0.98)    (0.676, 1.0)  (0.826, 1.0)        8
+2  Class 2      1.000   0.667     0.800     (0.61, 1.0)  (0.354, 0.879)  (0.578, 1.0)        9
+3    micro      0.850   0.850     0.850    (0.694, 1.0)    (0.694, 1.0)  (0.694, 1.0)       20
+4    macro      0.830   0.889     0.830  (0.671, 0.988)  (0.786, 0.992)  (0.656, 1.0)       20
 ```
 
 ## 사용 가능한 지표 {#available-metrics}
@@ -246,6 +255,8 @@ print(evaluator.get_available_metrics('classification'))
 - `npv` - 음성 예측도(Negative Predictive Value)
 - `fpr` - 위양성률(False Positive Rate)
 - `auc` - ROC AUC 점수
+- `jaccard` - 양성 클래스의 Jaccard 점수
+- `precision_takahashi`, `recall_takahashi` - macro 또는 micro 평균 정밀도와 재현율
 
 ### 회귀 지표
 
@@ -259,6 +270,15 @@ print(evaluator.get_available_metrics('regression'))
 - `r2` - 결정계수(R² Score)
 - `mape` - 평균 절대 백분율 오차(Mean Absolute Percentage Error)
 - `iou` - IoU(Intersection over Union)
+- `med_abs_err` - 중앙값 절대 오차(Median Absolute Error)
+- `mean_bia_dev` - 평균 편향 오차(Mean Bias Deviation)
+- `huber_loss` - Huber 손실
+- `exp_var_score` - 설명 분산(Explained Variance)
+- `sym_mean_abs_per_error` - 대칭 평균 절대 백분율 오차(SMAPE)
+- `rmse_log` - 로그 값의 RMSE
+- `adjusted_r2_score` - 조정된 결정계수(`num_features` 필요)
+- `p95_abs_err` - 오차의 95%가 이 크기 이하입니다
+- `median_err` - 부호를 포함한 오차의 중앙값
 
 ### 객체 탐지 지표
 
@@ -285,15 +305,16 @@ print(evaluator.get_available_methods('classification'))
 - `agresti_coull` - Agresti-Coull 구간
 - `beta` - Clopper-Pearson 구간
 - `jeffreys` - Jeffreys 구간
+- `binom_test` - 이항 검정
 
 **Bootstrap 방법:**
 - `bootstrap_bca` - BCa(권장)
 - `bootstrap_percentile` - 백분위수(Percentile)
 - `bootstrap_basic` - 기본(Basic)
 
-**기타:**
-- `jackknife` - Jackknife 재표집
-- `takahashi` - F1/정밀도/재현율용(다중 클래스)
+**일부 지표 전용:**
+- `takahashi` - `f1`, `precision_takahashi`, `recall_takahashi`용
+- `delong` - `auc`용
 
 ### 회귀
 
@@ -303,6 +324,7 @@ print(evaluator.get_available_methods('regression'))
 
 - `bootstrap_bca` - Bootstrap BCa(기본값)
 - `bootstrap_percentile` - Bootstrap 백분위수
+- `bootstrap_basic` - 기본(Basic) Bootstrap
 - `jackknife` - Jackknife 재표집
 
 ## 실전 예제

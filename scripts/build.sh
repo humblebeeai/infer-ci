@@ -86,7 +86,7 @@ main()
 		echo "[INFO]: Publishing package..."
 		python -m twine check dist/* || exit 2
 		if [ "${_IS_STAGING}" == true ]; then
-			python -m twine upload --repository testpypi dist/* || exit 2
+			python -m twine upload --repository testpypi --skip-existing dist/* || exit 2
 		else
 			python -m twine upload dist/* || exit 2
 		fi

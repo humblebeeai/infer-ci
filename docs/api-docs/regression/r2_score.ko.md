@@ -52,7 +52,7 @@ R²: 0.949
 
 ## API Reference
 
-::: infer_ci.regression_metrics.r2_score
+::: infer_ci.regression.r2.r2_score
 
 ## 관련 지표
 
